@@ -4,6 +4,132 @@ Updated **2026-11-28**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## The 21-I stage-3 slice-2 envelope amendment: the td_clustering pass-through, measured at zero movement outside the new cases (2026-11-28)
+
+Version `0.1.0.9038` promotes ONE request field — `td_clustering` — from the
+vendored core's pinned default to request data at the R envelope, per the
+maintainer ruling (c) of 2026-11-28 (admit both rsa4/rsa5c, staged) and the
+staged execution of `../kalos/docs/item21-stage3-admission-package-2026-11-28.md`
+option (C): stage-3 SLICE 2 is the envelope amendment that makes the td7 shape
+requestable; the WRAPPER admission of the rsa4/rsa5c templates is SLICE 3 and
+did NOT happen here — no template admits, and the wrapper name-refusal strings
+stand untouched verbatim (live-confirmed at the candidate lane: the calendar
+and user-variable requests still answer
+`unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)`
+byte-identically). The vendored core is UNMOVED at
+`f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3` — the field, its defaults and the
+ATD machine it feeds all landed with stages 1–2 (header field
+`include/kalos/x13_automatic.hpp:124`, `int td_clustering=0; // 0 = td2 ... 8 = td7`);
+this slice is the plumbing over qualified behavior that option (C) priced
+(§7C), and it amends the envelope principle exactly as §8.3 asked: `td_clustering`,
+and ONLY `td_clustering`, moves from pinned default to request data —
+`td_leap_year`, `td_auto_adjust`, `td_aicc_diff` and `td_estimation_eps` stay
+at their header defaults (the §2 flag audit: rsa4→rsa5c is ONLY TD2→TD7).
+
+EDITED SITES (file:line). Bridge: `src/rcpp_x13_automatic.cpp` — one
+`SEXP td_clustering` slot after `user_variables` in the automatic entry
+signature (line 429) and one mapping
+`request.td_clustering=integer_scalar(td_clustering,"td_clustering")` (line 500)
+beside the four-flag bridge; the envelope key name IS the core field name and
+the core parser reading it is the entry gate at
+`src/kalos/src/x13_automatic.cpp:2780-2784` (pre-existing, unchanged). The
+schema-2 provenance echo gained NO new key. Generated: `R/RcppExports.R` and
+`src/RcppExports.cpp` re-exported with the one added parameter. Wrapper:
+`R/native_x13_automatic_fit.R` — the 21st formal `td_clustering=0` (the header
+default, i.e. today's effective value: the pre-amendment bridge never touched
+the field) plus the header-comment contract sync. Docs: `R/capabilities.R:131`
+(the `automatic_fit$deferred` prose — the capabilities surface's natural slot,
+whose "at its DEFAULT clustering" claim would otherwise go false; NO new field
+invented), the `R/native_x13_fit.R` roxygen `@param` block and the regenerated
+`man/native_x13_fit.Rd` (usage + `td_clustering` argument). Tests:
+`inst/tinytest/test-native-x13-automatic.R`. `DESCRIPTION` 9037 → 9038.
+CHANGELOG untouched (its entries stopped at 9019 by convention).
+
+ACCEPTED-SET DETERMINATION (live-probed BEFORE the wrapper accepted anything;
+both transcripts under `../tmp_opencode/m22-rkalos-env/out/`). (1) Core tier:
+a C++ driver over the frozen `m18-easter/build-rel/libkalos.a` (f038e0e; the
+vendored tree verified `diff -r`-IDENTICAL to its source except the generated
+`revision.hpp`, no source newer than the archive) — `out/td-core-probe.txt`:
+with `automatic_trading_days` ON, ordinals 0..8 all complete `available` (ATD
+chain stages 1–2; the name table answers td2 td2c tduser td3 td3c td4 td4c
+td6 td7 — `calendar_generation.hpp:73`, `cluster_at` throws beyond it) while
+-1 and 9 throw `x13 automatic fit td machine requests an unsupported
+clustering/eps`; with the flag OFF, -1 and 9 are HONORED as no-ops — the
+finalSA fingerprints are byte-identical to clustering 0 (`fp(-1)==fp(0) TRUE,
+fp(9)==fp(0) TRUE`). (2) Boundary tier over the VENDORED core as compiled into
+the candidate lane — `out/probe-candidate.txt`: the same verdicts at the R
+boundary (0..8 `available`; -1 and 9 refuse with the core string byte-identical;
+malformed entries answer the boundary voice BEFORE anything runs:
+`td_clustering must contain whole numbers in the supported range` for 7.5 and
+NA, `td_clustering must be a scalar` for length-2). The envelope therefore
+carries NO range gate of its own: it refuses nothing the core honors (the
+ATD-off out-of-range no-op stays open) and accepts nothing the core refuses.
+
+DEFAULT-PRESERVING ENVELOPE CMP. Baseline provenance (disclosed): a FRESH
+clone of `13de47f` → tarball → serial and OpenMP lane installs (m13-era recipe;
+the lane libraries carry the m21 `copy-deps.sh` Rcpp+tinytest-1.4.3 pair). The
+E1 (plain), E2 (trading_days on, default clustering) and E3 (calendar refusal)
+requests were dumped from both lanes — full schema-2 request echo as
+full-precision JSON, status, sigma provenance, chain-stage list, finalSA
+`%.17g` fingerprint and landed-variable list — on the same host, provider
+(`OpenBLAS 0.3.34 ... SINGLE_THREADED`), single thread, niced:
+`cmp out/env-baseline.txt out/env-candidate.txt` PASSES, 15/15 lines, both
+md5 `0d80105e2b1e5ef9cee13ea0b3add5ae` — the default path is byte-identical
+end to end. Determinism: the td7 request run twice returned `identical()` TRUE
+(full result, and the `%.17g` fingerprint), load-bracketed
+(`out/loadavg-measure.log`: before 9.13, after 9.86). `capabilities()` differs
+from 9037 ONLY in the amended `deferred` string (2-line diff over the whole
+document) and is byte-identical across the two candidate lanes.
+
+SUITE ATTRIBUTION (fresh-install baseline vs candidate, both modes, Java-free,
+`run-suite.sh` 72 files): baseline serial `TOTAL files=72 (310525,310525,0)`
+and OpenMP `(310529,310529,0)` — EXACTLY the 9037 entry's recorded constants,
+which transitively certifies the baseline; candidate serial `(310541,310541,0)`
+and OpenMP `(310545,310545,0)`. Per-file rows are byte-identical across all 72
+files EXCEPT `test-native-x13-automatic.R (1246,1246,0) → (1262,1262,0)` in
+both modes: +16 = the 14 new `expect_` calls (accepted-set sweep pins, td7 with
+the `atd0` chain record — the round re-entry is data-dependent and pinned as
+exactly one ATD record on this fixture, td8 = the rsa5c shape requestable,
+default/explicit-0 identity, ATD-off honored no-op, the two verbatim ordinal
+refusals and three malformed-voice refusals, the wrapper td8 fit) plus the 2
+helper-run `case_modules` assertions the new `fit_case` call triggers. The two
+UPDATED pins inside the file (the 20→21-name `formals(fit)` vector; the `raw0`
+helper's `td_clustering=0L` default row — the raw boundary takes no default)
+move no assertion count. Baseline note (disclosed): the FIRST full baseline
+OpenMP run recorded `test-native-joint-information.R (1870,1871,1)` under host
+load ~8; the file re-ran GREEN standalone (1871/1871) and the full baseline
+OpenMP suite re-ran clean `(310529,310529,0)`, matching all twelve recorded
+prior lane runs — attributed to transient contention (the concurrent sibling
+lane), not the tree; no tolerance was touched.
+
+GATES. `tools/verify-nojava.R --native`: PASS on both candidate lanes with
+transcripts BYTE-IDENTICAL to the fresh 9037 baseline lanes (serial and
+OpenMP), to each other, AND to the m21-era 9037 logs. The fit matrix is NOT
+re-qualified, following the `0.1.0.9029` wrapper-only precedent (a0c17fb: an
+R-only product change bumped the dev version without a re-pin and ran the
+isolated `--native` smoke, not the matrix): the core and every estimated route
+are untouched and the automatic default path is envelope-identical. VERSION
+DECISION: `0.1.0.9038` — same 9029 precedent (substantive package changes bump
+the dev version, core pin unchanged; ledger-only commits never bump).
+
+INVARIANT DISCLOSED (pre-existing, unchanged, byte-identical across the lanes):
+the M13-P5 y_ef attach `x13_automatic_forecast_errors`
+(`src/kalos/src/x13_automatic.cpp:2989`) rebuilds the regression surface
+WITHOUT the 21-I landed-calendar columns, so an ATD-on request WITH a forecast
+horizon whose td variable LANDS answers `invalid X-13 automatic regression
+surface` — probed identically at baseline and candidate
+(`out/probe-*.txt` horizon-corner line). The zero-horizon surface (the
+qualified lane of every pinned case) never enters that rebuild. SLICE 3 MUST
+settle this before admitting forecast-bearing templates: the pinned rsa4/rsa5c
+corpus requests carry forecastHorizon −1.
+
+SLICE-3 POINTER: the rsa4/rsa5c WRAPPER admission STAYS PENDING — the wrapper
+decode table, the fingerprint template name, the refusal-table entry and the §6
+pin polarity flips belong to the wrapper lane per the ruling; this slice
+completed only the prerequisite option (C) priced: the `td_clustering`
+pass-through that makes the rsa5c (td7) shape expressible at the R boundary at
+all. pykalos carries the symmetric envelope amendment in its own lane.
+
 ## The batched f038e0e re-pin: the 21-I stage-2 Easter battery, measured at zero movement except the adopted easter passthrough (2026-11-28)
 
 Version `0.1.0.9037` re-pins the vendored core `ec3f3a64dc2678661f0b2fd899472faa1a0fab8e` →

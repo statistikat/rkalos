@@ -24,10 +24,14 @@
 # this surface. Calendar and user-variable detection are deferred to
 # 21-I: their flags are exposed and the core answers the explicit unsupported
 # status. Automatic trading-days detection runs the core's pinned ATD machine
-# at its default clustering and estimation tolerance and easter detection runs
-# the core's pinned EasterDetectionModule battery at the decoder's default
-# candidate durations and estimation tolerance (21-I stages 1-2; the automatic
-# spec promotes no td_* or easter_* options). There is NO silent
+# at the requested clustering and the core's default estimation tolerance (the
+# td_clustering pass-through of the 21-I stage-3 envelope amendment: the
+# maintainer ruling (c) of 2026-11-28 promotes td_clustering alone, 0 = td2 ...
+# 8 = td7, default 0 = the header default that every pre-amendment request
+# carried), and easter detection runs the core's pinned EasterDetectionModule
+# battery at the decoder's default candidate durations and estimation tolerance
+# (21-I stages 1-2; the automatic spec promotes no other td_* or easter_*
+# option). There is NO silent
 # fallback anywhere: outside the scope envelope the result carries the pinned
 # unsupported:/failed: status with the complete provenance echo, never a
 # restricted fit. capabilities()$automatic_fit reports the envelope.
@@ -75,7 +79,7 @@
 native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,regression,
     sigma=NULL,lower_sigma=1.5,upper_sigma=2.5,msr_policy="jdplus",mode="additive",
     backcast=0,forecast=0,frequency=NULL,start_period=NULL,first_year=NULL,
-    calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE) {
+    calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE,td_clustering=0) {
   # The rsa-template module blocks; every listed entry is required (the
   # decoder hands the module state as request data — nothing is promoted).
   tr<-.auto_module(transform,"transform",list(aicc="num"))
@@ -141,7 +145,7 @@ native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,reg
     ou$used,types,sp,ou$max_round,ou$max_outliers,
     ou$tcrate,mi$precision,mi$mean_precision,mi$va,mi$reduce_va,mi$ljung_box_limit,
     mi$check_mu,mi$accept_airline,mi$ur_limit,rg$mean_test_initial,rg$mean_test_final,
-    rg$tsig,calendar,easter,trading_days,user_variables,seasonal,sigma,lower_sigma,
+    rg$tsig,calendar,easter,trading_days,user_variables,td_clustering,seasonal,sigma,lower_sigma,
     upper_sigma,msr_policy,mode,as.integer(backcast),as.integer(forecast))
   result$sigma_provenance<-provenance
   result <- date_estimated_x13_result(result, series, start, f)

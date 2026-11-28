@@ -426,7 +426,7 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
     SEXP outlier_max_outliers,SEXP tcrate,SEXP precision,SEXP mean_precision,SEXP va,
     SEXP reduce_va,SEXP ljung_box_limit,SEXP check_mu,SEXP accept_airline,SEXP ur_limit,
     SEXP mean_test_initial,SEXP mean_test_final,SEXP tsig,SEXP calendar,SEXP easter,
-    SEXP trading_days,SEXP user_variables,SEXP seasonal,SEXP sigma,SEXP lower_sigma,
+    SEXP trading_days,SEXP user_variables,SEXP td_clustering,SEXP seasonal,SEXP sigma,SEXP lower_sigma,
     SEXP upper_sigma,SEXP msr_policy,SEXP mode,SEXP backcast,SEXP forecast) {
     kalos::X13AutomaticRequest request;
     request.input=kalos_x13_rcpp::reals_in(values,"x13 automatic fit input");
@@ -483,6 +483,21 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
     request.use_easter_detection=flag(easter,"x13 automatic fit easter flag must be TRUE or FALSE");
     request.automatic_trading_days=flag(trading_days,"x13 automatic fit trading_days flag must be TRUE or FALSE");
     request.use_user_variables=flag(user_variables,"x13 automatic fit user_variables flag must be TRUE or FALSE");
+    // The 21-I stage-3 envelope amendment (maintainer ruling (c) 2026-11-28,
+    // admission-package option C slice 2): td_clustering is request data,
+    // carried under the core's own field name (kalos/x13_automatic.hpp:124,
+    // the calendar_generation day_clustering ordinal 0 = td2 ... 8 = td7).
+    // No wrapper-side range gate: the core validates the clustering exactly
+    // where it runs the machine (x13_automatic.cpp "td machine requests an
+    // unsupported clustering/eps" with automatic_trading_days on; an
+    // out-of-range value is HONORED AS A NO-OP with the flag off - probed
+    // live at f038e0e, byte-identical finalSA), and the envelope never
+    // refuses what the core honors nor accepts what it refuses. Malformed
+    // entries answer the integer_scalar voice. The remaining td_* fields
+    // stay at their header defaults (leap_year/auto_adjust/aicc_diff/
+    // estimation_eps are not promoted - only td_clustering, per the option-C
+    // envelope amendment).
+    request.td_clustering=integer_scalar(td_clustering,"td_clustering");
     request.seasonal=kalos_x11_rcpp::requests(seasonal);
     request.trend_length=0; // the decoder automatic surface: automatic Henderson
     request.sigma=sigma_policy(sigma);

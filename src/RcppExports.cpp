@@ -1151,8 +1151,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // native_x13_fit_automatic
-Rcpp::List native_x13_fit_automatic(SEXP values, SEXP frequency, SEXP start_period, SEXP first_year, SEXP aicc_log_correction, SEXP max_d, SEXP max_bd, SEXP ub1, SEXP ub2, SEXP cancel, SEXP differencing_precision, SEXP models_count, SEXP max_p, SEXP max_q, SEXP max_bp, SEXP max_bq, SEXP balanced, SEXP mixed, SEXP accept_white_noise, SEXP arma_eps, SEXP outliers_used, SEXP otypes, SEXP span, SEXP outlier_max_round, SEXP outlier_max_outliers, SEXP tcrate, SEXP precision, SEXP mean_precision, SEXP va, SEXP reduce_va, SEXP ljung_box_limit, SEXP check_mu, SEXP accept_airline, SEXP ur_limit, SEXP mean_test_initial, SEXP mean_test_final, SEXP tsig, SEXP calendar, SEXP easter, SEXP trading_days, SEXP user_variables, SEXP seasonal, SEXP sigma, SEXP lower_sigma, SEXP upper_sigma, SEXP msr_policy, SEXP mode, SEXP backcast, SEXP forecast);
-RcppExport SEXP _rkalos_native_x13_fit_automatic(SEXP valuesSEXP, SEXP frequencySEXP, SEXP start_periodSEXP, SEXP first_yearSEXP, SEXP aicc_log_correctionSEXP, SEXP max_dSEXP, SEXP max_bdSEXP, SEXP ub1SEXP, SEXP ub2SEXP, SEXP cancelSEXP, SEXP differencing_precisionSEXP, SEXP models_countSEXP, SEXP max_pSEXP, SEXP max_qSEXP, SEXP max_bpSEXP, SEXP max_bqSEXP, SEXP balancedSEXP, SEXP mixedSEXP, SEXP accept_white_noiseSEXP, SEXP arma_epsSEXP, SEXP outliers_usedSEXP, SEXP otypesSEXP, SEXP spanSEXP, SEXP outlier_max_roundSEXP, SEXP outlier_max_outliersSEXP, SEXP tcrateSEXP, SEXP precisionSEXP, SEXP mean_precisionSEXP, SEXP vaSEXP, SEXP reduce_vaSEXP, SEXP ljung_box_limitSEXP, SEXP check_muSEXP, SEXP accept_airlineSEXP, SEXP ur_limitSEXP, SEXP mean_test_initialSEXP, SEXP mean_test_finalSEXP, SEXP tsigSEXP, SEXP calendarSEXP, SEXP easterSEXP, SEXP trading_daysSEXP, SEXP user_variablesSEXP, SEXP seasonalSEXP, SEXP sigmaSEXP, SEXP lower_sigmaSEXP, SEXP upper_sigmaSEXP, SEXP msr_policySEXP, SEXP modeSEXP, SEXP backcastSEXP, SEXP forecastSEXP) {
+Rcpp::List native_x13_fit_automatic(SEXP values, SEXP frequency, SEXP start_period, SEXP first_year, SEXP aicc_log_correction, SEXP max_d, SEXP max_bd, SEXP ub1, SEXP ub2, SEXP cancel, SEXP differencing_precision, SEXP models_count, SEXP max_p, SEXP max_q, SEXP max_bp, SEXP max_bq, SEXP balanced, SEXP mixed, SEXP accept_white_noise, SEXP arma_eps, SEXP outliers_used, SEXP otypes, SEXP span, SEXP outlier_max_round, SEXP outlier_max_outliers, SEXP tcrate, SEXP precision, SEXP mean_precision, SEXP va, SEXP reduce_va, SEXP ljung_box_limit, SEXP check_mu, SEXP accept_airline, SEXP ur_limit, SEXP mean_test_initial, SEXP mean_test_final, SEXP tsig, SEXP calendar, SEXP easter, SEXP trading_days, SEXP user_variables, SEXP td_clustering, SEXP seasonal, SEXP sigma, SEXP lower_sigma, SEXP upper_sigma, SEXP msr_policy, SEXP mode, SEXP backcast, SEXP forecast);
+RcppExport SEXP _rkalos_native_x13_fit_automatic(SEXP valuesSEXP, SEXP frequencySEXP, SEXP start_periodSEXP, SEXP first_yearSEXP, SEXP aicc_log_correctionSEXP, SEXP max_dSEXP, SEXP max_bdSEXP, SEXP ub1SEXP, SEXP ub2SEXP, SEXP cancelSEXP, SEXP differencing_precisionSEXP, SEXP models_countSEXP, SEXP max_pSEXP, SEXP max_qSEXP, SEXP max_bpSEXP, SEXP max_bqSEXP, SEXP balancedSEXP, SEXP mixedSEXP, SEXP accept_white_noiseSEXP, SEXP arma_epsSEXP, SEXP outliers_usedSEXP, SEXP otypesSEXP, SEXP spanSEXP, SEXP outlier_max_roundSEXP, SEXP outlier_max_outliersSEXP, SEXP tcrateSEXP, SEXP precisionSEXP, SEXP mean_precisionSEXP, SEXP vaSEXP, SEXP reduce_vaSEXP, SEXP ljung_box_limitSEXP, SEXP check_muSEXP, SEXP accept_airlineSEXP, SEXP ur_limitSEXP, SEXP mean_test_initialSEXP, SEXP mean_test_finalSEXP, SEXP tsigSEXP, SEXP calendarSEXP, SEXP easterSEXP, SEXP trading_daysSEXP, SEXP user_variablesSEXP, SEXP td_clusteringSEXP, SEXP seasonalSEXP, SEXP sigmaSEXP, SEXP lower_sigmaSEXP, SEXP upper_sigmaSEXP, SEXP msr_policySEXP, SEXP modeSEXP, SEXP backcastSEXP, SEXP forecastSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -1197,6 +1197,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< SEXP >::type easter(easterSEXP);
     Rcpp::traits::input_parameter< SEXP >::type trading_days(trading_daysSEXP);
     Rcpp::traits::input_parameter< SEXP >::type user_variables(user_variablesSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type td_clustering(td_clusteringSEXP);
     Rcpp::traits::input_parameter< SEXP >::type seasonal(seasonalSEXP);
     Rcpp::traits::input_parameter< SEXP >::type sigma(sigmaSEXP);
     Rcpp::traits::input_parameter< SEXP >::type lower_sigma(lower_sigmaSEXP);
@@ -1205,7 +1206,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< SEXP >::type mode(modeSEXP);
     Rcpp::traits::input_parameter< SEXP >::type backcast(backcastSEXP);
     Rcpp::traits::input_parameter< SEXP >::type forecast(forecastSEXP);
-    rcpp_result_gen = Rcpp::wrap(native_x13_fit_automatic(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast));
+    rcpp_result_gen = Rcpp::wrap(native_x13_fit_automatic(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1321,7 +1322,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_x11_trend_select", (DL_FUNC) &_rkalos_native_x11_trend_select, 5},
     {"_rkalos_native_x13_preadjust", (DL_FUNC) &_rkalos_native_x13_preadjust, 3},
     {"_rkalos_native_x13_restore", (DL_FUNC) &_rkalos_native_x13_restore, 7},
-    {"_rkalos_native_x13_fit_automatic", (DL_FUNC) &_rkalos_native_x13_fit_automatic, 49},
+    {"_rkalos_native_x13_fit_automatic", (DL_FUNC) &_rkalos_native_x13_fit_automatic, 50},
     {"_rkalos_native_x13_estimated_fit", (DL_FUNC) &_rkalos_native_x13_estimated_fit, 4},
     {"_rkalos_native_x13_fit", (DL_FUNC) &_rkalos_native_x13_fit, 14},
     {NULL, NULL, 0}

@@ -83,11 +83,19 @@
 #'   for automatic detection of those effects. \code{calendar} and
 #'   \code{user_variables} must be \code{FALSE}: the 21-I deferrals answer
 #'   the explicit unsupported status. \code{trading_days = TRUE} runs the
-#'   core's pinned ATD machine at its default clustering and estimation
-#'   tolerance and \code{easter = TRUE} runs the core's pinned
-#'   EasterDetectionModule battery at the decoder's default candidate
-#'   durations and estimation tolerance (21-I stages 1-2; the automatic spec
-#'   promotes no td_* or easter_* options).
+#'   core's pinned ATD machine at the clustering given by \code{td_clustering}
+#'   and its default estimation tolerance and \code{easter = TRUE} runs the
+#'   core's pinned EasterDetectionModule battery at the decoder's default
+#'   candidate durations and estimation tolerance (21-I stages 1-2; per the
+#'   21-I stage-3 envelope amendment the automatic spec promotes
+#'   \code{td_clustering} alone and no other td_* or easter_* option).
+#' @param td_clustering Trading-day clustering of the automatic fit's ATD
+#'   machine: the core's \code{day_clustering} ordinal, 0 = td2 (the default,
+#'   every pre-amendment request's effective value) through 8 = td7. Outside
+#'   0..8 the request answers the core's own argument error when
+#'   \code{trading_days = TRUE}, and is honored as a no-op (the machine is
+#'   not run) when \code{trading_days = FALSE}, exactly as the core treats
+#'   it; malformed entries are refused before anything runs.
 #' @details
 #' For \code{native_x13_fit_automatic()}, supply the following named
 #' controls in addition to \code{transform} and \code{regression}.

@@ -392,7 +392,13 @@ local({
     expect_identical(names(formals(fit)),c('series','transform','automodel','outliers',
       'ami','regression','sigma','lower_sigma','upper_sigma','msr_policy','mode',
       'backcast','forecast','frequency','start_period','first_year','calendar',
-      'easter','trading_days','user_variables'))
+      'easter','trading_days','user_variables','td_clustering'))
+    # 21-I stage-3 slice 2 (envelope amendment, ruling (c) 2026-11-28): the
+    # 20-name flag-surface pin above gained the ONE promoted knob; the raw
+    # boundary carries it under the core's field name, exactly once.
+    expect_identical(sum(grepl('td_clustering',fm)),1L)
+    expect_identical(which(names(formals(raw))=='td_clustering'),
+      which(names(formals(raw))=='user_variables')+1L)
   })
 
   # The fail-closed matrix, contract order (raw entries answer the pinned
@@ -411,7 +417,7 @@ local({
         va=0,reduce_va=as.numeric(req$predcv),ljung_box_limit=as.numeric(req$lblimit),
         check_mu=TRUE,accept_airline=FALSE,ur_limit=0.95,mean_test_initial=1.96,
         mean_test_final=1,tsig=1,calendar=FALSE,easter=FALSE,trading_days=FALSE,
-        user_variables=FALSE,seasonal=rep('msr',12L),sigma='accurate',
+        user_variables=FALSE,td_clustering=0L,seasonal=rep('msr',12L),sigma='accurate',
         lower_sigma=sigma_cut[1],upper_sigma=sigma_cut[2],msr_policy='jdplus',
         mode='additive',backcast=0L,forecast=0L)
       ov<-list(...);a[names(ov)]<-NULL;do.call(raw,c(a,ov))
@@ -457,6 +463,52 @@ local({
         span=c(2,95))$status,
         'unsupported:x13 automatic fit spans the full series only',
         info='a partial-span easter request answers via the span gate, not the deferred gate')
+    }
+    # 21-I stage-3 slice 2: the td_clustering pass-through (maintainer ruling
+    # (c) 2026-11-28, admission-package option C). Accepted set is EXACTLY the
+    # core-honored set, probed live at f038e0e (m22-rkalos-env out/td-core-probe
+    # -txt): ordinals 0..8 run the ATD machine (the gate at the core's entry
+    # reads request.td_clustering, x13_automatic.hpp:124); -1 and 9 refuse with
+    # the core's pinned argument error under automatic_trading_days and are
+    # HONORED as no-ops with the flag off (byte-identical finalSA), so the
+    # envelope carries no range gate of its own: it never refuses what the core
+    # honors and never accepts what the core refuses. The default 0 is the
+    # header default every pre-amendment request carried (the td2 shape).
+    {
+      r7<-raw0(trading_days=TRUE,td_clustering=7L)
+      expect_identical(r7$status,'available',
+        info='the full-span td6 (ordinal 7) request runs the ATD machine (stage-3 slice 2)')
+      stages7<-vapply(r7$chain,function(e)e$stage,"")
+      expect_true('atd0' %in% stages7,info='the td7-corner ATD chain record is delivered')
+      expect_identical(sum(grepl('atd',stages7)),1L,
+        info='exactly one ATD record on this fixture (the round re-entry is data-dependent; air-class requests carry round<k>.atd verbatim in the boundary probe)')
+      expect_identical(raw0(trading_days=TRUE,td_clustering=8L)$status,'available',
+        info='the td7 (ordinal 8) rsa5c shape is requestable (the slice-2 goal)')
+      # Default preservation: explicit 0 is the pre-amendment request, and two
+      # runs of the same request are byte-identical (in-process determinism;
+      # the cross-lane byte-identity is the ledger-measured envelope cmp).
+      expect_identical(raw0(trading_days=TRUE,td_clustering=0L),raw0(trading_days=TRUE),
+        info='the promoted default 0 reproduces the pre-amendment TD request exactly')
+      expect_identical(raw0(td_clustering=99L),raw0(),
+        info='an out-of-range clustering is honored as a no-op with ATD off, as the core honors it')
+      # Invalid values answer the core's and the boundary's established
+      # argument-error voices, verbatim (the probe recorded both strings).
+      expect_error(raw0(trading_days=TRUE,td_clustering=9L),
+        'x13 automatic fit td machine requests an unsupported clustering/eps',fixed=TRUE,
+        info='ordinal 9 refuses with the core gate under ATD')
+      expect_identical(tryCatch({raw0(trading_days=TRUE,td_clustering=-1L);NA_character_},
+        error=function(e)conditionMessage(e)),
+        'x13 automatic fit td machine requests an unsupported clustering/eps',
+        info='ordinal -1 refuses verbatim under ATD')
+      expect_error(raw0(td_clustering=7.5),'td_clustering must contain whole numbers',
+        fixed=TRUE,info='a non-integral clustering is refused before anything runs')
+      expect_error(raw0(td_clustering=NA_integer_),'td_clustering must contain whole numbers',
+        fixed=TRUE,info='NA clustering is refused')
+      expect_error(raw0(td_clustering=c(0L,1L)),'td_clustering must be a scalar',
+        fixed=TRUE,info='a length-2 clustering is refused')
+      # The wrapper path carries it through: the td8 shape fits at R.
+      expect_identical(fit_case('quick',trading_days=TRUE,td_clustering=8L)$status,'available',
+        info='the wrapper td_clustering=8 automatic fit is available')
     }
     expect_identical(raw0(outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
       span=c(2,95))$status,
