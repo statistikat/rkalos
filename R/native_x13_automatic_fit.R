@@ -21,11 +21,13 @@
 # sigma policy" for a missing policy; the $sigma_provenance echo reports
 # "legacy (default)" against an explicitly stated policy ("legacy (explicit)"
 # / "accurate (explicit)"), the schema-v2 restricted_fit semantics extended to
-# this surface. Calendar, easter-detection and user-variable detection are
-# deferred to 21-I: their flags are exposed and the core answers the explicit
-# unsupported status. Automatic trading-days detection runs the core's pinned
-# ATD machine at its default clustering and estimation tolerance (21-I stage
-# 1; the automatic spec promotes no td_* options). There is NO silent
+# this surface. Calendar and user-variable detection are deferred to
+# 21-I: their flags are exposed and the core answers the explicit unsupported
+# status. Automatic trading-days detection runs the core's pinned ATD machine
+# at its default clustering and estimation tolerance and easter detection runs
+# the core's pinned EasterDetectionModule battery at the decoder's default
+# candidate durations and estimation tolerance (21-I stages 1-2; the automatic
+# spec promotes no td_* or easter_* options). There is NO silent
 # fallback anywhere: outside the scope envelope the result carries the pinned
 # unsupported:/failed: status with the complete provenance echo, never a
 # restricted fit. capabilities()$automatic_fit reports the envelope.

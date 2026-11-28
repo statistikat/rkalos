@@ -4,6 +4,122 @@ Updated **2026-11-28**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## The batched f038e0e re-pin: the 21-I stage-2 Easter battery, measured at zero movement except the adopted easter passthrough (2026-11-28)
+
+Version `0.1.0.9037` re-pins the vendored core `ec3f3a64dc2678661f0b2fd899472faa1a0fab8e` →
+`f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3` (lock schema 2; verified 222 core,
+112 fixture and 624 evidence files — core UNMOVED at 222, fixtures UNMOVED at
+112 and evidence UNMOVED at 624: the pin is the single 21-I stage-2 commit,
+whose two changed core units `src/kalos/src/x13_automatic.cpp` and
+`src/kalos/include/kalos/x13_automatic.hpp` join EXISTING translation units
+(no new unit, no `Makevars` change); the vendored churn is exactly those two
+units, `src/kalos/CMakeLists.txt` (inert for the R source build), the
+generated `revision.hpp`, the two lock files, and the ONE changed evidence
+file `native/calendar-detection/README.md`. Nothing added, nothing removed:
+the upstream `native/calendar-detection/easter/` panel (58 files), the new
+pin tests `tests/jvm_x13_automatic_easter.h` + `tests/test_x13_automatic_easter.cpp`
+and `tools/gen_x13_automatic_easter_golden.py` are NOT manifest-listed at
+`f038e0e`, so — unlike the 9036 evidence panels — this stage ships the machine
+without its dossier: the export carries the core units only, inert evidence
+unchanged. The CI provider fetch pins `ref: f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3`.
+
+`f038e0e` lands 21-I stage 2: the EasterDetectionModule battery wired into the
+automatic driver (`run_eas` at the two regAIC anchors beside the ATD step, the
+decoder's TEST_ADD/Auto candidate list {1, 8, 15}, estimation eps 1e-5, the
+shared `jvm_aicc_select_best` comparator seam), qualified upstream bit-for-bit
+against the frozen JVM Easter battery (ATD decision bits 12/12, EAS 17/18 with
+the single rsa5c/tdeff miss proven easter-independent) — AND, deliberately,
+the SECOND narrowing of the refusal gate: the calendar and user-variable flags
+refuse verbatim (the status string byte-unchanged) while automatic trading days
+(stage 1) and easter detection (stage 2) run their machines. The stage-3
+refusal-ladder extension — wiring rsa4/rsa5c-style specs through the replay
+wrapper, which still does not set the flags — stays a maintainer decision and
+is NOT in this slice: the wrapper is untouched, the rsa4/rsa5c requests keep
+refusing there by name.
+
+MAINTAINER AUTHORIZATION and contract adoption: the ruling (c) of 2026-11-28
+(admit both rsa4/rsa5c, staged) admits the STAGED contracts; this lane is
+stage-3 slice 1 — re-vendor plus the R-boundary adoption of the upstream t01
+movement, mirroring the core's `t01_status_matrix` at `f038e0e` VERBATIM (the
+7371ec9 stage-1 precedent), inventing nothing. The sync tool carries fixtures
+only, so the R-boundary contract adopts HERE. Edited sites, file:line:
+`inst/tinytest/test-native-x13-automatic.R:433-460` — the deferred loop narrows
+3→2 (calendar, user_variables; line 438) and the passthrough block (445-460)
+gains the two easter pins beside the TD pair exactly as upstream's looped
+t01 block reads: the full-span easter request passes the gate and answers
+`available` (the fit completes through the battery; the R boundary pins the
+concrete status as it does for TD) and the partial-span easter request answers
+via the span gate, not the deferred gate;
+`R/capabilities.R:131` — the `automatic_fit$deferred` string loses
+`easter-detection` and gains the battery clause;
+`R/native_x13_automatic_fit.R:24-30` — the wrapper header comment;
+`R/native_x13_fit.R:82-89` — the shared roxygen `@param`;
+`man/native_x13_fit.Rd:94-101` — its Rd mirror.
+Every refusal string stays byte-identical: the deferral status keeps the
+verbatim `defers calendar/easter/TD/user detection (21-I)` text, the five
+single-site refusal pins all trigger on `calendar` and were verified live to
+stay verbatim, and the wrapper refusal pins (e.g. the `fit_case calendar` pin
+at line 554) are untouched. No tolerance, fixture or envelope FIELD moved.
+
+BASELINE PROVENANCE (disclosed): the byte-identity baseline was REBUILT
+IN-LANE from the 9036 pin `7371ec9` exactly as the m13/m14/m15/m18 entries
+prescribe (fresh clone → tarball → TRANSPLANT-IDENTICAL fail=0 over all 14
+paths → serial and OpenMP lane installs). The rebuilt 9036 lanes reproduce the
+recorded 9036 constants EXACTLY — `TOTAL files=72 (310524,310524,0)` serial and
+`(310528,310528,0)` OpenMP — which transitively certifies the baseline against
+every prior entry.
+
+ZERO-MOVEMENT MEASUREMENT. The pre-adoption candidate (sync + version + CI
+only, core `f038e0e` with the 9036 pin table) was measured FIRST, against the
+rebuilt baseline, both modes, same host: per-file suite rows byte-identical
+across all 72 files EXCEPT the single pinned refusal assertion
+(`test-native-x13-automatic.R (1244,1245,1)` — exactly the `deferred: easter`
+case, its identity captured live), confirmed by a direct flag probe — calendar
+and user_variables answer the verbatim string, easter and trading_days answer
+`available` full-span and the span-gate string partial-span. After the
+contract adoption the suite closes at `TOTAL files=72 (310525,310525,0)` serial
+and `(310529,310529,0)` OpenMP — the recorded constants plus exactly the ONE
+adopted assertion per mode (the loop narrows 3→2, two easter passthrough pins
+land; the file's own line 1245→1246) — and every other per-file row is
+byte-identical to the baseline in both modes. Fresh clone → tarball →
+TRANSPLANT-IDENTICAL fail=0 (14 paths) for the adopted revision; the
+`DESCRIPTION` and `.Rbuildignore` accommodations are documented in the lane
+transplant logs. Both candidate lanes probe `0.1.0.9037` on core
+`f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3` with the pinned provider
+`OpenBLAS 0.3.34 DYNAMIC_ARCH NO_AFFINITY USE_LOCKING SkylakeX SINGLE_THREADED`,
+per-lane parallel fields unchanged and `slicot_stationary_initialization =
+TRUE`. The build surface is UNCHANGED: the 134 g++ compiles plus link and the
+8 gfortran streams are LINE-IDENTICAL to the baseline installs in both modes
+(stage-2 lines enter existing translation units), the link line
+token-identical, `-fopenmp` 0 (serial) versus 135 (OpenMP).
+`capabilities()` at the PRE-adoption candidate was byte-identical to the
+9036-era document; after adoption it differs ONLY in the deferred string
+(intended, test-pinned) and stays byte-identical across the two lanes; the
+`verify-nojava` PASS transcripts are byte-identical across both candidate
+lanes and the 9036-era baseline. The fit-matrix transcripts are byte-identical
+across baseline and candidate, serial and OpenMP alike: `Cases 64 plus 4
+persistent controls; direct fits 144 checks 1517 failures 0`, maxima
+`coefficient 4.87286502e-07 / regression 8.96039670e-09 / objective
+1.10276233e-11 / density 9.89075488e-12` — the current host-stack set, every
+class digit-for-digit between baseline and candidate. The EAS machine is
+wrapper-UNREACHABLE on the fit matrix (the harness wrapper sets no easter
+flag; rsa4/rsa5c refuse by name), so ANY numeric movement here would have
+falsified the core's stage-2 zero-movement claim: none observed, no budget
+consumed, no stop, no re-pin. The harness re-exported from git objects at
+`f038e0e` carries its six harness-relevant files hash-IDENTICAL to the
+`ec3f3a6` export and to the 9036-generation record; the ORACLE_HOST_PIN seam
+was re-applied and the host-pin overlay regenerated live per lane; the live
+JD+ oracle JAR set matches the frozen manifest pins byte-for-byte (17/17; the
+three rJava jri JARs are host-lineage fields and ride the host-pin overlay, as
+designed).
+
+Downstream: the persephone3 trio re-confirmation piggybacks on this
+measurement — the R envelope and every pinned field are byte-identical and the
+EAS battery is unreachable without the `easter` flag, so no wrapper change is
+needed anywhere in the consumer; the wrapper admission of rsa4/rsa5c-style
+requests is a LATER slice per the ruling. pykalos carries the same core
+propagation separately.
+
 ## The batched ec3f3a6 re-pin: the k = 0 dense-step restructure and the ATD stage-1 machine, measured at zero movement except one adopted contract narrowing (2026-11-28)
 
 Version `0.1.0.9036` re-pins the vendored core `1e2e3c896ade4f67124f057c0aa5a0fedd4fc734` →

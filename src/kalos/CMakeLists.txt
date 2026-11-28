@@ -338,6 +338,7 @@ if(KALOS_BUILD_TESTS)
     test_x13_estimated_templates
     test_x13_automatic
     test_x13_automatic_td
+    test_x13_automatic_easter
     test_x13_fit)
     add_executable(${test_name} tests/${test_name}.cpp)
     target_link_libraries(${test_name} PRIVATE kalos::kalos)
@@ -468,6 +469,13 @@ if(KALOS_BUILD_TESTS)
       # observations each, full automatic search per case); generous for the
       # sanitizer lane.
       set_tests_properties(${test_name} PROPERTIES TIMEOUT 3600)
+    endif()
+    if(test_name STREQUAL "test_x13_automatic_easter")
+      # 21-I stage 2: nine full battery replays with the ATD + easter machines
+      # live (the three tdeff searches cost 50-90 s each single-threaded), plus
+      # one extra battery run for the gate check; generous for the sanitizer
+      # lane.
+      set_tests_properties(${test_name} PROPERTIES TIMEOUT 5400)
     endif()
     if(test_name STREQUAL "test_tramo_regression_tests")
       target_compile_definitions(${test_name} PRIVATE

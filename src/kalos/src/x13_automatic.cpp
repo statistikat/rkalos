@@ -265,8 +265,10 @@ struct Modelling {
   bool has_coefficients = false;
   // The ATD calendar state carried by the JVM reference copy (21-I stage
   // 1): RegSarimaModelling.copyOf snapshots the description, and the td/lp
-  // variables plus the preadjustment flag travel with it.
+  // variables plus the preadjustment flag travel with it. The stage-2
+  // landed easter variable (0 = absent) travels the same way.
   bool td_landed = false, td_lp_column = false, td_preadjust = false;
+  int easter_duration = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -355,10 +357,12 @@ class AutomaticPipeline {
       transformation_prepass();
     }
 
-    // The regAIC calendar step (JVM run offsets 121-126): the ATD firing
-    // right after the log-level test, before the initial mean test. The
-    // stock RSA2c prepass above includes its own ATD/easter tests.
+    // The regAIC calendar step (JVM regAIC, calc offsets 121-126): the ATD
+    // firing right after the log-level test, then the easter battery (the
+    // two IRegressionModule tests, in that order), before the initial mean
+    // test. The stock RSA2c prepass above includes its own ATD/easter tests.
     if (request_.automatic_trading_days && !calendar_) run_atd("atd0", 0);
+    if (request_.use_easter_detection && !calendar_) run_eas("eas0", 0);
 
     stage_ = "meantest";
     // The stock RSA2c prepass above includes the two regAIC tests.
@@ -426,12 +430,15 @@ class AutomaticPipeline {
     snapshot->td_landed = td_landed_;
     snapshot->td_lp_column = td_lp_column_;
     snapshot->td_preadjust = td_preadjust_;
+    snapshot->easter_duration = easter_duration_;
     return snapshot;
   }
 
   // Rebuild the working data and the design calendar columns from the live
   // td state (the JVM recomputes transformData from the description on every
-  // setup, so the data is a pure function of the state).
+  // setup, so the data is a pure function of the state), then append the
+  // landed easter column (stage 2 — the sortedVariables bucket after
+  // days-related).
   void apply_td_state() {
     td_factors_.clear();
     y_ = request_.input;
@@ -443,6 +450,7 @@ class AutomaticPipeline {
       for (auto& value : y_) value = detail::fdlibm_log(value);
     }
     fill_td_design(td_landed_);
+    if (easter_duration_) calendar_columns_.push_back(make_easter_column(easter_duration_));
   }
 
   // ---- the working data ------------------------------------------------------
@@ -465,6 +473,17 @@ class AutomaticPipeline {
   // lays out.
   bool td_landed_ = false, td_lp_column_ = false, td_preadjust_ = false;
   std::vector<double> td_factors_;  // the preadjust arm's leap factors
+
+  // The EasterDetectionModule battery (21-I stage 2). The live description's
+  // easter state: the sortedVariables order puts the moving-holiday bucket
+  // AFTER the days-related one, so the landed easter column enters
+  // calendar_columns_ behind the td/lp columns and ahead of the outliers.
+  // 0 = no easter variable landed.
+  int easter_duration_ = 0;
+  std::vector<double> make_easter_column(int duration) const {
+    return easter_column(duration, easter_correction::pre_computed, -1,
+                         td_domain());
+  }
 
   day_clustering td_clustering() const {
     return static_cast<day_clustering>(request_.td_clustering);
@@ -1168,7 +1187,10 @@ class AutomaticPipeline {
   // from the original input and the live description's log flag (arm0 always
   // unadjusted - the desc0 copy takes setPreadjustment(None) whenever the
   // live description is adjusted); arm1 carries the td contrast columns and
-  // the fork's lp state. Each arm is estimated fresh through the pinned
+  // the fork's lp state. The stage-2 landed easter column is LIVE IN BOTH
+  // ARMS (desc0's removeVariable predicates are isTradingDays/isLengthOfPeriod
+  // only - offsets 36-44/74-82 - the moving-holiday variable is untouched).
+  // Each arm is estimated fresh through the pinned
   // row-1 recipe at the CEDM processor precision
   // (RegArimaUtility.processor(true, eps): HannanRissanen starts,
   // Levenberg-Marquardt, corrected degrees of freedom).
@@ -1198,6 +1220,8 @@ class AutomaticPipeline {
       for (auto& value : y_) value = detail::fdlibm_log(value);
     }
     fill_td_design(with_td);
+    if (easter_duration_)
+      calendar_columns_.push_back(make_easter_column(easter_duration_));
     AtdArm arm;
     auto request = base_request(request_.td_estimation_eps,
                                 EstimationStartingPoint::HannanRissanen, true);
@@ -1285,6 +1309,113 @@ class AutomaticPipeline {
     push(std::move(entry));
   }
 
+  // ---- the regAIC easter step (EasterDetectionModule, 21-I stage 2) ---------
+
+  // One easter battery arm: the desc0/desc_i trial of
+  // EasterDetectionModule.test (offsets 83-162). All arms share the live
+  // working data and the live td state - the battery's desc0 is
+  // copyOf(desc) with remove("easter") only: td/lp and the LoP
+  // preadjustment stay as they are. Each candidate description is a copy of
+  // the EASTER-STRIPPED desc0 plus the candidate column (the loop copies
+  // desc0, not the live desc - offsets 115-120), so a landing round always
+  // rebuilds over the stripped base. Estimated fresh through the same row-1
+  // recipe at the EAS builder eps (EasterDetectionModule$Builder: 1e-5).
+  AtdArm estimate_eas_arm(int duration) {
+    const std::vector<std::vector<double>> saved_columns = calendar_columns_;
+    fill_td_design(td_landed_);
+    if (duration > 0)
+      calendar_columns_.push_back(make_easter_column(duration));
+    AtdArm arm;
+    auto request = base_request(request_.easter_estimation_eps,
+                                EstimationStartingPoint::HannanRissanen, true);
+    arm.fit = estimate_sarima_fixed(request);
+    // LikelihoodStatistics surface, the same composition as estimate_td_arm;
+    // the Jacobian is the LIVE td preadjustment (identical in every arm -
+    // the battery never touches the LoP state).
+    const RegressionLikelihood landing = sarima_regression_likelihood(
+        make_differenced_series(), request.design,
+        arm.fit.coefficients[0], arm.fit.coefficients[1],
+        arm.fit.coefficients[2], arm.fit.coefficients[3], kAnnualFrequency,
+        0, 0);
+    arm.ssq = landing.sum_squared_standardized;
+    const int skip = model_.desc.d + model_.desc.bd * kAnnualFrequency;
+    arm.effective = static_cast<double>(static_cast<int>(y_.size()) - skip);
+    arm.parameters = static_cast<double>(
+        arma_dim_of(arm.fit.coefficients) +
+        static_cast<int>(request.design.columns) + 1);
+    double adjusted = arm.fit.log_likelihood;
+    if (model_.desc.log) {
+      double jacobian = 0., zsum = 0.;
+      for (std::size_t i = static_cast<std::size_t>(skip); i < y_.size(); ++i) {
+        if (td_preadjust_ && td_factors_[i] != 1.0)
+          jacobian += detail::fdlibm_log(td_factors_[i]);
+        zsum += y_[i];
+      }
+      adjusted += jacobian - zsum;
+    }
+    const double neff = arm.effective, par = arm.parameters;
+    arm.aicc = -2. * (adjusted - neff * par / (neff - par - 1.));
+    calendar_columns_ = saved_columns;
+    return arm;
+  }
+
+  // One regAIC easter firing. est0 (the easter-stripped baseline) is
+  // estimated first, then the candidates in duration order (offsets 96-162);
+  // the selection is the AICcComparator array overload, implemented once by
+  // jvm_aicc_select_best (see the header: strict-< best-candidate loop over
+  // the non-null candidates, ties keeping the EARLIER candidate, then the
+  // strict baseline gate; NaN answers -1). The winner's description/estimation
+  // replace the live pair wholesale (RegSarimaModelling.set, offsets
+  // 183-210): a baseline win REMOVES a previously landed easter variable.
+  // The module's Changed/Unchanged result is logged only - both JVM firing
+  // points pop it - but the record carries the JVM reading (the JVM's
+  // "old best" is the constant -1: Changed iff best >= 0, offsets 55/305-321).
+  void run_eas(const char* tag, int round) {
+    stage_ = "eas";
+    AtdArm baseline = estimate_eas_arm(0);
+    std::vector<AtdArm> arms;
+    arms.reserve(request_.easter_durations.size());
+    for (const int duration : request_.easter_durations)
+      arms.push_back(estimate_eas_arm(duration));
+    std::vector<double> aicc_stream;
+    aicc_stream.reserve(arms.size());
+    for (const AtdArm& arm : arms) aicc_stream.push_back(arm.aicc);
+    // The comparator: the AICcComparator array overload, shared with the ATD
+    // step's decoder-built AICcComparator (one instance for both modules).
+    const int best = jvm_aicc_select_best(baseline.aicc, aicc_stream,
+                                          request_.td_aicc_diff);
+    easter_duration_ = best < 0 ? 0 : request_.easter_durations[best];
+    apply_td_state();
+    const AtdArm& winner = best < 0 ? baseline : arms[best];
+    Estimation estimation;
+    estimation.coefficients = winner.fit.coefficients;
+    estimation.status = winner.fit.status;
+    estimation.log_likelihood = winner.fit.log_likelihood;
+    model_.last_coefficients = estimation.coefficients;
+    model_.has_coefficients = true;
+    model_.estimation = std::move(estimation);
+    estimation_has_mean_ = model_.desc.mean;
+    AutoEasRecord record;
+    record.best = best;
+    for (const int duration : request_.easter_durations)
+      record.names.push_back(easter_description(duration));
+    record.baseline = {static_cast<double>(request_.input.size()),
+                       baseline.effective, baseline.parameters, baseline.ssq,
+                       baseline.aicc};
+    for (const AtdArm& arm : arms)
+      record.arms.push_back({static_cast<double>(request_.input.size()),
+                             arm.effective, arm.parameters, arm.ssq,
+                             arm.aicc});
+    AutoDecisionRecord entry;
+    entry.stage = tag;
+    entry.round = round;
+    entry.scalars = {{"best", static_cast<double>(best)},
+                     {"changed", best >= 0 ? 1. : 0.},
+                     {"duration", static_cast<double>(easter_duration_)}};
+    entry.eas = std::move(record);
+    push(std::move(entry));
+  }
+
   bool run_regtest(double mean_cutoff, const char* tag, int round) {
     RegressionVariableTestRequest test;
     test.statistics = landing_statistics();
@@ -1311,6 +1442,12 @@ class AutomaticPipeline {
                                   position++, 1});
       }
     }
+    if (easter_duration_) {
+      // The moving-holiday bucket (sortVariables pass 4): one dim-1 variable
+      // right after the days-related block (21-I stage 2).
+      test.variables.push_back(
+          {RegressionVariableKind::moving_holiday, position++, 1});
+    }
     for (std::size_t i = 0; i < model_.desc.variables.size(); ++i) {
       // ami outliers are never tested by the live machine (kind other); the
       // layout keeps the description order for the audit fields.
@@ -1321,7 +1458,11 @@ class AutomaticPipeline {
     // Builder scalars are constant through the run (decoder): the automatic
     // TD decode shape (TEST_REMOVE) always carries tdTest 1.96.
     test.td_test = calendar_ || request_.automatic_trading_days ? 1.96 : 0.;
-    test.mh_test = calendar_ ? 1.96 : 0.;
+    // Decoder offsets 449-479: movingHolidaysTest(1.96) whenever the easter
+    // spec is live - an automatic-easter request carries it whether or not a
+    // candidate has landed (the cutoff only fires for a live moving-holiday
+    // variable, supplied by the layout entry above when one has).
+    test.mh_test = calendar_ || request_.use_easter_detection ? 1.96 : 0.;
     // The decoder sets tdTest(1.96, derived=true) whenever the td spec's
     // RegressionTestSpec is not None (X13SpecDecoder offsets 429-448): the
     // automatic-TD decode shape (TEST_REMOVE) always asks for the derived
@@ -1362,6 +1503,12 @@ class AutomaticPipeline {
         td_preadjust_ = false;
         apply_td_state();
         break;
+      }
+      if (easter_duration_ && outcome.removed[names.size() + td_count]) {
+        // The moving holiday falls to its plain 1.96 cutoff (no derived
+        // second life - the decoder's derived flag belongs to the td test).
+        easter_duration_ = 0;
+        apply_td_state();
       }
       clear_estimation();
     }
@@ -1599,10 +1746,11 @@ class AutomaticPipeline {
     if (filter > 0) {
       record.restored = true;
       model_ = *reference_;
-      // The reference description carries the ATD calendar (JVM copyOf).
+      // The reference description carries the ATD/easter calendar (JVM copyOf).
       td_landed_ = reference_->td_landed;
       td_lp_column_ = reference_->td_lp_column;
       td_preadjust_ = reference_->td_preadjust;
+      easter_duration_ = reference_->easter_duration;
       apply_td_state();
       plbox = plbox0_;
       stable = true;
@@ -1818,10 +1966,17 @@ class AutomaticPipeline {
       stage_ = "estimation";
       estimate_if_needed();
       // The regAIC refire (calc offsets 405-423): fires unless the round is
-      // stable with loop <= 1 (the JVM's skip branch). Stage 1 wires the
-      // calendarTest half only; the easterTest module is null here.
-      if (request_.automatic_trading_days && (!stable || loop_ > 1))
-        run_atd(("round" + std::to_string(round) + ".atd").c_str(), round);
+      // stable with loop <= 1 (the JVM's skip branch) - and then fires BOTH
+      // halves in regAIC order: calendarTest (ATD) then easterTest, the TD ×
+      // easter interplay of one refiring round (the easter battery sees the
+      // ATD winner's description; the next round's ATD arms carry the landed
+      // easter column).
+      if (!stable || loop_ > 1) {
+        if (request_.automatic_trading_days)
+          run_atd(("round" + std::to_string(round) + ".atd").c_str(), round);
+        if (request_.use_easter_detection)
+          run_eas(("round" + std::to_string(round) + ".eas").c_str(), round);
+      }
     }
 
     if (need_outliers_) {
@@ -2243,17 +2398,24 @@ class AutomaticPipeline {
       for (std::size_t j = 0; j < record.names.size(); ++j) record.coefficients.push_back(regression.at(col++));
       out.stock_calendar = std::move(record);
     }
-    if (td_landed_) {
+    if (td_landed_ || easter_duration_) {
       // The landed calendar variables (fitted model order: td columns, then
-      // the lp column of the fork's column arm), one name entry per column.
+      // the lp column of the fork's column arm, then the landed easter
+      // column of the stage-2 battery), one name entry per column.
       AutoCalendarLanding record;
       record.preadjusted = td_preadjust_;
-      for (std::size_t j = 0; j < td_dim(); ++j) {
-        record.names.push_back("td");
-        record.coefficients.push_back(regression.at(col++));
+      if (td_landed_) {
+        for (std::size_t j = 0; j < td_dim(); ++j) {
+          record.names.push_back("td");
+          record.coefficients.push_back(regression.at(col++));
+        }
+        if (td_lp_column_) {
+          record.names.push_back("lp");
+          record.coefficients.push_back(regression.at(col++));
+        }
       }
-      if (td_lp_column_) {
-        record.names.push_back("lp");
+      if (easter_duration_) {
+        record.names.push_back("easter");
         record.coefficients.push_back(regression.at(col++));
       }
       for (const auto& column : calendar_columns_)
@@ -2384,22 +2546,31 @@ class AutomaticPipeline {
       }
     }
     if (out.auto_calendar) {
-      // The TD landing enters the downstream composition as the days-related
-      // calendar the stock pattern uses: contrast columns (plus the lp
-      // column of the fork's column arm) over the extended calendar, and
-      // the leap factor pair when the preadjust arm is live.
+      // The landed calendar enters the downstream composition as the
+      // days-related/moving-holiday calendar the stock pattern uses:
+      // contrast columns (plus the lp column of the fork's column arm, then
+      // the landed easter column) over the extended calendar, and the leap
+      // factor pair when the preadjust arm is live.
       const auto& record = *out.auto_calendar;
       const calendar_domain extended{request_.first_year, request_.first_period,
           12, static_cast<int>(request_.input.size()) + nf};
-      std::vector<std::vector<double>> columns =
-          trading_days_contrast(td_clustering(), extended);
-      if (td_lp_column_)
-        columns.push_back(
-            length_of_period_column(calendar_lop::leap_year, extended));
-      for (std::size_t i = 0; i < columns.size(); ++i)
+      std::vector<std::vector<double>> columns;
+      if (td_landed_) {
+        columns = trading_days_contrast(td_clustering(), extended);
+        if (td_lp_column_)
+          columns.push_back(
+              length_of_period_column(calendar_lop::leap_year, extended));
+      }
+      std::size_t landed = 0;
+      for (const auto& column : columns)
         preadjust.variables.push_back({X13VariableClass::days_related,
-            X13Component::calendar_effect, {record.coefficients[i]},
-            {columns[i]}});
+            X13Component::calendar_effect, {record.coefficients[landed++]},
+            {column}});
+      if (easter_duration_)
+        preadjust.variables.push_back({X13VariableClass::moving_holiday,
+            X13Component::calendar_effect, {record.coefficients[landed++]},
+            {easter_column(easter_duration_, easter_correction::pre_computed,
+                           -1, extended)}});
       if (record.preadjusted) {
         preadjust.leap_forward = x13_rsa2c_leap_factors(extended, false);
         preadjust.leap_reverse = x13_rsa2c_leap_factors(extended, true);
@@ -2596,8 +2767,11 @@ X13AutomaticFitResult fit_monthly(const X13AutomaticRequest& request, bool fixed
     out.status = "unsupported:x13 fit requires an explicit sigma policy";
     return out;
   }
-  if (request.use_calendar_detection || request.use_easter_detection ||
-      request.use_user_variables) {
+  // 21-I narrowed gate: the calendar and user-variable flags still refuse
+  // verbatim (the string is pinned by the contract matrix and the envelope);
+  // automatic_trading_days runs the CEDM ATD machine (stage 1) and
+  // use_easter_detection the EasterDetectionModule battery (stage 2).
+  if (request.use_calendar_detection || request.use_user_variables) {
     out.status =
         "unsupported:x13 automatic fit defers calendar/easter/TD/user "
         "detection (21-I)";
@@ -2608,6 +2782,15 @@ X13AutomaticFitResult fit_monthly(const X13AutomaticRequest& request, bool fixed
        !(request.td_estimation_eps > 0.))) {
     throw std::invalid_argument(
         "x13 automatic fit td machine requests an unsupported clustering/eps");
+  }
+  if (request.use_easter_detection &&
+      (!(request.easter_estimation_eps > 0.) ||
+       request.easter_durations.empty() ||
+       std::any_of(request.easter_durations.begin(),
+                   request.easter_durations.end(),
+                   [](int d) { return d < 1 || d > 28; }))) {
+    throw std::invalid_argument(
+        "x13 automatic fit easter battery requests unsupported durations/eps");
   }
   const auto months = [](int count) -> std::int64_t {
     return count < 0 ? -static_cast<std::int64_t>(count) * kAnnualFrequency : count;
@@ -2670,6 +2853,22 @@ X13AutomaticFitResult fit_stock_airline(const std::vector<double>& observations,
 }
 
 }  // namespace
+
+int jvm_aicc_select_best(double baseline_aicc,
+                         const std::vector<double>& candidates_aicc,
+                         double aic_diff) {
+  int best = -1;
+  double val = 0.;
+  for (std::size_t k = 0; k < candidates_aicc.size(); ++k) {
+    const double aicc = candidates_aicc[k];
+    if (best < 0 || jvm_lt(aicc, val)) {
+      val = aicc;
+      best = static_cast<int>(k);
+    }
+  }
+  if (best >= 0 && !jvm_lt(val, baseline_aicc - aic_diff)) best = -1;
+  return best;
+}
 
 X13AutomaticFitResult x13_automatic_fit(const X13AutomaticRequest& request) {
   return fit_monthly(request, false);
