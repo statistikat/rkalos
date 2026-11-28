@@ -80,7 +80,11 @@
 #'   zero disabling the corresponding test), and \code{tsig} (the
 #'   significance cutoff used to check final ARMA terms).
 #' @param calendar,easter,trading_days,user_variables Logical switches
-#'   for automatic detection of those effects. Use \code{FALSE}.
+#'   for automatic detection of those effects. \code{calendar}, \code{easter}
+#'   and \code{user_variables} must be \code{FALSE}: the 21-I deferrals answer
+#'   the explicit unsupported status. \code{trading_days = TRUE} runs the
+#'   core's pinned ATD machine at its default clustering and estimation
+#'   tolerance (21-I stage 1; the automatic spec promotes no td_* options).
 #' @details
 #' For \code{native_x13_fit_automatic()}, supply the following named
 #' controls in addition to \code{transform} and \code{regression}.

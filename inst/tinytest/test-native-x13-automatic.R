@@ -430,12 +430,25 @@ local({
     expect_identical(raw0(forecast=3L,sigma=NULL)$status,
       'unsupported:x13 fit requires an explicit sigma policy',
       info='forecast is no gate either')
-    for(flag in c('calendar','easter','trading_days','user_variables')) {
+    # 21-I stage 1 narrowed the refusal gate upstream: the calendar, easter
+    # and user-variable flags still refuse verbatim (string unchanged);
+    # automatic_trading_days now runs the ATD machine (mirrors the core's
+    # t01_status_matrix update).
+    for(flag in c('calendar','easter','user_variables')) {
       a<-list(FALSE,FALSE,FALSE,FALSE);names(a)<-c('calendar','easter','trading_days','user_variables')
       a[[flag]]<-TRUE
       expect_identical(do.call(raw0,a)$status,
         'unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)',
         info=paste('deferred:',flag))
+    }
+    {
+      rtd<-raw0(trading_days=TRUE)
+      expect_identical(rtd$status,'available',
+        info='the full-span TD request passes the gate and runs the machine (21-I stage 1)')
+      expect_identical(raw0(trading_days=TRUE,outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
+        span=c(2,95))$status,
+        'unsupported:x13 automatic fit spans the full series only',
+        info='a partial-span TD request answers via the span gate, not the deferred gate')
     }
     expect_identical(raw0(outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
       span=c(2,95))$status,

@@ -4,6 +4,96 @@ Updated **2026-11-28**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## The batched ec3f3a6 re-pin: the k = 0 dense-step restructure and the ATD stage-1 machine, measured at zero movement except one adopted contract narrowing (2026-11-28)
+
+Version `0.1.0.9036` re-pins the vendored core `1e2e3c896ade4f67124f057c0aa5a0fedd4fc734` →
+`ec3f3a64dc2678661f0b2fd899472faa1a0fab8e` (lock schema 2; verified 222 core,
+112 fixture and 624 evidence files — core UNMOVED at 222 and fixtures UNMOVED
+at 112 because the batch is two core-internal commits plus three evidence
+panels: the SIX changed core units `src/kalos/src/diffuse_state_space.cpp`,
+`src/kalos/src/transformation_decision.cpp`, `src/kalos/src/x13_automatic.cpp`
+and the headers `src/kalos/include/kalos/transformation_decision.hpp`,
+`src/kalos/include/kalos/x13_automatic.hpp` join EXISTING translation units
+(no new unit, no `Makevars` change), and the export carries exactly 148 new
+evidence files into `inst/tinytest/fixtures/` —
+`native/calendar-detection/` (74), `native/k0-routing-probe/` (68) and
+`native/k0-structural-goldens/` (6) — the upstream item-30 and 21-I dossiers,
+inert for the R suite). The pin is the kalos ledger tip again. The CI
+provider fetch pins `ref: ec3f3a64dc2678661f0b2fd899472faa1a0fab8e`.
+
+The batch carries TWO core commits. `4b06d78` adopts item-30 option (ii): the
+witness-gated structure-aware k = 0 dense step in the diffuse filter, whose
+ACCEPTANCE upstream was byte-identity of all outputs over the frozen 24-arm
+panel. `ec3f3a6` lands 21-I stage 1: the calendar-detection ATD machine wired
+into the automatic driver — AND, deliberately, the one place where the batch
+moves the R boundary: the refusal gate NARROWED, the calendar, easter and
+user-variable flags refusing verbatim (string unchanged) while
+`automatic_trading_days` now RUNS the machine at the core's default
+clustering and estimation tolerance. Upstream qualified that machine against
+the frozen JVM TD-only battery and updated its own `t01_status_matrix` pin
+test in the same commit; the sync tool carries fixtures only, so the
+R-boundary contract adopts HERE: the pin test loops over the three refusing
+flags and adds the two upstream passthrough pins (the full-span TD request
+answers `available` — the fit completes through the ATD step — and a
+partial-span TD request answers via the span gate, not the deferred gate);
+`capabilities()$automatic_fit$deferred` narrows accordingly; the wrapper
+comment and the shared roxygen/Rd flag documentation state the narrowing. No
+tolerance, fixture or envelope FIELD moved; the wrapper table and the
+rsa4/rsa5c paths are untouched, as upstream promised.
+
+BASELINE PROVENANCE (disclosed): the m15-era scratch and certified logs were
+lost to a scratch purge, so the byte-identity baseline was REBUILT in-lane
+from the 9035 pin `c761f45` exactly as the m13/m14/m15 entries prescribe
+(fresh tree → tarball → TRANSPLANT-IDENTICAL fail=0 → serial and OpenMP lane
+installs). The rebuilt 9035 lanes reproduce the recorded suite constants
+EXACTLY — `TOTAL files=72 (310523,310523,0)` serial and `(310527,310527,0)`
+OpenMP — which transitively certifies the baseline against every prior entry.
+
+ZERO-MOVEMENT MEASUREMENT. The pre-adoption candidate was measured FIRST,
+against the rebuilt 9035 baseline, both modes, same host: per-file suite rows
+byte-identical across all 72 files EXCEPT the single pinned refusal assertion
+(`test-native-x13-automatic.R (1243,1244,1)`, exactly the `deferred:
+trading_days` case), confirmed by a direct flag probe — every other refusal
+(calendar, easter, user_variables, the guard-order cases) answers the verbatim
+string on both versions. After the contract adoption the suite closes at
+`TOTAL files=72 (310524,310524,0)` serial and `(310528,310528,0)` OpenMP —
+the recorded constants plus exactly the ONE adopted assertion per mode (the
+loop narrows 4→3, two passthrough pins land) — and every other per-file row
+is byte-identical to the baseline in both modes. Fresh clone → tarball →
+TRANSPLANT-IDENTICAL fail=0 (14 paths) for the adopted revision; the
+`DESCRIPTION` and `.Rbuildignore` accommodations are documented in the lane
+transplant logs. Both candidate lanes probe `0.1.0.9036` on core `ec3f3a6…`
+with the pinned provider `OpenBLAS 0.3.34 DYNAMIC_ARCH NO_AFFINITY
+USE_LOCKING SkylakeX SINGLE_THREADED`, per-lane parallel fields unchanged and
+`slicot_stationary_initialization = TRUE`. The build surface is UNCHANGED:
+the 135 g++ plus 8 gfortran compile/link streams are LINE-IDENTICAL to the
+baseline installs in both modes (lane and staging paths normalized), the link
+line token-identical, `-fopenmp` 0 (serial) versus 135 (OpenMP).
+`capabilities()` at the pre-adoption candidate was byte-identical to the
+9035-era document; after adoption it differs ONLY in the narrowed `deferred`
+string (intended, test-pinned) and stays byte-identical across the two lanes;
+the `verify-nojava` PASS transcripts are byte-identical across both candidate
+lanes and the 9035-era baseline. The fit-matrix transcripts are byte-identical
+across baseline and candidate, serial and OpenMP alike: `Cases 64 plus 4
+persistent controls; direct fits 144 checks 1517 failures 0`, maxima
+`coefficient 4.87286502e-07 / regression 8.96039670e-09 / objective
+1.10276233e-11 / density 9.89075488e-12`. The density maximum REBASES against
+the previously recorded `1.12549969e-11`: the density column is the JVM-side
+independent density and the in-lane 9035 BASELINE measures the same
+`9.89075488e-12` on this host stack, so the delta is host lineage (the ledger
+already records one such rebase in the regression column,
+`8.96036656e-09` → `8.96039670e-09`), not movement from the core — every
+class is digit-for-digit equal between baseline and candidate here. The live
+JD+ oracle JAR set matches the frozen manifest pins byte-for-byte (17/17; the
+three rJava jri JARs are host-lineage fields and ride the host-pin overlay,
+as designed).
+
+Downstream: the persephone3 trio re-confirmation piggybacks on this
+measurement — the R envelope and every pinned field are byte-identical and
+the ATD step is unreachable without the `trading_days` flag, so no wrapper
+change is needed anywhere in the consumer. pykalos carries the same core
+propagation separately.
+
 ## The batched 1e2e3c8 re-pin: the published X-13 irregular forecast on both X-13 envelopes, measured at zero movement (2026-11-28)
 
 Version `0.1.0.9035` re-pins the vendored core `c3706eac58ac50ac0196a11500926b1ea99b217d` →

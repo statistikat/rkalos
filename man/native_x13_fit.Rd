@@ -92,7 +92,11 @@ For a \code{ts}, these can be read from the series. Explicit calendar
 arguments for the automatic fit must agree with its calendar.}
 
 \item{calendar, easter, trading_days, user_variables}{Logical switches
-for automatic detection of those effects. Use \code{FALSE}.}
+for automatic detection of those effects. \code{calendar}, \code{easter}
+and \code{user_variables} must be \code{FALSE}: the 21-I deferrals answer
+the explicit unsupported status. \code{trading_days = TRUE} runs the
+core's pinned ATD machine at its default clustering and estimation
+tolerance (21-I stage 1; the automatic spec promotes no td_* options).}
 
 \item{variables}{List of fixed regression effects. Each element has
 \code{class}, \code{effect}, numeric \code{coefficient}, and
