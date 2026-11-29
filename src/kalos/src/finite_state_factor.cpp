@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -175,14 +176,31 @@ void FiniteStateFactor::observation_into(const std::vector<double>& z, double h,
     // The variance keeps the long-double contract-scratch binding
     // (accumulate in long double, convert once — range contract rule 5).
     check_variance(h);
-    observation_loading_into(z, loading, interrupt);
     const auto m = dimension();
+    const auto& fv = factor_.values();
+    if (post_pivot_rebuild_count_ != 0 && h == 0 && z.size() == m &&
+        z.front() == 1 && std::all_of(z.begin() + 1, z.end(), [](double value) { return value == 0; }) &&
+        std::fegetround() == FE_TONEAREST) {
+        // The reduced factor is lower triangular. For z = e1, C' z has
+        // just its first entry and P z is that entry times C's first column.
+        // Preserve the reference dot products' initial +0 accumulation.
+        checkpoint(interrupt);
+        loading.assign(m, 0);
+        loading.front() = checked(0.0L + fv.front());
+        const double first = loading.front();
+        variance = checked(static_cast<long double>(first) * first);
+        if (first != 0 && variance == 0) throw std::underflow_error("finite innovation variance underflows");
+        pz.resize(m);
+        for (std::size_t i = 0; i < m; ++i)
+            pz[i] = checked(0.0L + static_cast<long double>(fv[i]) * first);
+        return;
+    }
+    observation_loading_into(z, loading, interrupt);
     double norm = std::sqrt(h);
     for (const auto value : loading) norm = checked(kalos::detail::glibc_hypot(norm, value));
     variance = checked(static_cast<long double>(norm) * norm);
     if (norm != 0 && variance == 0) throw std::underflow_error("finite innovation variance underflows");
     pz.assign(m, 0);
-    const auto& fv = factor_.values();
     for (std::size_t i = 0; i < m; ++i) {
         long double value = 0;
         for (std::size_t j = 0; j < m; ++j) value += static_cast<long double>(fv[i + m * j]) * loading[j];
@@ -190,25 +208,28 @@ void FiniteStateFactor::observation_into(const std::vector<double>& z, double h,
     }
 }
 
-void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& interrupt) {
+void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& interrupt,
+                                           bool already_upper_triangular) {
     // loading' = Q R, hence loading loading' = R' R. All m rows of R
     // are retained, including zero diagonals: this is not rank truncation.
     const auto m = dimension();
-    const int nrows = static_cast<int>(rows), cols = static_cast<int>(m);
     int info = 0;
-    std::array<double, max_states> tau;
     checkpoint(interrupt);
-    if (rows != qr_workspace_rows_) {
-        const int query_size = -1;
-        double query = 0;
-        lapack::dgeqrf(&nrows, &cols, qr_input_.data(), &nrows, tau.data(), &query, &query_size, &info);
-        checkpoint(interrupt);
-        if (info != 0) throw std::runtime_error("finite state QR workspace query failed");
-        qr_workspace_.resize(static_cast<std::size_t>(workspace_size(query, cols)));
-        qr_workspace_rows_ = rows;
+    if (!already_upper_triangular) {
+        const int nrows = static_cast<int>(rows), cols = static_cast<int>(m);
+        std::array<double, max_states> tau;
+        if (rows != qr_workspace_rows_) {
+            const int query_size = -1;
+            double query = 0;
+            lapack::dgeqrf(&nrows, &cols, qr_input_.data(), &nrows, tau.data(), &query, &query_size, &info);
+            checkpoint(interrupt);
+            if (info != 0) throw std::runtime_error("finite state QR workspace query failed");
+            qr_workspace_.resize(static_cast<std::size_t>(workspace_size(query, cols)));
+            qr_workspace_rows_ = rows;
+        }
+        const int work_size = static_cast<int>(qr_workspace_.size());
+        lapack::dgeqrf(&nrows, &cols, qr_input_.data(), &nrows, tau.data(), qr_workspace_.data(), &work_size, &info);
     }
-    const int work_size = static_cast<int>(qr_workspace_.size());
-    lapack::dgeqrf(&nrows, &cols, qr_input_.data(), &nrows, tau.data(), qr_workspace_.data(), &work_size, &info);
     checkpoint(interrupt);
     if (info != 0) throw std::runtime_error("finite state QR compression failed");
     // vbuf adoption (ruling 2026-11-29): reuse factor_'s storage directly.
@@ -240,18 +261,27 @@ void FiniteStateFactor::update_from_loading(const std::vector<double>& gain,
     if (gain.size() != m) throw std::invalid_argument("finite state gain dimensions must agree");
     for (const auto value : gain) if (!std::isfinite(value)) throw std::invalid_argument("finite state gain must be finite");
     if (loading.size() != m) throw std::invalid_argument("finite state observation dimensions must agree");
+    // With a triangular C, no observation noise, and C' z supported on the
+    // first entry, the update changes only C's first column. Its transpose
+    // stays upper triangular with a zero extra row. LAPACK would produce
+    // zero Householder coefficients and leave the retained entries intact.
+    const bool already_upper_triangular = post_pivot_rebuild_count_ != 0 && h == 0 &&
+        std::all_of(loading.begin() + 1, loading.end(), [](double value) { return value == 0; }) &&
+        std::fegetround() == FE_TONEAREST;
     const auto rows = m + 1;
     qr_input_.resize(rows * m);
     const auto& factor = factor_.values();
     const auto root_h = std::sqrt(h);
     for (std::size_t i = 0; i < m; ++i) {
-        for (std::size_t j = 0; j < m; ++j) {
+        const std::size_t columns = already_upper_triangular ? i + 1 : m;
+        for (std::size_t j = 0; j < columns; ++j) {
             qr_input_[j + rows * i] = checked(static_cast<long double>(factor[i + m * j]) -
                                               static_cast<long double>(gain[i]) * loading[j]);
         }
-        qr_input_[m + rows * i] = checked(static_cast<long double>(root_h) * gain[i]);
+        if (!already_upper_triangular)
+            qr_input_[m + rows * i] = checked(static_cast<long double>(root_h) * gain[i]);
     }
-    compress_transpose(rows, interrupt);
+    compress_transpose(rows, interrupt, already_upper_triangular);
 }
 
 FiniteStatePrediction::FiniteStatePrediction(const DenseMatrix& transition, const DenseMatrix& noise_loading,
@@ -285,22 +315,28 @@ void FiniteStateFactor::predict(const FiniteStatePrediction& prediction, const I
     const auto& noise_loading = prediction.noise_loading_;
     if (noise_loading.rows() != m) throw std::invalid_argument("finite state prediction dimensions must agree");
     const auto& factor_values = factor_.values();
+    const auto& disturbance = noise_loading.values();
     const auto rows = m + noise_loading.columns();
     qr_input_.resize(rows * m);
-    for (std::size_t j = 0; j < m; ++j) {
+    const bool triangular = post_pivot_rebuild_count_ != 0 && std::fegetround() == FE_TONEAREST;
+    for (std::size_t i = 0; i < m; ++i) {
         checkpoint(interrupt);
-        for (std::size_t i = 0; i < m; ++i) {
+        const auto first = prediction.row_offsets_[i], last = prediction.row_offsets_[i + 1];
+        // After reduction C is lower triangular. No transition term in
+        // this row can reach a column past its largest source row.
+        const auto active = triangular ? (first == last ? 0 : prediction.entries_[last - 1].column + 1) : m;
+        auto* column = qr_input_.data() + rows * i;
+        for (std::size_t j = 0; j < active; ++j) {
             long double value = 0;
-            for (std::size_t pos = prediction.row_offsets_[i]; pos < prediction.row_offsets_[i + 1]; ++pos) {
+            for (std::size_t pos = first; pos < last; ++pos) {
                 const auto& entry = prediction.entries_[pos];
                 value += static_cast<long double>(entry.value) * factor_values[entry.column + j * m];
             }
-            qr_input_[j + rows * i] = checked(value);
+            column[j] = checked(value);
         }
-    }
-    const auto& disturbance = noise_loading.values();
-    for (std::size_t j = 0; j < noise_loading.columns(); ++j) {
-        for (std::size_t i = 0; i < m; ++i) qr_input_[m + j + rows * i] = disturbance[i + m * j];
+        std::fill(column + active, column + m, 0.0);
+        for (std::size_t j = 0; j < noise_loading.columns(); ++j)
+            column[m + j] = disturbance[i + m * j];
     }
     compress_transpose(rows, interrupt);
 }

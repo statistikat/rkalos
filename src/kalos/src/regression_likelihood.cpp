@@ -7,6 +7,7 @@
 #include "kalos/detail/hostlineage.hpp"
 
 #include <algorithm>
+#include <cfenv>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -229,6 +230,21 @@ void whiten_columns(RegressionLikelihood& result, const RegressionDesign& design
     std::vector<std::size_t> finite_index(rows, count);
     for (std::size_t i = 0; i < count; ++i) finite_index[result.finite_rows[i]] = i;
     const auto& transition = baseline.model.transition.values();
+    // The SARIMA companion transition is mostly exact zeros. Prepare the
+    // nonzero terms once for all response and regressor channels.
+    struct TransitionTerm {
+        std::size_t column;
+        double coefficient;
+    };
+    std::vector<TransitionTerm> terms;
+    std::vector<std::size_t> row_offsets(states + 1);
+    for (std::size_t i = 0; i < states; ++i) {
+        for (std::size_t j = 0; j < states; ++j) {
+            const double coefficient = transition[i + states * j];
+            if (coefficient != 0) terms.push_back({j, coefficient});
+        }
+        row_offsets[i + 1] = terms.size();
+    }
     const auto& observation = baseline.model.observation;
     const auto& gains = baseline.likelihood.observation_gains;
     const auto& variances = baseline.likelihood.finite_variances;
@@ -240,6 +256,7 @@ void whiten_columns(RegressionLikelihood& result, const RegressionDesign& design
         const auto width = std::min(time_chunk, rows - first), end = first + width;
         parallel_for(channels, width * states * states, interrupt, [&](std::size_t channel) {
             const auto offset = channel * states;
+            const bool round_to_nearest = std::fegetround() == FE_TONEAREST;
             for (std::size_t t = first; t < end; ++t) {
                 if (!result.adjusted_response.missing[t]) {
                     long double prediction = 0;
@@ -263,7 +280,18 @@ void whiten_columns(RegressionLikelihood& result, const RegressionDesign& design
                 if (t + 1 < rows) {
                     for (std::size_t i = 0; i < states; ++i) {
                         long double value = 0;
-                        for (std::size_t j = 0; j < states; ++j) value += static_cast<long double>(transition[i + states * j]) * state[offset + j];
+                        if (round_to_nearest) {
+                            // The state is finite, and dropping exact zero
+                            // products preserves the sum and its zero sign
+                            // when the accumulator starts at +0.
+                            for (std::size_t k = row_offsets[i]; k < row_offsets[i + 1]; ++k)
+                                value += static_cast<long double>(terms[k].coefficient) *
+                                    state[offset + terms[k].column];
+                        } else {
+                            for (std::size_t j = 0; j < states; ++j)
+                                value += static_cast<long double>(transition[i + states * j]) *
+                                    state[offset + j];
+                        }
                         next[offset + i] = checked(value);
                     }
                     std::copy_n(next.data() + offset, states, state.data() + offset);

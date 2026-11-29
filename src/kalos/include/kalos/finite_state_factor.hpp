@@ -96,7 +96,8 @@ public:
 private:
     std::vector<double> observation_loading(const std::vector<double>& z,
                                             const Interrupt& interrupt) const;
-    void compress_transpose(std::size_t rows, const Interrupt& interrupt);
+    void compress_transpose(std::size_t rows, const Interrupt& interrupt,
+                            bool already_upper_triangular = false);
 
     DenseMatrix factor_;
     std::size_t post_pivot_rebuild_count_ = 0;
