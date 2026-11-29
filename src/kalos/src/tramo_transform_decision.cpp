@@ -37,7 +37,7 @@ double tramo_critical_value(std::size_t observations) {
 
 namespace {
 
-constexpr int kPeriod = 12; // D11: the monthly-only envelope.
+ // D11: the monthly-only envelope.
 
 // DoubleSeq.delta(1, 1) followed by removeMean(): the first difference in
 // original order, then every value less the running mean (the pinned
@@ -58,16 +58,16 @@ std::vector<double> differenced_mean_removed(const std::vector<double>& y) {
 // strictly positive autocorrelations, with the pinned early exit to exactly
 // 0.0 when the FIRST seasonal autocorrelation is not strictly positive
 // (dcmpl: a NaN autocorrelation takes this exit too).
-double qs_statistic(const std::vector<double>& x) {
+double qs_statistic(const std::vector<double>& x, int period) {
     const double n = static_cast<double>(x.size());
     double sum = 0.0;
     for (int i = 1; i <= 2; ++i) {
-        const double ac = auto_correlation(x, 0.0, i * kPeriod);
+        const double ac = auto_correlation(x, 0.0, i * period);
         if (!(ac > 0.0)) { // Pinned dcmpl/ifgt; NaN skips.
             if (i == 1) return 0.0;
             continue;
         }
-        sum += (ac * ac) / (n - static_cast<double>(i * kPeriod));
+        sum += (ac * ac) / (n - static_cast<double>(i * period));
     }
     return sum * n * (n + 2.0); // LjungBox.build: value * n * (n + 2)
 }
@@ -111,20 +111,20 @@ void ranking_sort(const double* row, int length, double* out, int stride) {
 // Friedman(seq, 12).build() with the default useChi2: the rank matrix over
 // whole blocks (a NaN t yields a NaN p and an invalid test exactly like the
 // pinned StatisticalTest.isFinite gate).
-TramoSeasonalityTest friedman_test(const std::vector<double>& x) {
+TramoSeasonalityTest friedman_test(const std::vector<double>& x, int period) {
     const int m = static_cast<int>(x.size());
-    const int n = m / kPeriod; // drop(m - n*period, 0): leading partial block
-    const int skip = m - n * kPeriod;
+    const int n = m / period; // drop(m - n*period, 0): leading partial block
+    const int skip = m - n * period;
     // The n x period FastMatrix in column-major storage: entry (r, c) sits at
     // r + c*n; rows are the ranking blocks, columns the months.
-    std::vector<double> ranks(static_cast<std::size_t>(n) * kPeriod, 0.0);
+    std::vector<double> ranks(static_cast<std::size_t>(n) * period, 0.0);
     for (int r = 0; r < n; ++r) {
-        ranking_sort(x.data() + skip + r * kPeriod, kPeriod, ranks.data() + r, n);
+        ranking_sort(x.data() + skip + r * period, period, ranks.data() + r, n);
     }
     // FastMatrix.sum() and the column sums accumulate column-major.
     double total = 0.0;
-    std::vector<double> colsum(static_cast<std::size_t>(kPeriod), 0.0);
-    for (int c = 0; c < kPeriod; ++c) {
+    std::vector<double> colsum(static_cast<std::size_t>(period), 0.0);
+    for (int c = 0; c < period; ++c) {
         for (int r = 0; r < n; ++r) {
             const double v = ranks[static_cast<std::size_t>(r)
                 + static_cast<std::size_t>(c) * static_cast<std::size_t>(n)];
@@ -133,25 +133,25 @@ TramoSeasonalityTest friedman_test(const std::vector<double>& x) {
         }
     }
     const double nd = static_cast<double>(n);
-    const double grand = total / (nd * static_cast<double>(kPeriod));
+    const double grand = total / (nd * static_cast<double>(period));
     double sst = 0.0;
-    for (int c = 0; c < kPeriod; ++c) {
+    for (int c = 0; c < period; ++c) {
         const double d = colsum[static_cast<std::size_t>(c)] / nd - grand;
         sst += d * d;
     }
     sst *= nd;
     double ssq = 0.0;
-    for (int c = 0; c < kPeriod; ++c) {
+    for (int c = 0; c < period; ++c) {
         for (int r = 0; r < n; ++r) {
             const double d = ranks[static_cast<std::size_t>(r)
                 + static_cast<std::size_t>(c) * static_cast<std::size_t>(n)] - grand;
             ssq += d * d;
         }
     }
-    const double sse = ssq / (nd * static_cast<double>(kPeriod - 1));
+    const double sse = ssq / (nd * static_cast<double>(period - 1));
     TramoSeasonalityTest t;
     t.value = sst / sse;
-    t.p_value = detail::chi2_upper_p(static_cast<double>(kPeriod - 1), t.value);
+    t.p_value = detail::chi2_upper_p(static_cast<double>(period - 1), t.value);
     t.valid = std::isfinite(t.value) && std::isfinite(t.p_value);
     return t;
 }
@@ -164,7 +164,7 @@ TramoSeasonalityTest friedman_test(const std::vector<double>& x) {
 // through the pinned deviances machine to obtain ln(ssq * factor) - the
 // ConcentratedLikelihoodWithMissing pair the module reads.
 double transform_branch_ll(
-    const std::vector<double>& y, bool seasonal, double precision) {
+    const std::vector<double>& y, bool seasonal, double precision, int period) {
     SarimaEstimationRequest request;
     request.series.values = y;
     request.series.missing.assign(y.size(), 0);
@@ -178,7 +178,7 @@ double transform_branch_ll(
         request.blocks[3].initial = {0.0}; // btheta free
         request.blocks[3].fixed = {0};
     }
-    request.period = kPeriod;
+    request.period = period;
     request.d = 1;
     request.seasonal_d = seasonal ? 1 : 0;
     request.control = EstimationControl{precision, 1e-4, true, false, true, true,
@@ -199,10 +199,10 @@ double transform_branch_ll(
     for (const double value : c[1]) x.push_back(value);
     for (const double value : c[3]) x.push_back(value);
     const std::vector<double> machine_y = detail::pinned_backfilter_apply(
-        detail::pinned_differencing_polynomial(kPeriod, 1, seasonal ? 1 : 0), y);
+        detail::pinned_differencing_polynomial(period, 1, seasonal ? 1 : 0), y);
     std::vector<double> design(machine_y.size(), 1.0);
     const auto point = detail::pinned_deviances_evaluate(
-        machine_y, 0, 0, 1, seasonal ? 1 : 0, kPeriod, design, x);
+        machine_y, 0, 0, 1, seasonal ? 1 : 0, period, design, x);
     if (!point || !std::isfinite(point->ssq_e) || point->ssq_e <= 0.0) {
         throw std::runtime_error("tramo transform decision: deviances machine rejected the point");
     }
@@ -211,26 +211,26 @@ double transform_branch_ll(
 
 } // namespace
 
-TramoSeasonalityTest monthly_qs_test(const std::vector<double>& values) {
+TramoSeasonalityTest monthly_qs_test(const std::vector<double>& values, int period) {
     if (values.empty() || !std::all_of(values.begin(), values.end(), [](double x) { return std::isfinite(x); }))
         throw std::invalid_argument("monthly Qs test requires finite observations");
     TramoSeasonalityTest qs;
-    qs.value = qs_statistic(values);
+    qs.value = qs_statistic(values, period);
     qs.p_value = detail::chi2_upper_p(2.0, qs.value);
     qs.valid = std::isfinite(qs.value) && std::isfinite(qs.p_value);
     return qs;
 }
 
-TramoSeasonalityStatistics tramo_seasonality_statistics(const std::vector<double>& values) {
+TramoSeasonalityStatistics tramo_seasonality_statistics(const std::vector<double>& values, int period) {
     if (values.empty() || !std::all_of(values.begin(), values.end(), [](double x) { return std::isfinite(x); }))
         throw std::invalid_argument("tramo_seasonality_statistics: finite monthly observations required");
     TramoSeasonalityStatistics stats;
-    stats.qs = monthly_qs_test(values);
-    stats.friedman = friedman_test(values);
+    stats.qs = monthly_qs_test(values, period);
+    stats.friedman = friedman_test(values, period);
     return stats;
 }
 
-TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values) {
+TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values, int period) {
     if (values.size() < 2) {
         throw std::invalid_argument("tramo_seasonality: at least two observations are required");
     }
@@ -242,7 +242,7 @@ TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values) {
     TramoSeasonalityReport report;
     report.differenced = differenced_mean_removed(values);
 
-    const auto statistics = tramo_seasonality_statistics(report.differenced);
+    const auto statistics = tramo_seasonality_statistics(report.differenced, period);
     report.qs = statistics.qs;
     report.friedman = statistics.friedman;
 
@@ -284,7 +284,7 @@ TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values) {
 
 TramoTransformDecisionResult decide_tramo_transform(
     const TramoTransformDecisionRequest& request) {
-    if (request.period != kPeriod) {
+    if (request.period != 12 && request.period != 4) {
         throw std::invalid_argument("decide_tramo_transform: only period 12 is qualified (D11)");
     }
     if (request.values.size() < 2) {
@@ -308,7 +308,7 @@ TramoTransformDecisionResult decide_tramo_transform(
 
     bool downgraded = false;
     if (request.detect_seasonality) {
-        result.seasonality = tramo_seasonality(request.values);
+        result.seasonality = tramo_seasonality(request.values, request.period);
         if (result.seasonality.to_int < 2) { // The TramoKernel downgrade path.
             result.remarks.push_back("No identifiable seasonality");
             result.seasonal = false;
@@ -343,7 +343,7 @@ TramoTransformDecisionResult decide_tramo_transform(
     // RegSarimaModelling overload's RuntimeException catch.
     bool log_estimated = false;
     try {
-        result.level_ll = transform_branch_ll(request.values, result.seasonal, request.precision);
+        result.level_ll = transform_branch_ll(request.values, result.seasonal, request.precision, request.period);
         double slog = 0.0;
         std::vector<double> logs;
         logs.reserve(request.values.size());
@@ -354,7 +354,7 @@ TramoTransformDecisionResult decide_tramo_transform(
         }
         slog /= static_cast<double>(logs.size());
         result.log_correction = slog;
-        const double ln = transform_branch_ll(logs, result.seasonal, request.precision);
+        const double ln = transform_branch_ll(logs, result.seasonal, request.precision, request.period);
         result.log_ll = ln + 2.0 * slog;
         log_estimated = true;
     } catch (const std::exception&) {

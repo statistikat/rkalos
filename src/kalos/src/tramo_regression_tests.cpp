@@ -148,7 +148,7 @@ TramoEstimateModelRetry tramo_estimate_model_retry(
 
 TramoModelStatistics tramo_model_statistics(
     const TramoModelStatisticsRequest& request) {
-    if (request.annual_frequency != 12)
+    if (request.annual_frequency != 12 && request.annual_frequency != 4)
         throw std::invalid_argument(
             "the tramo regression-tests envelope is monthly frequency only (D11)");
     if (request.residuals.empty())
@@ -393,7 +393,7 @@ TramoRegressionTestDecision run_tramo_regression_tests(
                 "an Easter builder field in the default regression test machine belongs "
                 "to item 21-I.3 (calendar branch)");
     }
-    if (request.period != 12)
+    if (request.period != 12 && request.period != 4)
         throw std::invalid_argument(
             "the tramo regression-tests envelope is monthly frequency only (D11)");
     require_valid_hand_over(request.statistics);

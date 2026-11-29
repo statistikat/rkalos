@@ -230,14 +230,14 @@ struct MonthStart {
   int position;  // Java annualPosition(), January = 0
 };
 
-MonthStart month_start(std::int64_t index) {
+MonthStart month_start(std::int64_t index, int period) {
   // TsPeriod uses floor division for a backcast crossing year zero.
-  const int remainder = static_cast<int>(index % 12);
-  return {index / 12 - (remainder < 0), remainder < 0 ? remainder + 12 : remainder};
+  const int remainder = static_cast<int>(index % period);
+  return {index / period - (remainder < 0), remainder < 0 ? remainder + period : remainder};
 }
 
 std::vector<seats_component_series> collect_decomposition(
-    std::vector<std::string>& out, const char* key, Dec& d) {
+    std::vector<std::string>& out, const char* key, Dec& d, int period) {
   constexpr seats_component types[] = {
       seats_component::series, seats_component::trend, seats_component::seasonal,
       seats_component::seasonally_adjusted, seats_component::irregular,
@@ -253,7 +253,7 @@ std::vector<seats_component_series> collect_decomposition(
     for (int i = 0; i < kNI; ++i) {
       Opt& x = d.items[t][i];
       if (!x) continue;
-      const auto start = month_start(x->m0);
+      const auto start = month_start(x->m0, period);
       std::string line = std::string(key) + " " + kTypeNames[t] + " " +
                          kInfNames[i] + " n " + std::to_string(x->v.size()) +
                          " start " + std::to_string(start.year) + " " +
@@ -265,14 +265,14 @@ std::vector<seats_component_series> collect_decomposition(
         line += sm::fmt_g(x->v[k]);
       }
       out.push_back(std::move(line));
-      rows.push_back({types[t], kinds[i], start.year, start.position + 1, std::move(x->v)});
+      rows.push_back({types[t], kinds[i], start.year, start.position * (12 / period) + 1, std::move(x->v)});
     }
   return rows;
 }
 
 void dump_domain(std::vector<std::string>& out, const char* key,
-                 const Opt& x) {
-  const auto start = x ? month_start(x->m0) : MonthStart{1970, 0};
+                 const Opt& x, int period) {
+  const auto start = x ? month_start(x->m0, period) : MonthStart{1970, 0};
   out.push_back(std::string(key) + " n " + std::to_string(x ? x->v.size() : 0) +
                 " start " + std::to_string(start.year) + " " + std::to_string(start.position));
 }
@@ -633,8 +633,8 @@ int extrap(int n, int period) {
 // DefaultModelApproximator.app_seas changes the seasonal orders, then
 // DefaultModelEstimator fits the transformed SEATS input, which already
 // excludes deterministic effects. Its variance uses the fit before cutoff.
-tramo_seats_model_request refit_seasonal_ma(const tramo_seats_model_request& request,
-                                           const tramo_seats_model_result& dec) {
+tramo_seats_model_request refit_approximation(const tramo_seats_model_request& request,
+                                           const tramo_seats_model_result& dec, int regular_ma) {
   SarimaEstimationRequest fit{};
   fit.period = dec.period;
   fit.d = dec.orders_d;
@@ -645,6 +645,8 @@ tramo_seats_model_request refit_seasonal_ma(const tramo_seats_model_request& req
   fit.series.missing.resize(fit.series.values.size());
   fit.blocks[0].initial.resize(dec.phi.size());
   fit.blocks[0].fixed.resize(dec.phi.size());
+  fit.blocks[1].initial.resize(regular_ma);
+  fit.blocks[1].fixed.resize(regular_ma);
   fit.blocks[3].initial.resize(1);
   fit.blocks[3].fixed.resize(1);
   fit.control = EstimationControl{1e-7, 1e-4, true, false, true, true,
@@ -656,17 +658,18 @@ tramo_seats_model_request refit_seasonal_ma(const tramo_seats_model_request& req
   auto replacement = request;
   replacement.d = fit.d;
   replacement.bd = fit.seasonal_d;
-  replacement.theta.clear();
+  replacement.theta = estimated.coefficients[1];
   replacement.phi = estimated.coefficients[0];
   for (auto& coefficient : replacement.phi) coefficient = -coefficient;
   replacement.bphi.clear();
   replacement.btheta = estimated.coefficients[3];
   auto parameters = replacement.phi;
+  parameters.insert(parameters.end(), replacement.theta.begin(), replacement.theta.end());
   parameters.insert(parameters.end(), replacement.btheta.begin(), replacement.btheta.end());
   const auto differenced = detail::pinned_backfilter_apply(
       detail::pinned_differencing_polynomial(fit.period, fit.d, fit.seasonal_d), fit.series.values);
   const auto likelihood = detail::pinned_deviances_evaluate(differenced, replacement.phi.size(),
-      0, 0, 1, fit.period, {}, parameters);
+      0, regular_ma, 1, fit.period, {}, parameters);
   // LikelihoodStatistics counts the fitted SARIMA parameters and the innovation variance.
   const int df = static_cast<int>(differenced.size()) - static_cast<int>(parameters.size()) - 1;
   if (!likelihood || df <= 0)
@@ -753,7 +756,7 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
 
   // The SeatsModel frame: transformed series, extrapolation counts, ser.
   const std::int64_t m0 =
-      static_cast<std::int64_t>(request.start_year) * 12 + (request.start_month - 1);
+      static_cast<std::int64_t>(request.start_year) * dec.period + (request.start_month - 1) / (12 / dec.period);
   Ts data{m0, request.series};
   if (request.log) data = ts_fn(data, detail::fdlibm_log);  // TsData.log
   const int nfc = extrap(request.forecast_count, dec.period);
@@ -774,11 +777,11 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   Dec final = request.log ? correct_logs(cx) : fill_levels(cx);
 
   std::vector<std::string> out{"status ok"};
-  dump_domain(out, "dom actual", cx.init.get(kAdjusted, kValue));
-  dump_domain(out, "dom backcast", cx.init.get(kAdjusted, kBackcast));
-  dump_domain(out, "dom forecast", cx.init.get(kAdjusted, kForecast));
-  auto initial_rows = collect_decomposition(out, "init", cx.init);
-  auto final_rows = collect_decomposition(out, "final", final);
+  dump_domain(out, "dom actual", cx.init.get(kAdjusted, kValue), dec.period);
+  dump_domain(out, "dom backcast", cx.init.get(kAdjusted, kBackcast), dec.period);
+  dump_domain(out, "dom forecast", cx.init.get(kAdjusted, kForecast), dec.period);
+  auto initial_rows = collect_decomposition(out, "init", cx.init, dec.period);
+  auto final_rows = collect_decomposition(out, "final", final, dec.period);
   seats_extract_wk_result result{std::move(out), std::move(initial_rows), std::move(final_rows)};
   result.effective_backcast = nbc;
   result.effective_forecast = nfc;
@@ -820,11 +823,13 @@ std::string seats_extract_wk_result::fact(const std::string& key) const {
 seats_extract_wk_result seats_extract_wk(
     const tramo_seats_model_request& request) {
   tramo_seats_model_result dec = validate_tramo_seats_model(request);
-  if (request.frequency != 12)
+  if ((request.frequency != 12 && request.frequency != 4) || request.frequency != dec.period)
     throw std::invalid_argument(
         "seats_extract_wk: annual frequency " +
         std::to_string(request.frequency) +
         " is outside the D11 monthly-first envelope");
+  if (request.start_month < 1 || request.start_month > 12 || (request.start_month - 1) % (12 / dec.period) != 0)
+    throw std::invalid_argument("start_month must identify the first month of a period");
   if (request.components_method != seats_components_method::burman)
     throw std::invalid_argument(
         "seats_extract_wk: components_method KalmanSmoother is outside the "
@@ -837,14 +842,18 @@ seats_extract_wk_result seats_extract_wk(
     throw std::invalid_argument(
         "seats_extract_wk: Noisy approximation mode is outside the D6 "
         "envelope");
-  const bool monthly_airline = dec.period == 12 && dec.orders_d == 1 && dec.orders_bd == 1 &&
+  const bool monthly_airline = dec.orders_d == 1 && dec.orders_bd == 1 &&
       dec.phi.empty() && dec.bphi.empty() && dec.theta.size() <= 1;
+  // DefaultModelApproximator.app_seas removes the seasonal AR and refits
+  // with a seasonal MA. app_redq reduces the ordinary MA one order per retry.
+  const bool remove_seasonal_ar = dec.orders_p == 2 && dec.orders_q == 0 &&
+      dec.orders_bp == 1 && dec.orders_bq <= 1;
+  const bool reduce_regular_ma = dec.orders_p == 0 && dec.orders_bp == 0 &&
+      dec.orders_q > 1 && dec.orders_bq == 1;
   if (dec.approximation_required && dec.orders_d == 1 && dec.orders_bd == 1 &&
-      dec.orders_p == 2 && dec.orders_q == 0 && dec.orders_bp == 1 && dec.orders_bq == 0 &&
-      !request.mean_correction) {
-    // Validate the new fit with the original xl. The seasonal AR is removed,
-    // so the replacement cannot re-enter this branch.
-    auto result = seats_extract_wk(refit_seasonal_ma(request, dec));
+      !request.mean_correction && (remove_seasonal_ar || reduce_regular_ma)) {
+    auto result = seats_extract_wk(refit_approximation(request, dec,
+        reduce_regular_ma ? dec.orders_q - 1 : dec.orders_q));
     result.model_changed = result.fact("status") == "ok";
     return result;
   }

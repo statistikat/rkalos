@@ -2,29 +2,26 @@
 % Please edit documentation in R/native_tramoseats_fit.R
 \name{native_tramoseats_fit}
 \alias{native_tramoseats_fit}
-\title{Seasonally adjust a monthly series with TRAMO–SEATS}
+\title{Seasonally adjust a monthly or quarterly series with TRAMO–SEATS}
 \usage{
 native_tramoseats_fit(series, template = "RSA0", forecast = -2L, backcast = 0L)
 }
 \arguments{
-\item{series}{Complete finite univariate monthly \code{ts}. \code{RSA0}
+\item{series}{Complete finite univariate monthly or quarterly (RSA3) \code{ts}. \code{RSA0}
 requires enough observations to fit the airline model. \code{RSA1},
 \code{RSA3}, and \code{RSAfull} require at least 24.}
 
-\item{template}{\code{"RSA0"}, \code{"RSA1"}, \code{"RSA3"}, or
-\code{"RSAfull"}, also accepting \code{"TR0"}, \code{"TR1"},
-\code{"TR3"}, and \code{"TRfull"}, respectively. Matching is
-case-insensitive.}
+\item{template}{RSA0 through RSA5 or RSAfull. The TR prefix is also accepted. Matching is case-insensitive.}
 
-\item{forecast, backcast}{Numbers of months to extend after and before
+\item{forecast, backcast}{Numbers of observations to extend after and before
 the series. Negative counts denote years, so \code{forecast = -2L}
-requests 24 forecast months. Use zero for no extension.}
+requests two years of forecasts. Use zero for no extension.}
 }
 \value{
 An object of class \code{native_tramoseats_fit}. A successful
   fit has \code{status = "ok"} and returns \code{finalSA},
   \code{finalTrend}, \code{finalSeasonal}, and \code{finalIrregular}
-  as monthly series on the input calendar. \code{initial} and \code{final}
+  as series on the input calendar. \code{initial} and \code{final}
   contain dated SEATS component values, extensions, and standard
   deviations. \code{merged} contains the final component values and
   extensions on the original scale.
@@ -32,13 +29,13 @@ An object of class \code{native_tramoseats_fit}. A successful
   \code{model} and \code{likelihood} describe the fitted model.
   \code{model_changed}, when returned, indicates whether SEATS adjusted
   the model before decomposition. \code{effective_backcast} and
-  \code{effective_forecast} state, as integer month counts, what the
+  \code{effective_forecast} state, as integer observation counts, what the
   SEATS kernel actually ran (the names and converted-month semantics
   match the \code{native_x13_fit} fields; a negative request horizon is
   already converted, and rows for errors and refusals report
   \code{0}). \code{residuals} contains dated
   innovations (\code{tsres}), their standard error (\code{ser}), the
-  24-lag Ljung–Box test (\code{lb}), and the Doornik–Hansen normality
+  Ljung–Box test (24 monthly or 16 quarterly lags, \code{lb}), and the Doornik–Hansen normality
   test (\code{doornikhansen}). The tests report \code{value},
   \code{pvalue}, and \code{df} when available. If
   \code{series_forecast_stdev_status} is \code{"available"},

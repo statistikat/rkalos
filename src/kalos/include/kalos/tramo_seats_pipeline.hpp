@@ -58,6 +58,8 @@ tramo_seats_automatic_result run_tramo_seats_rsa1(const std::vector<double>& ser
 // Monthly raw RSA3 for the identification/restart envelope of estimate_tramo_tr3.
 tramo_seats_automatic_result run_tramo_seats_rsa3(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count = 0, int forecast_count = -2);
+tramo_seats_automatic_result run_tramo_seats_rsa3_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period);
 
 // Monthly stock RSAfull with automatic TRAMO calendar selection.
 tramo_seats_automatic_result run_tramo_seats_rsafull(const std::vector<double>& series,

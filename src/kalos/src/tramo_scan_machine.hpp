@@ -125,14 +125,15 @@ inline bool clean_missings(std::vector<double>& data, std::vector<int>& missing_
 
 struct ScanOrders {
     int p, d, q, bp, bd, bq;
+    int period = 12;
 };
 
 // TramoUtility.autlar(n, orders): the pinned default AR order heuristics
 // (note the JVM integer log argument n2 * n2 and the integer divisions).
 inline int tramo_autlar(int n, const ScanOrders& o) {
-    const int d_total = o.d + kScanPeriod * o.bd;
-    const int q_total = o.q + kScanPeriod * o.bq;
-    const int p_total = o.p + kScanPeriod * o.bp;
+    const int d_total = o.d + o.period * o.bd;
+    const int q_total = o.q + o.period * o.bq;
+    const int p_total = o.p + o.period * o.bp;
     const int n2 = n - d_total;
     int k = static_cast<int>(std::log(static_cast<double>(n2 * n2)));
     const int kmax = std::max(2 * q_total, k);
@@ -154,10 +155,10 @@ inline int tramo_autlar(int n, const ScanOrders& o) {
 // 0 keeps the estimation as requested; 1 forces the maximum-likelihood
 // flag of the FastOutliersDetector builder.
 inline int tramo_comatip(int n_finite, const ScanOrders& o, bool mean, bool ml) {
-    int need = std::max(o.d + o.p + kScanPeriod * (o.bd + o.bp), o.q + kScanPeriod * o.bq);
+    int need = std::max(o.d + o.p + o.period * (o.bd + o.bp), o.q + o.period * o.bq);
     need += mean ? 1 : 0;
     need += (15 * n_finite) / 100;
-    need += kScanPeriod;
+    need += o.period;
     if (!(n_finite - need > 0)) {
         return -1;
     }
@@ -170,7 +171,7 @@ inline int tramo_comatip(int n_finite, const ScanOrders& o, bool mean, bool ml) 
         ScanOrders reduced = o;
         reduced.p = 0;
         reduced.bp = 0;
-        v6 = tramo_autlar(n_finite - (o.p + kScanPeriod * o.bp), reduced);
+        v6 = tramo_autlar(n_finite - (o.p + o.period * o.bp), reduced);
     }
     return v5 < 0 || v6 < 0 ? 1 : 0;
 }
@@ -230,12 +231,12 @@ inline std::vector<double> raw_regular(const std::vector<double>& phi) {
     return p;
 }
 
-inline std::vector<double> raw_seasonal(const std::vector<double>& bphi) {
+inline std::vector<double> raw_seasonal(const std::vector<double>& bphi, int period) {
     std::vector<double> p = {1.0};
     for (const double c : bphi) {
-        std::vector<double> factor(static_cast<std::size_t>(kScanPeriod) + 1, 0.0);
+        std::vector<double> factor(static_cast<std::size_t>(period) + 1, 0.0);
         factor[0] = 1.0;
-        factor[kScanPeriod] = c;
+        factor[period] = c;
         p = detail::pinned_polynomial_times(p, factor);
     }
     return p;
@@ -262,7 +263,7 @@ inline std::vector<double> hr_to_jvm(const std::array<std::vector<double>, 4>& c
 // write only lands below the block length). Shared by the pre-registered
 // variables and by FastOutliersDetector.addOutlier's factory fill.
 inline std::vector<double> factory_raw(
-    int kind, double tc_rate, int pos, std::size_t n) {
+    int kind, double tc_rate, int pos, std::size_t n, int period = 12) {
     std::vector<double> col(n, 0.0);
     if (kind == 0) { // AO
         col[static_cast<std::size_t>(pos)] = 1.0;
@@ -281,11 +282,11 @@ inline std::vector<double> factory_raw(
             }
         }
     } else { // SO, PeriodicOutlierFactory.fill with zeroEnded = true
-        const double v = -1.0 / (kScanPeriod - 1);
+        const double v = -1.0 / (period - 1);
         int p = pos;
         int k = 1;
         for (;;) {
-            if (k < kScanPeriod && p > 0) {
+            if (k < period && p > 0) {
                 --p;
                 if (p < static_cast<int>(n)) {
                     col[static_cast<std::size_t>(p)] = v;
@@ -316,7 +317,7 @@ struct ScanFactory {
 
 // The pinned factory registration order (the module's factory mix).
 inline std::vector<ScanFactory> register_factories(
-    bool ao, bool ls, bool tc, double tc_rate, bool so) {
+    bool ao, bool ls, bool tc, double tc_rate, bool so, int period = 12) {
     std::vector<ScanFactory> factories;
     if (ao) {
         factories.push_back({0, 0, 0, {1.0}, 0.0});
@@ -328,10 +329,10 @@ inline std::vector<ScanFactory> register_factories(
         factories.push_back({2, 0, 1, {1.0, -tc_rate}, 0.0});
     }
     if (so) {
-        std::vector<double> den(static_cast<std::size_t>(kScanPeriod) + 1, 0.0);
+        std::vector<double> den(static_cast<std::size_t>(period) + 1, 0.0);
         den[0] = 1.0;
-        den[kScanPeriod] = -1.0;
-        factories.push_back({3, 2 * kScanPeriod, 2 * kScanPeriod, std::move(den), 0.0});
+        den[period] = -1.0;
+        factories.push_back({3, 2 * period, 2 * period, std::move(den), 0.0});
     }
     return factories;
 }
@@ -352,7 +353,7 @@ struct ScanTables {
 inline void build_scan_tables(const std::vector<ScanFactory>& factories,
     const std::vector<double>& jvm, std::size_t p, std::size_t bp, std::size_t q,
     std::size_t /*bq*/, const std::vector<double>& kernel, const std::vector<double>& el,
-    double mad, const std::vector<char>& live, bool fill_dead_nan, ScanTables& out) {
+    double mad, const std::vector<char>& live, bool fill_dead_nan, ScanTables& out, int period = 12) {
     const std::size_t m = el.size() + kernel.size() - 1;
     const std::size_t k = factories.size();
     out.t_table.assign(m * k, fill_dead_nan ? scan_qnan() : 0.0);
@@ -369,10 +370,10 @@ inline void build_scan_tables(const std::vector<ScanFactory>& factories,
     std::vector<double> bth_jvm(jvm.begin() + static_cast<std::ptrdiff_t>(p + bp + q),
         jvm.end());
     std::vector<double> ar_raw = detail::pinned_polynomial_times(
-        raw_regular(phi_jvm), raw_seasonal(bphi_jvm));
+        raw_regular(phi_jvm), raw_seasonal(bphi_jvm, period));
     ar_raw = detail::pinned_polynomial_times(ar_raw, kernel);
     const std::vector<double> ma_raw = detail::pinned_polynomial_times(
-        raw_regular(th_jvm), raw_seasonal(bth_jvm));
+        raw_regular(th_jvm), raw_seasonal(bth_jvm, period));
 
     const std::size_t n_el = el.size();
     for (std::size_t o = 0; o < k; ++o) {
@@ -634,7 +635,7 @@ inline void prestage(ScanMachine& sm, const std::vector<double>& y,
         }
     }
     sm.kernel = detail::pinned_differencing_polynomial(
-        kScanPeriod, sm.orders.d, sm.orders.bd);
+        sm.orders.period, sm.orders.d, sm.orders.bd);
     sm.dly = detail::pinned_backfilter_apply(sm.kernel, sm.z);
     if (sm.dly.empty()) {
         sm.failed = true;
@@ -658,7 +659,7 @@ inline void prestage(ScanMachine& sm, const std::vector<double>& y,
         }
         sm.user_raw.push_back(factory_raw(
             sm.factories[static_cast<std::size_t>(type)].kind, sm.tc_rate,
-            pre.first, sm.z.size()));
+            pre.first, sm.z.size(), sm.orders.period));
         sm.prespec_cells.emplace_back(
             static_cast<std::size_t>(pre.first),
             static_cast<std::size_t>(type));
@@ -738,7 +739,7 @@ inline bool estimate_model(ScanMachine& sm) {
         const HannanRissanenStart hr = hannan_rissanen_start(sm.res,
             RegressionDesign{0, {}, {}, {}},
             HannanRissanenOrders{sm.orders.p, sm.orders.bp, sm.orders.q,
-                sm.orders.bq, kScanPeriod});
+                sm.orders.bq, sm.orders.period});
         if (hr.source != HannanRissanenStart::Source::Defaulted) {
             const std::vector<double> landing = hr_to_jvm(hr.coefficients);
             identity = !hr.stabilized; // the landing equals the stabilizer input
@@ -776,7 +777,7 @@ inline bool estimate_model(ScanMachine& sm) {
         warm.blocks[2].fixed.assign(bp, 0);
         warm.blocks[3].initial.assign(bq, 0.0);
         warm.blocks[3].fixed.assign(bq, 0);
-        warm.period = kScanPeriod;
+        warm.period = sm.orders.period;
         warm.d = sm.orders.d;
         warm.seasonal_d = sm.orders.bd;
         warm.control = EstimationControl{sm.precision, 1e-4, true, false, true,
@@ -817,7 +818,7 @@ inline bool estimate_model(ScanMachine& sm) {
         // sqrt(uc * ssqErr / (ndata - nmissing - nx - parCount)).
         const std::size_t nm = sm.missing_at.size();
         const auto gls = detail::pinned_gls_point(sm.dly, p, bp, q, bq,
-            kScanPeriod, xcols, sm.jvm, nm);
+            sm.orders.period, xcols, sm.jvm, nm);
         if (!gls) {
             return false; // "Gls failed"
         }
@@ -869,14 +870,14 @@ inline RoundScan scan_process(ScanMachine& sm) {
     const std::vector<std::vector<double>> xcols = sm.design();
     if (!xcols.empty()) {
         const auto gls = detail::pinned_gls_coefficients(
-            sm.dly, p, bp, q, bq, kScanPeriod, xcols, sm.jvm);
+            sm.dly, p, bp, q, bq, sm.orders.period, xcols, sm.jvm);
         if (!gls) {
             out.status = RoundScan::Status::Throw;
             return out; // initmodel throws "Gls failed": process catches
         }
         const std::vector<double> wr = calc_residuals(sm.dly, xcols, *gls);
         const auto innovations = detail::pinned_fast_kalman_residuals(
-            wr, p, bp, q, bq, kScanPeriod, sm.jvm);
+            wr, p, bp, q, bq, sm.orders.period, sm.jvm);
         if (!innovations) {
             out.status = RoundScan::Status::Throw;
             return out; // a failed whitening throws out of initmodel
@@ -884,7 +885,7 @@ inline RoundScan scan_process(ScanMachine& sm) {
         out.el = *innovations;
     } else {
         const auto innovations = detail::pinned_kalman_innovations(
-            sm.dly, p, bp, q, bq, kScanPeriod, sm.jvm);
+            sm.dly, p, bp, q, bq, sm.orders.period, sm.jvm);
         if (!innovations) {
             out.status = RoundScan::Status::Throw;
             return out; // a failed stationary filter throws out of initmodel
@@ -910,7 +911,7 @@ inline RoundScan scan_process(ScanMachine& sm) {
     }
     ScanTables tables;
     build_scan_tables(sm.factories, sm.jvm, p, bp, q, bq, sm.kernel, out.el,
-        out.mad, live, true, tables);
+        out.mad, live, true, tables, sm.orders.period);
     int idx = -1;
     double dmax = 0.0;
     search_max(tables, m_el, idx, dmax);
@@ -938,7 +939,7 @@ inline bool add_outlier(ScanMachine& sm, int position, int type, double coeffici
     }
     sm.user_raw.push_back(factory_raw(
         sm.factories[static_cast<std::size_t>(type)].kind, sm.tc_rate, position,
-        sm.z.size()));
+        sm.z.size(), sm.orders.period));
     sm.outliers.push_back({position, type});
     if (sm.coeff_null) {
         sm.coeff = {coefficient};

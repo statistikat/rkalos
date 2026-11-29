@@ -14,8 +14,8 @@
 namespace kalos {
 
 BatteryFTest tramo_seasonal_f_test(const std::vector<double>& series, int start_year, int start_month,
-    const TramoOrders& orders, const std::vector<std::vector<double>>& regressors) {
-    constexpr int period = 12, contrasts = period - 1;
+    const TramoOrders& orders, const std::vector<std::vector<double>>& regressors, int period) {
+    const int contrasts = period - 1;
     if (start_year < 1 || start_year > 9999 || start_month < 1 || start_month > period ||
         orders.p < 0 || orders.d < 0 || orders.d > 2 || orders.q < 0 ||
         series.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
@@ -96,7 +96,7 @@ BatteryFTest tramo_seasonal_f_test(const std::vector<double>& series, int start_
     }
     const double statistic = (mlj::ssq(beta.data(), beta.size()) / contrasts) /
         (fitted->ssq_err / static_cast<double>(df));
-    return {true, statistic, detail::f_upper_p(statistic, contrasts, df), contrasts, static_cast<double>(df)};
+    return {true, statistic, detail::f_upper_p(statistic, contrasts, df), static_cast<double>(contrasts), static_cast<double>(df)};
 }
 
 } // namespace kalos

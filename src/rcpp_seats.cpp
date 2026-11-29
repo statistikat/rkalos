@@ -33,7 +33,8 @@ Rcpp::List native_seats_extract_wk(const Rcpp::List& spec, const Rcpp::List& cal
     const Rcpp::NumericVector start = calendar["start"];
     r.frequency = r.period = Rcpp::as<int>(calendar["frequency"]);
     r.start_year = start[0];
-    r.start_month = start[1];
+    if (r.frequency != 4 && r.frequency != 12) Rcpp::stop("expected quarterly or monthly data");
+    r.start_month = (static_cast<int>(start[1]) - 1) * (12 / r.frequency) + 1;
     r.phi = Rcpp::as<std::vector<double>>(spec["phi"]);
     r.theta = Rcpp::as<std::vector<double>>(spec["theta"]);
     r.bphi = Rcpp::as<std::vector<double>>(spec["bphi"]);
@@ -164,7 +165,7 @@ Rcpp::List wrap_automatic_seats(const kalos::tramo_seats_automatic_result& fit,
     const auto& decomposition = fit.decomposition;
     auto result = wrap_tramo_preprocessing(fit.preprocessing);
     result["diagnostics"] = wrap_si_diagnostics(kalos::seats_si_seasonality(
-        decomposition.extraction.final_components(), 12, fit.preprocessing.log));
+        decomposition.extraction.final_components(), fit.preprocessing.builder.annual_frequency, fit.preprocessing.log));
     result["series_forecast_stdev_status"] = errors.status;
     result["series_forecast_stdev"] = errors.standard_errors;
     result["status"] = decomposition.extraction.fact("status");
@@ -190,15 +191,13 @@ Rcpp::List native_tramoseats_rsa1(const std::vector<double>& series, int year, i
 
 // [[Rcpp::export(name = ".native_tramoseats_rsa3", rng = false)]]
 Rcpp::List native_tramoseats_rsa3(const std::vector<double>& series, int year, int month,
-        int backcast, int forecast) {
-    const auto fit = kalos::run_tramo_seats_rsa3(series, year, month, backcast, forecast);
+        int backcast, int forecast, int frequency = 12) {
+    const auto fit = kalos::run_tramo_seats_rsa3_at_frequency(series, year, month, backcast, forecast, frequency);
     return wrap_automatic_seats(fit, kalos::tramo_tr3_forecast_errors(fit.preprocessing, forecast));
 }
 
-// [[Rcpp::export(name = ".native_tramoseats_rsafull", rng = false)]]
-Rcpp::List native_tramoseats_rsafull(const std::vector<double>& series, int year, int month,
-        int backcast, int forecast) {
-    const auto fit = kalos::run_tramo_seats_rsafull(series, year, month, backcast, forecast);
+namespace {
+Rcpp::List wrap_calendar_fit(const kalos::tramo_seats_automatic_result& fit, int forecast) {
     const auto& model = fit.preprocessing;
     auto result = wrap_automatic_seats(fit, kalos::tramo_selected_forecast_errors(model, forecast));
     attach_tramo_calendar(result, model.calendar);
@@ -213,4 +212,20 @@ Rcpp::List native_tramoseats_rsafull(const std::vector<double>& series, int year
         result[key] = kalos::tramo_stock_calendar_effect_original_scale(model.calendar, domain, model.log);
     }
     return result;
+}
+}
+
+// [[Rcpp::export(name = ".native_tramoseats_rsafull", rng = false)]]
+Rcpp::List native_tramoseats_rsafull(const std::vector<double>& series, int year, int month,
+        int backcast, int forecast) {
+    const auto fit = kalos::run_tramo_seats_rsafull(series, year, month, backcast, forecast);
+    return wrap_calendar_fit(fit, forecast);
+}
+
+// [[Rcpp::export(name = ".native_tramoseats_tested_calendar", rng = false)]]
+Rcpp::List native_tramoseats_tested_calendar(const std::vector<double>& series, int year, int month,
+        int backcast, int forecast, const std::string& preset) {
+    auto fit = kalos::estimate_tramo_tested_calendar(series, year, month, preset);
+    auto decomposition = kalos::run_tramo_seats_pipeline(fit, backcast, forecast);
+    return wrap_calendar_fit({std::move(fit), std::move(decomposition)}, forecast);
 }

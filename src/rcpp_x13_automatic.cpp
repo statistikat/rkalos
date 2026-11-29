@@ -512,14 +512,14 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
     request.backcast=integer_scalar(backcast,"backcast");
     request.forecast=integer_scalar(forecast,"forecast");
     // Also guard the installed snapshot, which predates checked core normalization.
-    if (request.frequency == 12) {
-        if (!request.input.empty() && request.first_period >= 1 && request.first_period <= 12) {
+    if (request.frequency == 12 || request.frequency == 4) {
+        if (!request.input.empty() && request.first_period >= 1 && request.first_period <= request.frequency) {
             const auto last = Rf_xlength(values) - 1 + static_cast<long long>(request.first_period - 1);
             if (last > std::numeric_limits<int>::max() ||
-                request.first_year + last / 12 > std::numeric_limits<int>::max())
+                request.first_year + last / request.frequency > std::numeric_limits<int>::max())
                 throw std::invalid_argument("observed calendar exceeds the supported year range");
         }
-        const auto months = [](int n) { return n < 0 ? -12LL * n : static_cast<long long>(n); };
+        const auto months = [&](int n) { return n < 0 ? -static_cast<long long>(request.frequency) * n : static_cast<long long>(n); };
         if (months(request.backcast) + months(request.forecast) + Rf_xlength(values) >
             std::numeric_limits<int>::max())
             throw std::invalid_argument("x13 automatic fit extended series exceeds the supported index range");
@@ -580,7 +580,7 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
         // the accessor fails closed on a partial one, never a fallback.
         const auto diagnostic=kalos::x13_automatic_residual_diagnostics(result);
         product["residuals"]=wrap_monthly_residuals(result.stock_likelihood->full_residuals,
-            diagnostic.standard_error,diagnostic.ljung_box,diagnostic.normality);
+            diagnostic.standard_error,diagnostic.ljung_box,diagnostic.normality, result.fit.frequency == 4 ? 16 : 24);
     }
     if(result.status=="available" && result.stock_likelihood) {
         // Public original-scale preprocessing forecast uncertainty (y_ef) on the

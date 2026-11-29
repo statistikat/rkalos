@@ -38,7 +38,7 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
     const auto n = model.series.size(), p = fit.regression_coefficients.size();
     if (n > static_cast<std::size_t>(std::numeric_limits<int>::max() - months))
         throw std::length_error("tramo_selected_forecast_errors: extended domain exceeds the index range");
-    const auto differencing_order = static_cast<long long>(model.d) + 12LL * model.bd;
+    const auto differencing_order = static_cast<long long>(model.d) + static_cast<long long>(model.frequency) * model.bd;
     if (differencing_order != static_cast<long long>(n) - fit.ls_eff)
         throw std::invalid_argument("tramo_selected_forecast_errors: invalid effective sample size");
     const auto covariance_size = fit.covariance.covariance.size();
@@ -51,7 +51,7 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
     if (months == 0) return {"no_requested_predictions", {}};
 
     detail::Sarima arima;
-    arima.period = 12;
+    arima.period = model.frequency;
     arima.d = model.d;
     arima.bd = model.bd;
     arima.phi = model.phi;
@@ -92,13 +92,13 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
         }
     }
     auto calendar = tramo_stock_calendar_columns(fit.calendar.selection,
-        {model.start_year, model.start_month, 12, static_cast<int>(length)});
+        {model.start_year, model.start_month, model.frequency, static_cast<int>(length)});
     if (calendar.size() != fit.calendar.coefficients.size())
         throw std::invalid_argument("tramo_selected_forecast_errors: inconsistent calendar design");
     for (auto& column : calendar) data.push_back(std::move(column));
     for (const auto& effect : fit.variables) {
         auto& column = data.emplace_back(length);
-        fill_outlier_column(static_cast<OutlierType>(effect.type), effect.position, 12, effect.tc_rate, column);
+        fill_outlier_column(static_cast<OutlierType>(effect.type), effect.position, model.frequency, effect.tc_rate, column);
     }
     std::vector<Vector> states;
     for (const auto& column : data) states.push_back(initial_state(column, difference.c, dim));

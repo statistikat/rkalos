@@ -38,7 +38,7 @@ short <- stats::ts(as.numeric(AirPassengers)[1:35], start = c(1980, 1), frequenc
 expect_null(native_tramoseats_fit(short, "RSA0")$diagnostics$combined_seasonality)
 cap <- rkalos::capabilities()$combined_seasonality
 expect_identical(cap$getter, "diagnostics.seas-si-combined")
-expect_identical(cap$tramo_seats_fit, c("RSA0", "RSA1", "RSA3", "RSAfull"))
+expect_identical(cap$tramo_seats_fit, c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"))
 expect_true(cap$restricted_x13_fit)
 expect_true(cap$automatic_x13_fit)
 expect_identical(cap$estimated_x13_fit, c("RSA0", "RSA1", "RSA2c"))

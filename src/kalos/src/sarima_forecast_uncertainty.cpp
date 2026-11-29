@@ -102,7 +102,8 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     const std::vector<double>& ma, const std::vector<double>& sma,
     int d, int bd, const std::vector<double>& coefficients,
     const std::vector<double>& covariance, double innovation_variance,
-    bool log, int months) {
+    bool log, int months, int period) {
+    if (period != 4 && period != 12) throw std::invalid_argument("unsupported SARIMA forecast frequency");
     if (months < 0) throw std::invalid_argument("sarima_forecast_uncertainty: negative months");
     const std::size_t n = response.size(), p = columns.size();
     if (n == 0) throw std::invalid_argument("sarima_forecast_uncertainty: empty response");
@@ -114,7 +115,7 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
         throw std::invalid_argument("sarima_forecast_uncertainty: innovation variance");
     if (d < 0 || d > 2 || bd < 0 || bd > 2)
         throw std::invalid_argument("sarima_forecast_uncertainty: differencing order");
-    if (ar.size() > 2 || sar.size() > 2 || ma.size() > 2 || sma.size() > 2)
+    if (ar.size() > 3 || sar.size() > 2 || ma.size() > 3 || sma.size() > 2)
         throw std::invalid_argument("sarima_forecast_uncertainty: ARMA order");
     for (const double value : response)
         if (!std::isfinite(value))
@@ -143,9 +144,9 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
         for (std::size_t i = 0; i < block.size(); ++i) poly[stride * (i + 1)] = block[i];
         return poly;
     };
-    const std::vector<double> a0 = convolve(block_polynomial(ar, 1), block_polynomial(sar, 12));
-    const std::vector<double> cc = convolve(block_polynomial(ma, 1), block_polynomial(sma, 12));
-    const std::vector<double> dd = difference_polynomial(d, bd, 12);
+    const std::vector<double> a0 = convolve(block_polynomial(ar, 1), block_polynomial(sar, period));
+    const std::vector<double> cc = convolve(block_polynomial(ma, 1), block_polynomial(sma, period));
+    const std::vector<double> dd = difference_polynomial(d, bd, period);
 
     // Canonical ARMA block on the differenced response plus the exactly
     // diffuse differencing history (the reference build_ss state).

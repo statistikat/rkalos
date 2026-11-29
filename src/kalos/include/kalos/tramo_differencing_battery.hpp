@@ -69,7 +69,7 @@ struct BatteryTests {
 enum class TramoSeasonalTestInput { linearized, residuals };
 // Full monthly controller panel, including both spectral tests and their
 // respective minimum sample lengths.
-BatteryTests tramo_monthly_seasonal_tests(const std::vector<double>& values, TramoSeasonalTestInput input);
+BatteryTests tramo_monthly_seasonal_tests(const std::vector<double>& values, TramoSeasonalTestInput input, int period = 12);
 
 // The SeasonalFTest triple (StatisticalTest value, JVM-computed p-value and
 // the two degrees of freedom read from the F description string).
@@ -83,7 +83,7 @@ struct TramoOrders;
 // ModelDescription overload of the monthly SeasonalFTest. The series is
 // on the estimation scale, and regressors exclude the forced mean column.
 BatteryFTest tramo_seasonal_f_test(const std::vector<double>& series, int start_year, int start_month,
-    const TramoOrders& orders, const std::vector<std::vector<double>>& regressors = {});
+    const TramoOrders& orders, const std::vector<std::vector<double>>& regressors = {}, int period = 12);
 
 // The ten ModelStatistics getters the ModelComparator / controllers read
 // (getLjungBox, getLjungBoxPvalue, getSeasonalLjungBox(+Pvalue), getBic,
@@ -195,7 +195,7 @@ struct TramoMonthlyControllerResult {
 // represents the JVM estimator's failed attempt.
 TramoMonthlyControllerResult tramo_monthly_controllers(const BatteryState& entry, bool seasonal,
                                                        int seasonality_score, const TramoControllerEstimator& estimate,
-                                                       bool has_seasonality_reference = false);
+                                                       bool has_seasonality_reference = false, int period = 12);
 
 // Replays the SeasonalityController pass, the four battery steps and the
 // second pass over the pinned inputs. The pass-1 re-estimation and every

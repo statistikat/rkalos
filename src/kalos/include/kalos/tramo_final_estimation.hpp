@@ -214,6 +214,7 @@ struct TramoFinalEstimatorRunRequest {
     bool outliers = false;               // builder outliers
     bool airline = false;                // setAirline(true): (0,1,1)(0,1,1)
     TramoFinalOrders orders;             // the specification when not airline
+    int period = 12;
 };
 
 // Per-round audit rows (the probe's m R<k> lines): the mapping dimension,

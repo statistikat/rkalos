@@ -138,7 +138,7 @@ native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,reg
   y <- as.numeric(series)
   # The raw selection parser requires a nonempty vector. The monthly decoder
   # always has twelve filters; the core refuses other frequencies first.
-  seasonal <- rep("msr", 12L)
+  seasonal <- rep("msr", if (f == 4L) 4L else 12L)
   result<-.native_x13_fit_automatic(y,f,start_period,first_year,
     tr$aicc,am$max_d,am$max_bd,am$ub1,am$ub2,am$cancel,am$precision,am$models_count,
     am$max_p,am$max_q,am$max_bp,am$max_bq,am$balanced,am$mixed,am$accept_white_noise,am$eps,
@@ -222,9 +222,11 @@ date_estimated_x13_result <- function(result, series, start, f) {
     # fits (the automatic transform decision lands on log for multiplicative
     # fits; the tables are delivered back-transformed to the reported scale)
     # and leaves additive fits on the delivered levels (no-op).
-    td <- .x13_td_components(result)
-    result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
-                                           isTRUE(result$preadjustment$log))
+    if (f == 12L) {
+      td <- .x13_td_components(result)
+      result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
+                                             isTRUE(result$preadjustment$log))
+    }
     result$series <- observed_ts(y)
   } else {
     result$records_only<-if(grepl("^failed:",result$status))

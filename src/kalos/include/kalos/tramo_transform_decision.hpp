@@ -64,11 +64,11 @@ struct TramoSeasonalityStatistics {
     TramoSeasonalityTest qs, friedman;
 };
 // Qs on a finite, stationary monthly sequence at lags 12 and 24.
-TramoSeasonalityTest monthly_qs_test(const std::vector<double>& values);
-TramoSeasonalityStatistics tramo_seasonality_statistics(const std::vector<double>& values);
+TramoSeasonalityTest monthly_qs_test(const std::vector<double>& values, int period = 12);
+TramoSeasonalityStatistics tramo_seasonality_statistics(const std::vector<double>& values, int period = 12);
 
 // The detector machine over one complete finite monthly series.
-TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values);
+TramoSeasonalityReport tramo_seasonality(const std::vector<double>& values, int period = 12);
 
 // One TRAMO pre-stage transform decision request. The robust-correction
 // input is intentionally absent: with no pre-correction the decision runs on

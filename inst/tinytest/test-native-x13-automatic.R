@@ -348,7 +348,7 @@ local({
     af<-c1$automatic_fit
     expect_true(is.list(af))
     expect_identical(names(af),c('schema_version','native_x13_fit_automatic','transform',
-      'automodel','outliers','ami','regression','x11','monthly_only','frequency',
+      'automodel','outliers','ami','regression','x11','monthly_only','quarterly_templates','frequency',
       'complete_finite_input_only','residuals','deferred','qualification','refusals','entry_points'))
     expect_identical(af$schema_version,3L,info='3L: x11 zero_horizon_only -> horizon_envelope (21-H.4)')
     expect_true(af$native_x13_fit_automatic)
@@ -367,7 +367,7 @@ local({
       grepl('annual frequencies',af$x11$horizon_envelope)&&
       grepl('downstream composition only',af$x11$horizon_envelope),
       info='horizon_envelope states the qualified route (21-H.4)')
-    expect_true(af$monthly_only);expect_identical(af$frequency,12L)
+    expect_false(af$monthly_only);expect_identical(af$frequency,12L)
     expect_true(af$complete_finite_input_only)
     expect_true(grepl('21-I',af$deferred))
     expect_true(grepl('NEVER a fallback',af$refusals))
@@ -425,7 +425,7 @@ local({
     r<-raw0(sigma=NULL)
     expect_identical(r$status,'unsupported:x13 fit requires an explicit sigma policy')
     expect_identical(r$schema_version,2L) # the echo is complete on a refusal too
-    expect_identical(raw0(frequency=4L,seasonal=rep('msr',4L))$status,
+    expect_identical(raw0(frequency=6L,seasonal=rep('msr',4L))$status,
       'unsupported:x13 automatic fit monthly series only')
     # The horizons are no gate (item 21-H.4 delivers the horizon route): a
     # horizon-bearing request flows through to the sigma gate exactly as a
@@ -518,7 +518,7 @@ local({
       'unsupported:x13 automatic fit requires a complete finite series')
     # The guard order of the matrix: monthly, finite, sigma, defer, span —
     # the first violation answers (the horizons are no gate since 21-H.4).
-    expect_identical(raw0(values=y,frequency=4L,seasonal=rep('msr',4L))$status,
+    expect_identical(raw0(values=y,frequency=6L,seasonal=rep('msr',4L))$status,
       'unsupported:x13 automatic fit monthly series only',info='monthly first')
     expect_identical(raw0(values=y,backcast=1L,sigma=NULL)$status,
       'unsupported:x13 automatic fit requires a complete finite series',info='finite beats later gates (horizon present)')
@@ -606,7 +606,7 @@ local({
       'unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)')
     expect_identical(fit_case('quick',used=TRUE,span=c(2,95))$status,
       'unsupported:x13 automatic fit spans the full series only')
-    expect_identical(fit_case('quick',frequency=4L)$status,
+    expect_identical(fit_case('quick',frequency=6L)$status,
       'unsupported:x13 automatic fit monthly series only',info='wrapper passes the refusal through')
 
     # The maintainer default: omitted sigma == explicit legacy, bit for bit,

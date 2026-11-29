@@ -41,6 +41,6 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     const std::vector<double>& ma, const std::vector<double>& sma,
     int d, int bd, const std::vector<double>& coefficients,
     const std::vector<double>& covariance, double innovation_variance,
-    bool log, int months);
+    bool log, int months, int period = 12);
 
 } // namespace kalos::detail

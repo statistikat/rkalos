@@ -204,8 +204,30 @@ std::vector<std::vector<double>> tramo_stock_calendar_columns(const TramoStockCa
     default: throw std::invalid_argument("unknown TRAMO trading-days selection");
     }
     if (selection.leap_year) columns.push_back(length_of_period_column(calendar_lop::leap_year, domain));
-    if (selection.easter) columns.push_back(easter_column(6, easter_correction::simple, 0, domain));
+    if (selection.easter) columns.push_back(easter_column(6, easter_correction::simple, selection.easter_end_position, domain));
     return columns;
+}
+
+TramoTestedCalendar tramo_test_initial_calendar(const std::vector<double>& series, int year, int month,
+        TramoTradingDays trading_days, bool seasonal, bool test_mean, bool mean) {
+    TramoStockCalendar calendar{trading_days, true, true, -1};
+    const auto columns = tramo_stock_calendar_columns(calendar, {year, month, 12, static_cast<int>(series.size())});
+    const auto filter = detail::pinned_differencing_polynomial(12, 1, seasonal);
+    const bool include_mean = mean;
+    const auto fit = fit_calendar_likelihood(series, detail::pinned_backfilter_apply(filter, series),
+        filter, columns, include_mean, 1e-5, true, seasonal);
+    const TramoTestStatistics stats{fit.point.b, fit.covariance_diagonal, fit.point.ssq_err,
+                                   fit.dimension, static_cast<int>(fit.ma.size())};
+    const int dim = trading_days == TramoTradingDays::WorkingDays ? 1 : 6;
+    const auto accept = [&](int pos, double threshold) {
+        return tramo_t_accepts(stats, pos, 1, threshold, threshold, 1).accepted;
+    };
+    const bool td = dim == 1 ? accept(include_mean, 2.2)
+                             : tramo_t_accepts(stats, include_mean, dim, 2.0, 2.6, 2).accepted;
+    if (!td) calendar.trading_days = TramoTradingDays::None;
+    calendar.leap_year = td && accept(include_mean + dim, 2.0);
+    calendar.easter = accept(include_mean + dim + 1, 1.96);
+    return {calendar, mean && (!test_mean || accept(0, 1.96))};
 }
 
 std::vector<double> tramo_stock_calendar_effect(const TramoFittedCalendar& fit, const calendar_domain& domain) {

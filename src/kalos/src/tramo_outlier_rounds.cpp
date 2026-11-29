@@ -12,15 +12,16 @@ namespace kalos {
 bool tramo_stationary_scan_supported(const TramoOutlierScanRequest& request) {
     const bool regular_ar = (request.p == 1 || request.p == 2) && request.q == 0 &&
                             request.bp == 0 && request.bq == 0;
-    const bool seasonal_arma = ((request.p == 2 && request.q == 0) || (request.p == 1 && request.q == 1)) &&
+    const bool seasonal_arma = (((request.p == 2 || request.p == 3) && request.q == 0) || (request.p == 1 && request.q == 1)) &&
                                request.bp == 1 && request.bq == 1;
     const bool short_ma = request.p == 0 && request.bp == 0 && request.bq == 0 && (request.q == 0 || request.q == 1);
     const bool seasonal_ar = request.p == 0 && request.q == 0 && request.bp == 1 && request.bq == 0;
     const bool last_chance = request.p == 3 && request.q == 1 && request.bp == request.bq &&
                              (request.bp == 0 || request.bp == 1);
     const bool seasonal_mixed = request.bp == 1 && request.bq == 1 &&
-        ((request.p == 1 && request.q == 0) || (!request.calendar_regressors.empty() && request.p == 0 && request.q == 1));
-    return request.frequency == 12 && request.d == 0 && request.bd == 0 &&
+        ((request.p == 1 && request.q == 0) || (!request.calendar_regressors.empty() && ((request.p == 0 && request.q == 1) ||
+         (request.p == 1 && request.q == 3))));
+    return (request.frequency == 12 || request.frequency == 4) && request.d == 0 && request.bd == 0 &&
            ((request.calendar_regressors.empty() && (regular_ar || seasonal_arma || short_ma || seasonal_ar || last_chance)) ||
             seasonal_mixed) &&
            request.mean && !request.maximum_likelihood && !request.so && request.prespec.empty() &&
@@ -30,7 +31,7 @@ bool tramo_stationary_scan_supported(const TramoOutlierScanRequest& request) {
 TramoOutlierRoundsResult tramo_outlier_rounds(
     const TramoOutlierScanRequest& request) {
     // The 23-B static gate verbatim (same checks, same order, unit prefix).
-    if (request.frequency != detail::kScanPeriod) {
+    if (request.frequency != 12 && request.frequency != 4) {
         throw std::invalid_argument(
             "tramo_outlier_rounds: monthly data only (register D11)");
     }
@@ -93,7 +94,7 @@ TramoOutlierRoundsResult tramo_outlier_rounds(
             ++n_finite;
         }
     }
-    const detail::ScanOrders orders{p, d, q, bp, bd, bq};
+    const detail::ScanOrders orders{p, d, q, bp, bd, bq, request.frequency};
     const int matip = detail::tramo_comatip(
         n_finite, orders, request.mean, request.maximum_likelihood);
     if (matip < 0) {
@@ -113,7 +114,7 @@ TramoOutlierRoundsResult tramo_outlier_rounds(
     sm.lower_bound = request.lower_bound;
     sm.upper_bound = request.upper_bound;
     sm.factories = detail::register_factories(
-        request.ao, request.ls, request.tc, request.tc_rate, request.so);
+        request.ao, request.ls, request.tc, request.tc_rate, request.so, request.frequency);
     sm.user_raw = request.calendar_regressors;
     detail::prestage(sm, request.y, request.prespec,
         "tramo_outlier_rounds: the log requires strictly positive observations");

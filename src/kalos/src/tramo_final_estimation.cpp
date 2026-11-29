@@ -386,10 +386,12 @@ TramoFinalEstimatorRunResult run_final_estimator(
             }
         }
     }
-    if (orders.d + 12LL * orders.bd >= n) {
+    const int period = request.period;
+    if (period != 4 && period != 12) throw std::invalid_argument("unsupported TRAMO estimation period");
+    if (orders.d + static_cast<long long>(period) * orders.bd >= n) {
         refuse("the differencing consumes the response");
     }
-    if (request.mean && n - orders.d - 12 * orders.bd <= 1) {
+    if (request.mean && n - orders.d - period * orders.bd <= 1) {
         refuse("the differenced design needs a non-trivial response");
     }
 
@@ -413,7 +415,7 @@ TramoFinalEstimatorRunResult run_final_estimator(
             refuse("regression columns must be finite and span the model series");
     }
     const auto& y = observations ? *observations : family_series;
-    const int period = 12;
+
     const auto differencing = [&] {
         return detail::pinned_differencing_polynomial(period, orders.d, orders.bd);
     };
@@ -482,7 +484,7 @@ TramoFinalEstimatorRunResult run_final_estimator(
         // m.estimate(computer): ModelDescription.estimate over
         // desc.regarima() with RegSarimaComputer
         // (minimizer LM, precision eps, computeExactFinalDerivatives true).
-        const int dly_size = n - orders.d - 12 * orders.bd;
+        const int dly_size = n - orders.d - period * orders.bd;
         const auto dly = detail::pinned_backfilter_apply(differencing(), y);
         std::vector<std::vector<double>> design_cols; // machine (differenced-domain) view
         if (request.mean) {

@@ -252,14 +252,14 @@ struct FastBic {
 };
 
 FastBic make_fast_bic(const std::vector<double>& csr, const SarModel& model,
-    const SarmaOrders& orders) {
+    const SarmaOrders& orders, int period) {
     FastBic fb;
     fb.orders = orders;
     fb.count = orders.parameters_count();
     const auto innovations = detail::pinned_fast_filter_residuals(csr,
         static_cast<std::size_t>(orders.p), static_cast<std::size_t>(orders.bp),
         static_cast<std::size_t>(orders.q), static_cast<std::size_t>(orders.bq),
-        12, model.parameters());
+        period, model.parameters());
     if (!innovations) {
         // The JVM aborts the machine here (short series index failure, NaN h
         // ArimaException, non-stationary acgf guard); the RuntimeException
@@ -305,11 +305,11 @@ int double_compare(double x, double y) {
 // exception is the only per-candidate failure and it escapes to the module
 // catch; the JVM builder defaults match the qualified pipeline seam.
 std::vector<FastBic> sort_candidates(const std::vector<double>& csr,
-    const std::vector<SarmaOrders>& grid) {
+    const std::vector<SarmaOrders>& grid, int period) {
     std::vector<FastBic> kept;
     for (const SarmaOrders& cand : grid) {
         const auto blocks = detail::hannan_rissanen_pipeline(csr,
-            HannanRissanenOrders{cand.p, cand.bp, cand.q, cand.bq, 12});
+            HannanRissanenOrders{cand.p, cand.bp, cand.q, cand.bq, period});
         SarModel model;
         model.phi = blocks[0];
         model.bphi = blocks[1];
@@ -322,7 +322,7 @@ std::vector<FastBic> sort_candidates(const std::vector<double>& csr,
         if (!model_stable(model)) {
             continue;
         }
-        kept.push_back(make_fast_bic(csr, model, cand));
+        kept.push_back(make_fast_bic(csr, model, cand, period));
     }
     std::stable_sort(kept.begin(), kept.end(),
         [](const FastBic& a, const FastBic& b) { return double_compare(a.bic, b.bic) < 0; });
@@ -398,7 +398,7 @@ public:
     // process(csr, freq, d, bd, seasonal); nullopt mirrors the JVM null
     // return (the module dereferences it, so it fails closed as Failed).
     std::optional<SarmaOrders> process(const std::vector<double>& csr, bool seasonal, int d,
-        int bd) {
+        int bd, int period) {
         hr_ = Panel{};
         // The preferred base object the JVM mutates and clones (p = 3, q = 0
         // after the stage-1 preamble; its bp/bq tail is never read back).
@@ -409,12 +409,12 @@ public:
 
         if (seasonal) {
             auto grid = seasonal_grid(3, 0);
-            auto tmp = sort_candidates(csr, grid);
+            auto tmp = sort_candidates(csr, grid, period);
             if (tmp.empty()) {
                 for (SarmaOrders& cand : grid) {
                     cand.p = 1; // the setP(1) re-entry on the same candidates
                 }
-                tmp = sort_candidates(csr, grid);
+                tmp = sort_candidates(csr, grid, period);
                 if (tmp.empty()) {
                     return std::nullopt;
                 }
@@ -437,7 +437,7 @@ public:
                     grid.push_back(cand);
                 }
             }
-            auto tmp = sort_candidates(csr, grid);
+            auto tmp = sort_candidates(csr, grid, period);
             if (tmp.empty()) {
                 return std::nullopt;
             }
@@ -447,7 +447,7 @@ public:
 
         if (seasonal) {
             auto grid = seasonal_grid(preferred->p, preferred->q);
-            auto tmp = sort_candidates(csr, grid);
+            auto tmp = sort_candidates(csr, grid, period);
             if (tmp.empty()) {
                 return std::nullopt;
             }
@@ -562,7 +562,7 @@ private:
 } // namespace
 
 TramoArmaSelectionResult select_tramo_arma(const TramoArmaSelectionRequest& request) {
-    if (request.period != 12) {
+    if (request.period != 12 && request.period != 4) {
         throw std::invalid_argument(
             "select_tramo_arma: only monthly series are in the ported domain");
     }
@@ -605,7 +605,7 @@ TramoArmaSelectionResult select_tramo_arma(const TramoArmaSelectionRequest& requ
                 kNmod, request.accept_white_noise, maxspec.p, maxspec.q, maxspec.bp,
                 maxspec.bq);
             const auto selection = selector.process(
-                request.residuals, request.seasonal, maxspec.d, maxspec.bd);
+                request.residuals, request.seasonal, maxspec.d, maxspec.bd, spec.period);
             if (!selection) {
                 // log.info("selected model " + sel.toString()) dereferences
                 // the null selection (NullPointerException into the catch).

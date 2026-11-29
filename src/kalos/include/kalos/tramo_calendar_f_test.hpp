@@ -26,7 +26,16 @@ struct TramoStockCalendar {
     TramoTradingDays trading_days = TramoTradingDays::None;
     bool leap_year = false;
     bool easter = false;
+    int easter_end_position = 0;
 };
+
+struct TramoTestedCalendar {
+    TramoStockCalendar selection;
+    bool mean;
+};
+
+TramoTestedCalendar tramo_test_initial_calendar(const std::vector<double>& estimation_series,
+    int year, int month, TramoTradingDays trading_days, bool seasonal, bool test_mean, bool mean);
 
 struct TramoFittedCalendar {
     TramoStockCalendar selection;

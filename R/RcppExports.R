@@ -137,12 +137,16 @@
     .Call(`_rkalos_native_tramoseats_rsa1`, series, year, month, backcast, forecast)
 }
 
-.native_tramoseats_rsa3 <- function(series, year, month, backcast, forecast) {
-    .Call(`_rkalos_native_tramoseats_rsa3`, series, year, month, backcast, forecast)
+.native_tramoseats_rsa3 <- function(series, year, month, backcast, forecast, frequency = 12L) {
+    .Call(`_rkalos_native_tramoseats_rsa3`, series, year, month, backcast, forecast, frequency)
 }
 
 .native_tramoseats_rsafull <- function(series, year, month, backcast, forecast) {
     .Call(`_rkalos_native_tramoseats_rsafull`, series, year, month, backcast, forecast)
+}
+
+.native_tramoseats_tested_calendar <- function(series, year, month, backcast, forecast, preset) {
+    .Call(`_rkalos_native_tramoseats_tested_calendar`, series, year, month, backcast, forecast, preset)
 }
 
 .native_stationary_likelihood <- function(values, transition, observation, noise_loading, observation_variance = NULL, mean = NULL, variance = NULL) {

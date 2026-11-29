@@ -54,15 +54,16 @@ std::vector<Row> merge(const std::vector<double>& original, const std::vector<Tr
     const std::size_t nb = series[2] ? series[2]->values.size() : 0;
     const std::size_t limit = std::numeric_limits<int>::max();
     require(n <= limit && nf <= limit - n && nb <= limit - n - nf, "extended domain exceeds index range");
-    const auto first = static_cast<std::int64_t>(model.start_year) * 12 + model.start_month - 1;
+    const int period = model.frequency, width = 12 / period;
+    const auto first = static_cast<std::int64_t>(model.start_year) * period + (model.start_month - 1) / width;
     const std::array<std::int64_t, 3> starts{first, first + static_cast<std::int64_t>(n),
                                            first - static_cast<std::int64_t>(nb)};
     const std::array<std::size_t, 3> lengths{n, nf, nb};
     const std::array<std::size_t, 3> offsets{nb, nb + n, 0};
     const auto first_ext = first - static_cast<std::int64_t>(nb);
-    const int first_month = static_cast<int>((first_ext % 12 + 12) % 12) + 1;
-    const calendar_domain extended{static_cast<int>((first_ext - (first_month - 1)) / 12), first_month,
-                                   12, static_cast<int>(n + nf + nb)};
+    const int first_month = static_cast<int>((first_ext % period + period) % period) + 1;
+    const calendar_domain extended{static_cast<int>((first_ext - (first_month - 1)) / period), (first_month - 1) * width + 1,
+                                   period, static_cast<int>(n + nf + nb)};
     auto seasonal = tramo_stock_calendar_effect_original_scale(calendar, extended, model.log);
     std::vector<double> trend(n + nf + nb), irregular(trend.size());
     for (const auto& var : variables) {
@@ -70,7 +71,7 @@ std::vector<Row> merge(const std::vector<double>& original, const std::vector<Tr
         auto& target = ls ? trend : irregular;
         std::vector<double> column(target.size());
         fill_outlier_column(static_cast<OutlierType>(var.type),
-                            nb + static_cast<std::size_t>(var.position), 12, var.tc_rate, column);
+                            nb + static_cast<std::size_t>(var.position), period, var.tc_rate, column);
         for (std::size_t i = 0; i < column.size(); ++i) target[i] += column[i] * var.coefficient;
     }
     if (model.log) {
@@ -86,18 +87,18 @@ std::vector<Row> merge(const std::vector<double>& original, const std::vector<Tr
                 require(!row || row->values.empty(), "nonempty WK component outside its series domain");
                 continue;
             }
-            const int month = static_cast<int>((starts[s] % 12 + 12) % 12) + 1;
-            const auto year = (starts[s] - (month - 1)) / 12;
+            const int month = static_cast<int>((starts[s] % period + period) % period) + 1;
+            const auto year = (starts[s] - (month - 1)) / period;
             if (row) {
                 require(row->values.size() == lengths[s], "incomplete WK domain");
-                require(row->start_month == month && row->start_year == year, "misaligned WK component");
+                require(row->start_month == (month - 1) * width + 1 && row->start_year == year, "misaligned WK component");
                 output.push_back(*row);
             } else {
                 // TwoStepsDecomposition combines the deterministic seasonal effect
                 // with an absent stochastic component using the operation's identity.
                 require(components[t] == Component::seasonal && !rows[t][0] && !rows[t][1] && !rows[t][2],
                         "incomplete WK domain");
-                output.push_back({components[t], kinds[s], year, month,
+                output.push_back({components[t], kinds[s], year, (month - 1) * width + 1,
                                   std::vector<double>(lengths[s], model.log ? 1.0 : 0.0)});
             }
             auto& values = output.back().values;
@@ -170,7 +171,12 @@ tramo_seats_automatic_result run_tramo_seats_rsa1(const std::vector<double>& ser
 
 tramo_seats_automatic_result run_tramo_seats_rsa3(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count, int forecast_count) {
-    auto fit = estimate_tramo_tr3(series, start_year, start_month);
+    return run_tramo_seats_rsa3_at_frequency(series, start_year, start_month, backcast_count, forecast_count, 12);
+}
+
+tramo_seats_automatic_result run_tramo_seats_rsa3_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period) {
+    auto fit = estimate_tramo_tr3_at_frequency(series, start_year, start_month, period);
     auto decomposition = run_tramo_seats_pipeline(fit, backcast_count, forecast_count);
     return {std::move(fit), std::move(decomposition)};
 }

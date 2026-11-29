@@ -4,7 +4,7 @@ read <- function(file) utils::read.csv(file.path(dir, file), colClasses = "chara
 cases <- read("cases.csv")
 inputs <- read("inputs.csv")
 facts <- read("model-facts.csv")
-refusals <- c(x_quarterly = "D11", x_var0 = "innovation variance 0",
+refusals <- c(x_var0 = "innovation variance 0",
               x_kalman = "KalmanSmoother", x_kalman_wn = "KalmanSmoother")
 count <- points <- 0L
 for (i in seq_len(nrow(cases))) {
@@ -68,11 +68,11 @@ for (i in seq_len(nrow(cases))) {
       values <- table$values[[j]]
       expect_identical(table$component[j], tokens[1], info = id)
       expect_identical(table$information[j], tokens[2], info = id)
-      expect_identical(as.integer(c(table$start_year[j], table$start_month[j])), start, info = id)
+      expect_identical(as.integer(c(table$start_year[j], table$start_month[j])), c(start[1L], as.integer((start[2L]-1L) * 12 / as.integer(ca$freq) + 1L)), info = id)
       expect_identical(length(values), n, info = id)
       if (n > 0L) {
         expect_identical(as.integer(stats::start(values)), start, info = id)
-        expect_identical(stats::frequency(values), 12, info = id)
+        expect_identical(stats::frequency(values), as.double(ca$freq), info = id)
       }
       want <- fixture_doubles(tokens[-seq_len(8)])
       # Compare the actual finite bit patterns, including signed zero.
@@ -83,8 +83,8 @@ for (i in seq_len(nrow(cases))) {
   }
 }
 expect_identical(nrow(cases), 36L)
-expect_identical(count, 1095L)
-expect_identical(points, 58020L)
+expect_identical(count, 1135L)
+expect_identical(points, 59908L)
 expect_identical(rkalos::capabilities()$seats_approximation$frequency, 12L)
 expect_true("seats_extract_wk" %in% rkalos::capabilities()$primitives)
 expect_false(rkalos::capabilities()$fit)

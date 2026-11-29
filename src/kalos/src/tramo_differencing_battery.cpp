@@ -680,9 +680,10 @@ struct Driver {
 
 TramoMonthlyControllerResult tramo_monthly_controllers(const BatteryState& entry, bool seasonal,
                                                        int seasonality_score, const TramoControllerEstimator& estimate,
-                                                       bool has_seasonality_reference) {
+                                                       bool has_seasonality_reference, int period) {
     using Result = BatteryDecision::Result;
     BatteryCase c;
+    c.freq = period;
     c.after_entry = entry;
     c.seasonal = seasonal;
     c.ost = seasonality_score;

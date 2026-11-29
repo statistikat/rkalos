@@ -574,8 +574,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // native_tramoseats_rsa3
-Rcpp::List native_tramoseats_rsa3(const std::vector<double>& series, int year, int month, int backcast, int forecast);
-RcppExport SEXP _rkalos_native_tramoseats_rsa3(SEXP seriesSEXP, SEXP yearSEXP, SEXP monthSEXP, SEXP backcastSEXP, SEXP forecastSEXP) {
+Rcpp::List native_tramoseats_rsa3(const std::vector<double>& series, int year, int month, int backcast, int forecast, int frequency);
+RcppExport SEXP _rkalos_native_tramoseats_rsa3(SEXP seriesSEXP, SEXP yearSEXP, SEXP monthSEXP, SEXP backcastSEXP, SEXP forecastSEXP, SEXP frequencySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const std::vector<double>& >::type series(seriesSEXP);
@@ -583,7 +583,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type month(monthSEXP);
     Rcpp::traits::input_parameter< int >::type backcast(backcastSEXP);
     Rcpp::traits::input_parameter< int >::type forecast(forecastSEXP);
-    rcpp_result_gen = Rcpp::wrap(native_tramoseats_rsa3(series, year, month, backcast, forecast));
+    Rcpp::traits::input_parameter< int >::type frequency(frequencySEXP);
+    rcpp_result_gen = Rcpp::wrap(native_tramoseats_rsa3(series, year, month, backcast, forecast, frequency));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -598,6 +599,21 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type backcast(backcastSEXP);
     Rcpp::traits::input_parameter< int >::type forecast(forecastSEXP);
     rcpp_result_gen = Rcpp::wrap(native_tramoseats_rsafull(series, year, month, backcast, forecast));
+    return rcpp_result_gen;
+END_RCPP
+}
+// native_tramoseats_tested_calendar
+Rcpp::List native_tramoseats_tested_calendar(const std::vector<double>& series, int year, int month, int backcast, int forecast, const std::string& preset);
+RcppExport SEXP _rkalos_native_tramoseats_tested_calendar(SEXP seriesSEXP, SEXP yearSEXP, SEXP monthSEXP, SEXP backcastSEXP, SEXP forecastSEXP, SEXP presetSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const std::vector<double>& >::type series(seriesSEXP);
+    Rcpp::traits::input_parameter< int >::type year(yearSEXP);
+    Rcpp::traits::input_parameter< int >::type month(monthSEXP);
+    Rcpp::traits::input_parameter< int >::type backcast(backcastSEXP);
+    Rcpp::traits::input_parameter< int >::type forecast(forecastSEXP);
+    Rcpp::traits::input_parameter< const std::string& >::type preset(presetSEXP);
+    rcpp_result_gen = Rcpp::wrap(native_tramoseats_tested_calendar(series, year, month, backcast, forecast, preset));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1283,8 +1299,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_seats_from_tramo", (DL_FUNC) &_rkalos_native_seats_from_tramo, 4},
     {"_rkalos_native_tramoseats_rsa0", (DL_FUNC) &_rkalos_native_tramoseats_rsa0, 5},
     {"_rkalos_native_tramoseats_rsa1", (DL_FUNC) &_rkalos_native_tramoseats_rsa1, 5},
-    {"_rkalos_native_tramoseats_rsa3", (DL_FUNC) &_rkalos_native_tramoseats_rsa3, 5},
+    {"_rkalos_native_tramoseats_rsa3", (DL_FUNC) &_rkalos_native_tramoseats_rsa3, 6},
     {"_rkalos_native_tramoseats_rsafull", (DL_FUNC) &_rkalos_native_tramoseats_rsafull, 5},
+    {"_rkalos_native_tramoseats_tested_calendar", (DL_FUNC) &_rkalos_native_tramoseats_tested_calendar, 6},
     {"_rkalos_native_stationary_likelihood", (DL_FUNC) &_rkalos_native_stationary_likelihood, 7},
     {"_rkalos_native_arma_likelihood", (DL_FUNC) &_rkalos_native_arma_likelihood, 8},
     {"_rkalos_native_tramo_differencing", (DL_FUNC) &_rkalos_native_tramo_differencing, 7},

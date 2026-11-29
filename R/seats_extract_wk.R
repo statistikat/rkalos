@@ -67,7 +67,7 @@ seats_date_components <- function(result, frequency, phases) {
     for (i in seq_len(nrow(table))) {
       if (length(table$values[[i]])) {
         table$values[[i]] <- stats::ts(table$values[[i]],
-          start = c(table$start_year[i], table$start_month[i]), frequency = frequency)
+          start = c(table$start_year[i], (table$start_month[i] - 1L) %/% (12L %/% frequency) + 1L), frequency = frequency)
       }
     }
     result[[phase]] <- table

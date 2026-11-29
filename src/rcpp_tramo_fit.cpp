@@ -1,10 +1,11 @@
 #include "rcpp_tramo_fit.hpp"
 #include "rcpp_monthly_residuals.hpp"
 
-Rcpp::List wrap_monthly_tramo_residuals(const std::vector<double>& values, double standard_error, int arma_parameters) {
-    const auto lb = kalos::monthly_tramo_residual_ljung_box(values, arma_parameters);
+Rcpp::List wrap_monthly_tramo_residuals(const std::vector<double>& values, double standard_error, int arma_parameters, int frequency) {
+    const int lags = frequency == 4 ? 16 : 24;
+    const auto lb = kalos::tramo_residual_ljung_box(values, arma_parameters, lags);
     const auto normality = kalos::tramo_residual_normality(values);
-    return wrap_monthly_residuals(values, standard_error, lb, normality);
+    return wrap_monthly_residuals(values, standard_error, lb, normality, lags);
 }
 
 
@@ -12,7 +13,7 @@ Rcpp::List wrap_tramo_preprocessing(const kalos::TramoFitResult& fit) {
     const auto& o = fit.orders;
     auto residuals = wrap_monthly_tramo_residuals(fit.full_residuals,
         kalos::tramo_residual_standard_error(fit.ls_ssq, fit.ls_eff, fit.ls_npar),
-        o.p + o.q + o.bp + o.bq);
+        o.p + o.q + o.bp + o.bq, fit.builder.annual_frequency);
     const auto n = fit.variables.size();
     Rcpp::CharacterVector names(n), types(n);
     Rcpp::IntegerVector positions(n);

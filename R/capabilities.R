@@ -28,7 +28,8 @@ capabilities <- function() {
                                   calendar = c("working_days", "trading_days", "leap_year", "easter"))),
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   entry_point = "native_tramo_preprocess"),
-                tramo_seats_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA3", "RSAfull"), aliases = c("TR0", "TR1", "TR3", "TRfull"),
+                tramo_seats_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"), aliases = c("TR0", "TR1", "TR2", "TR3", "TR4", "TR5", "TRfull"),
+                  quarterly_templates = "RSA3",
                   by_template = list(
                     RSA0 = list(modes = "additive", residuals = c("tsres", "ser", "lb", "doornikhansen"),
                                 series_forecast_stdev = TRUE),
@@ -49,7 +50,7 @@ capabilities <- function() {
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   series_forecast_stdev = TRUE, entry_point = "native_x13_estimated_fit"),
                 combined_seasonality = list(getter = "diagnostics.seas-si-combined",
-                  tramo_seats_fit = c("RSA0", "RSA1", "RSA3", "RSAfull"), restricted_x13_fit = TRUE,
+                  tramo_seats_fit = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"), restricted_x13_fit = TRUE,
                   automatic_x13_fit = TRUE, estimated_x13_fit = c("RSA0", "RSA1", "RSA2c"),
                   minimum_years = 3L),
                 adjusted_seasonality = list(tests = c("seas-sa-qs", "seas-sa-f"), frequency = 12L,
@@ -124,7 +125,7 @@ capabilities <- function() {
                                          # replaces zero_horizon_only (schema 3L): R-qualified by the 4-case JVM horizon capture in test-native-x13-horizon.R; the RESTRICTED fit stays zero-horizon-only
                     modes = c("additive", "multiplicative", "log_additive", "pseudo_additive")
                   ),
-                  monthly_only = TRUE,               # qualified on the frequency-12 corpus only
+                  monthly_only = FALSE, quarterly_templates = "RSA3",
                   frequency = 12L,
                   complete_finite_input_only = TRUE, # missing-value interpolation is not part of the automatic description build
                   residuals = c("tsres", "ser", "lb", "doornikhansen"), # final-model public diagnostics of an available fit (M7 cutover: the nine-case double-JVM oracle plus the R-boundary pin test-native-x13-automatic-diagnostics.R; the Doornik-Hansen arm is the bridge capture domain); additive field, schema stays 3L

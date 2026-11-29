@@ -284,7 +284,8 @@ bool tramo_regression_used(const tramo_build_request& request) {
 tramo_build_result build_tramo_model(const tramo_build_request& request) {
     // -- envelope validation (fail-closed; every rejection marks a path the
     // double-captured corpus does not qualify) --------------------------------
-    if (request.annual_frequency != 12)
+    if (request.annual_frequency != 12 && (request.annual_frequency != 4 || !request.using_auto_model ||
+        request.trading_days.used || request.easter.used))
         throw std::invalid_argument(
             "the tramo model builder envelope is monthly frequency only (D11)");
     if (request.values.empty())
@@ -299,7 +300,7 @@ tramo_build_result build_tramo_model(const tramo_build_request& request) {
     if (!any_finite)
         throw std::invalid_argument(
             "the pinned AverageInterpolator leaves an all-missing series undefined");
-    if (!valid_month(request.start_month))
+    if (!valid_month(request.start_month) || request.start_month > request.annual_frequency)
         throw std::invalid_argument("series start month must be in 1..12");
 
     if (!request.using_auto_model && request.arima.period != 0 && request.arima.period != 12)
@@ -357,7 +358,7 @@ tramo_build_result build_tramo_model(const tramo_build_request& request) {
 
     // -- ModelDescription construction: domain + estimation domain ------------
     const int length = static_cast<int>(request.values.size());
-    result.annual_frequency = 12;
+    result.annual_frequency = request.annual_frequency;
     result.domain_year = request.start_year;
     result.domain_position = request.start_month - 1;
     result.domain_length = length;
@@ -408,7 +409,7 @@ tramo_build_result build_tramo_model(const tramo_build_request& request) {
         // setAirline(annualFrequency != 1): monthly lands the undefined
         // airline; the annual (m011) branch is outside this envelope.
         result.arima = tramo_sarima_spec{
-            12, 1, 1, {}, {default_parameter()}, {}, {default_parameter()}};
+            request.annual_frequency, 1, 1, {}, {default_parameter()}, {}, {default_parameter()}};
         result.mean = true;  // the pinned overwrite AFTER initializeMean
     } else {
         // setArimaSpec(spec.getArima().withPeriod(12)): period 12 keeps the

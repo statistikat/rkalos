@@ -41,11 +41,11 @@ void copy_parameters(const TramoFitResult& fit, tramo_seats_model_request& model
 tramo_seats_model_request make_tramo_seats_model(const TramoFitResult& fit) {
     require(fit.status == "available", "requires an available TRAMO fit");
     const auto& build = fit.builder;
-    require(build.annual_frequency == 12, "monthly fits only");
+    require((build.annual_frequency == 12 || build.annual_frequency == 4), "expected monthly or quarterly fits");
     const auto& input = build.interpolated;
     require(!input.empty() && build.domain_length >= 0 &&
             static_cast<std::size_t>(build.domain_length) == input.size() &&
-            build.domain_position >= 0 && build.domain_position < 12, "invalid input domain");
+            build.domain_position >= 0 && build.domain_position < build.annual_frequency, "invalid input domain");
     require(build.estimation_year == build.domain_year &&
             build.estimation_position == build.domain_position &&
             build.estimation_length == build.domain_length, "requires a full estimation domain");
@@ -59,8 +59,9 @@ tramo_seats_model_request make_tramo_seats_model(const TramoFitResult& fit) {
             fit.ls_eff <= build.domain_length && std::isfinite(fit.ls_ssq) && fit.ls_ssq > 0,
             "invalid fitted likelihood for the positive-variance SEATS envelope");
     tramo_seats_model_request model;
+    model.period = model.frequency = build.annual_frequency;
     model.start_year = build.domain_year;
-    model.start_month = build.domain_position + 1;
+    model.start_month = build.domain_position * (12 / model.frequency) + 1;
     model.log = fit.log;
     model.mean_correction = fit.mean;
     model.innovation_variance = fit.ls_ssq / (fit.ls_eff - fit.ls_npar);
@@ -68,16 +69,16 @@ tramo_seats_model_request make_tramo_seats_model(const TramoFitResult& fit) {
     copy_parameters(fit, model);
 
     auto effect = tramo_stock_calendar_effect(fit.calendar,
-        {model.start_year, model.start_month, 12, build.domain_length});
+        {model.start_year, model.start_month, model.frequency, build.domain_length});
     for (const auto& var : fit.variables) {
         require(var.type == TramoOutlierKind::Ao || var.type == TramoOutlierKind::Ls ||
-                (var.type == TramoOutlierKind::Tc && var.tc_rate == 0.7),
+                (var.type == TramoOutlierKind::Tc && var.tc_rate == transitory_change_rate(model.frequency, 0.7)),
                 "qualified effects are AO, LS and TC with monthly decay 0.7");
         require(var.position >= 0 && static_cast<std::size_t>(var.position) < input.size() &&
                 std::isfinite(var.coefficient), "invalid fitted outlier");
         std::vector<double> column(input.size(), 0.0);
         fill_outlier_column(static_cast<OutlierType>(var.type), static_cast<std::size_t>(var.position),
-                            12, var.tc_rate, column);
+                            model.frequency, var.tc_rate, column);
         require(var.column.empty() || var.column == column, "outlier column disagrees with its factory");
         for (std::size_t i = 0; i < input.size(); ++i) effect[i] += var.coefficient * column[i];
     }
