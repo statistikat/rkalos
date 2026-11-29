@@ -15,6 +15,16 @@ CBLAS_TRANSPOSE transpose(char c) {
     throw std::invalid_argument("Unsupported BLAS transpose flag");
 }
 }
+void factor_square_pivoted_qr(int n, double* a, int* pivots, double* tau) {
+    if (LAPACKE_dgeqp3(LAPACK_COL_MAJOR, n, n, a, n, pivots, tau) != 0)
+        throw std::runtime_error("LAPACK shift Lyapunov QR factorization failed");
+}
+void solve_square_pivoted_qr(int n, int nrhs, const double* a, const double* tau, double* b) {
+    if (LAPACKE_dormqr(LAPACK_COL_MAJOR, 'L', 'T', n, nrhs, n, a, n, tau, b, n) != 0)
+        throw std::runtime_error("LAPACK shift Lyapunov QR application failed");
+    cblas_dtrsm(CblasColMajor, CblasLeft, CblasUpper, CblasNoTrans, CblasNonUnit,
+                n, nrhs, 1.0, a, n, b, n);
+}
 void dgelsy(const int* m, const int* n, const int* nrhs, double* a, const int* lda, double* b, const int* ldb, int* jpvt, const double* rcond, int* rank, double* work, const int* lwork, int* info) {
     *info = fortran_info(LAPACKE_dgelsy_work(LAPACK_COL_MAJOR, *m, *n, *nrhs, a, *lda, b, *ldb, jpvt, *rcond, rank, work, *lwork));
 }

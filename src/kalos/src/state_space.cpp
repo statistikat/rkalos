@@ -1,8 +1,11 @@
 #include "kalos/state_space.hpp"
+#include "kalos/detail/lapack.hpp"
 
 #include <algorithm>
+#include <cfenv>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -39,6 +42,60 @@ void validate(const StationaryStateSpace& model, const Interrupt& interrupt) {
     if (!std::isfinite(model.observation_variance) || model.observation_variance < 0) {
         throw std::invalid_argument("observation variance must be finite and nonnegative");
     }
+}
+
+bool can_reuse_shift_qr(const DenseMatrix& transition) {
+    const auto m = transition.rows();
+    if (m < 8 || std::fegetround() != FE_TONEAREST) return false;
+    for (std::size_t j = 0; j < m; ++j) {
+        for (std::size_t i = 0; i < m; ++i) {
+            if (transition(i, j) != (j == i + 1 ? 1.0 : 0.0)) return false;
+        }
+    }
+    return true;
+}
+
+// For a unit upper shift, I - T (x) T is fixed by the state order and
+// triangular with unit diagonal. At m <= 16 its inverse is a sum of at
+// most 16 shift powers, so the pivoted QR has full numerical rank.
+struct ShiftLyapunovQR {
+    DenseMatrix factors;
+    std::vector<int> pivots;
+    std::vector<double> tau;
+
+    explicit ShiftLyapunovQR(std::size_t m)
+        : factors(m * m, m * m), pivots(m * m), tau(m * m) {
+        for (std::size_t j = 0; j < m; ++j) {
+            for (std::size_t i = 0; i < m; ++i) {
+                const auto row = i + m * j;
+                factors(row, row) = 1;
+                if (i + 1 < m && j + 1 < m) factors(row, row + m + 1) = -1;
+            }
+        }
+        lapack::factor_square_pivoted_qr(static_cast<int>(m * m), factors.values().data(),
+                                         pivots.data(), tau.data());
+    }
+};
+
+DenseMatrix solve_shift_lyapunov(const DenseMatrix& process, const Interrupt& interrupt) {
+    const auto m = process.rows(), n = m * m;
+    // One order per thread bounds storage and keeps concurrent fits independent.
+    static thread_local std::optional<ShiftLyapunovQR> cache;
+    checkpoint(interrupt);
+    if (!cache || cache->factors.rows() != n) cache.emplace(m);
+    DenseMatrix rhs(n, 2);
+    std::copy(process.values().begin(), process.values().end(), rhs.values().begin());
+    for (std::size_t i = 0; i < m; ++i) rhs(i + m * i, 1) = 1;
+    lapack::solve_square_pivoted_qr(static_cast<int>(n), 2, cache->factors.values().data(),
+                                    cache->tau.data(), rhs.values().data());
+    DenseMatrix solution(n, 2);
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto row = static_cast<std::size_t>(cache->pivots[i] - 1);
+        solution(row, 0) = rhs(i, 0);
+        solution(row, 1) = rhs(i, 1);
+    }
+    checkpoint(interrupt);
+    return solution;
 }
 
 DenseMatrix multiply(const DenseMatrix& a, const DenseMatrix& b) {
@@ -265,11 +322,20 @@ StationaryInitialization stationary_initialization(const StationaryStateSpace& m
         certificate = std::move(certificate_solve.solution);
     } else
 #endif // KALOS_WITH_SLICOT
-    {
+    if (can_reuse_shift_qr(model.transition) &&
+        std::all_of(process.values().begin(), process.values().end(),
+                    [](double x) { return std::abs(x) <= 1e100; })) {
+        // Keep DGELSY's pivoted-QR arithmetic, including its two-RHS solve.
+        // Extreme RHS magnitudes stay on DGELSY's scaling/overflow path.
+        const auto solution = solve_shift_lyapunov(process, interrupt);
+        covariance = symmetric_solution(solution, 0, m);
+        certificate = symmetric_solution(solution, 1, m);
+        for (std::size_t i = 0; i < m; ++i) identity(i, i) = 1;
+    } else {
         // The pivoted-QR route: the m^2 x m^2 Kronecker assembly with the
         // two-RHS solve, verbatim in operation order (statements, checkpoints
-        // and exception texts as in the pre-seam core). With
-        // KALOS_WITH_SLICOT=OFF this is the only route, for every state order.
+        // and exception texts as in the pre-seam core). This handles
+        // general transitions when the SLICOT route is unavailable or bypassed.
         const auto dimension = m * m;
         DenseMatrix system(dimension, dimension), rhs(dimension, 2);
         for (std::size_t j = 0; j < m; ++j) {

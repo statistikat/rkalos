@@ -93,6 +93,9 @@ template<class T> void require_export(T address) {
 }
 int main() {
   require_export(&cblas_dgemm);
+  require_export(&cblas_dtrsm);
+  require_export(&LAPACKE_dgeqp3);
+  require_export(&LAPACKE_dormqr);
   require_export(&LAPACKE_dgelsy_work);
   require_export(&LAPACKE_dgeev_work);
   require_export(&LAPACKE_dgeqrf_work);

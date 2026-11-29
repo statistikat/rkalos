@@ -511,6 +511,9 @@ if(KALOS_BUILD_TESTS)
       set_tests_properties(${test_name} PROPERTIES TIMEOUT 3600)
     endif()
   endforeach()
+  if(NOT KALOS_WITH_SLICOT)
+    target_compile_definitions(test_state_space PRIVATE KALOS_TEST_QR_INITIALIZATION)
+  endif()
   # 21-H.3 end-to-end JVM oracle: the driver's decision chain and landing
   # surfaces against the pinned automatic captures
   # (validation/evidence/native/x13-automatic/). The corpus is qualified
