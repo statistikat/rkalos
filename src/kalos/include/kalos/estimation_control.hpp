@@ -13,6 +13,8 @@
 
 namespace kalos {
 
+namespace detail { class ExactArmaProfileCache; }
+
 // The starting-point policy of the pinned jdplus RegSarimaComputer. All four
 // starts are qualified: Zero and Default are the pinned fills, HannanRissanen
 // runs the transcribed HannanRissanenInitializer and Multiple adds the two
@@ -100,6 +102,8 @@ struct SarimaEstimationRequest {
     bool gls_sarima_mapping = false;
     // X-13's complete-data outlier search only needs the profiled likelihood.
     bool use_stationary_profile = false;
+    // Borrowed from the X-13 pipeline for its exact outlier refits.
+    detail::ExactArmaProfileCache* exact_profile_cache = nullptr;
 };
 
 // One decision record of the control layer: the starting-point provenance,

@@ -4,6 +4,10 @@
 #include "arma_objective.hpp"
 #include "optimizer.hpp"
 
+#include <cstdint>
+#include <deque>
+#include <map>
+
 namespace kalos {
 struct ArmaOptimizationPoint {
     std::vector<double> coordinates; // The existing map's z/direct coordinates.
@@ -22,6 +26,24 @@ OptimizationResult optimize_arma_objective(const MaskedSeries& series,
     const OptimizerControl& control={}, const Interrupt& interrupt={});
 
 namespace detail {
+// Reuse profiled likelihoods across BFGS starts and refits of the same
+// regression problem. One instance belongs to one X-13 fit.
+class ExactArmaProfileCache {
+public:
+    using Key = std::vector<std::uint64_t>;
+    using Values = std::map<Key, double>;
+    Values& select(const MaskedSeries& series, const RegressionDesign& design,
+                   int period, int d, int seasonal_d);
+
+private:
+    std::deque<std::pair<Key, Values>> problems_;
+};
+
+OptimizationResult optimize_exact_profile(const MaskedSeries& series,
+    const RegressionDesign& design, const ArmaParameterMap& map,
+    const std::vector<double>& start, int period, int d, int seasonal_d,
+    const OptimizerControl& control, const Interrupt& interrupt, ExactArmaProfileCache& cache);
+
 OptimizationResult optimize_stationary_profile(const MaskedSeries& series,
     const RegressionDesign& design, const ArmaParameterMap& map,
     const std::vector<double>& start, int period, int d, int seasonal_d,

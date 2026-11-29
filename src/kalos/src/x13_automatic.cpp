@@ -45,6 +45,7 @@
 #include "kalos/calendar_generation.hpp"
 
 #include "kalos/detail/ssq_deviances.hpp"
+#include "kalos/arma_optimizer.hpp"
 #include "kalos/final_information.hpp"
 #include "kalos/linear_algebra.hpp"
 
@@ -460,6 +461,7 @@ class AutomaticPipeline {
 
   std::optional<X13Rsa2cCalendar> calendar_;
   std::vector<std::vector<double>> calendar_columns_;
+  detail::ExactArmaProfileCache outlier_likelihoods_;
   double calendar_adjustment_ = 0, unadjusted_jacobian_ = 0;
 
   // ---- the CEDM ATD machine (21-I stage 1) -----------------------------------
@@ -831,7 +833,7 @@ class AutomaticPipeline {
     branch.control.corrected_degrees_of_freedom = true;
     branch.control.fast_derivatives = true;
     branch.control.starting_point = EstimationStartingPoint::Multiple;
-    branch.control.solver = EstimationSolver::Bfgs;
+    branch.control.solver = EstimationSolver::PinnedLevenbergMarquardt;
 
     TransformationDecisionRequest decision_request;
     decision_request.branch = std::move(branch);
@@ -989,6 +991,8 @@ class AutomaticPipeline {
     scoring.base = raw_request(request_.precision,
                                EstimationStartingPoint::Multiple, true,
                                &base_design);
+    if (!scoring.base.use_stationary_profile)
+      scoring.base.exact_profile_cache = &outlier_likelihoods_;
     // The pinned ODM chain estimates first when the model holds no
     // estimation (mod.estimate before the detector reads estimation.getArima()),
     // so the whitening parameters are the RETAINED estimation - never the
@@ -2190,43 +2194,42 @@ class AutomaticPipeline {
         // 58-96, builder default cdf = true): the nobs fed to the
         // information/gradient scalings is y.length() - X.getColumnsCount()
         // - mapping.getDim() on the differenced-model surface.
-        const int xcols = static_cast<int>(build_design().columns);
+        const auto design = build_design();
+        const int xcols = static_cast<int>(design.columns);
         const int arma_dim = arma_parameters;
         information.nobs = static_cast<int>(y_d.size()) - xcols - arma_dim;
         record.nobs = information.nobs;
-        if (xcols == 0) {
-          // The bit-pinned deviances domain (the design-free machine).
-          const SarimaOrders orders = information.orders;
-          const std::vector<double> differenced = y_d;
-          information.deviance =
-              [this, orders,
-               differenced](const std::vector<double>& x) -> std::optional<double> {
-            const auto point = detail::pinned_deviances_evaluate(
-                differenced, static_cast<std::size_t>(orders.p),
-                static_cast<std::size_t>(orders.bp),
-                static_cast<std::size_t>(orders.q),
-                static_cast<std::size_t>(orders.bq), request_.frequency, {}, x);
-            if (!point) {
-              return std::nullopt;
-            }
-            return point->ssq_e;
-          };
-        } else {
-          // The concentrated deviance mapping at the candidate ARMA on the
-          // differenced-model surface (contract delta: the CompoundMapping
-          // jacobian block lands as measured-tier data, the G2 recipe, never
-          // bit-claimed).
-          const RegressionDesign design = build_design();
+        const auto orders = information.orders;
+        const auto rows = static_cast<std::ptrdiff_t>(y_d.size());
+        std::vector<std::vector<double>> columns;
+        for (int j = 0; j < xcols; ++j) {
+          const auto first = design.values.begin() + j * rows;
+          columns.emplace_back(first, first + rows);
+        }
+        bool rejected = false;
+        information.deviance = [&](const std::vector<double>& raw) -> std::optional<double> {
+          const auto point = columns.empty()
+              ? detail::pinned_deviances_evaluate(
+                    y_d, orders.p, orders.bp, orders.q, orders.bq, request_.frequency, {}, raw)
+              : detail::pinned_deviances_evaluate_multi(
+                    y_d, orders.p, orders.bp, orders.q, orders.bq, request_.frequency, columns, raw);
+          if (!point || (!columns.empty() && (point->rank != xcols ||
+              point->e.size() != y_d.size() || !std::isfinite(point->ssq_e)))) {
+            rejected = true;
+            return std::nullopt;
+          }
+          return point->ssq_e;
+        };
+        auto information_result = final_information(information);
+        if (xcols > 0 && (rejected || information_result.status != final_information_status::available)) {
+          // Use one arithmetic path for the entire stencil. In particular,
+          // a rejected scalar node must not mix a general likelihood into
+          // a finite difference.
           const MaskedSeries series = make_differenced_series();
-          const Description desc = model_.desc;
           information.deviance =
-              [this, design, series,
-               desc](const std::vector<double>& raw) -> std::optional<double> {
-            const Description restore_desc = model_.desc;
-            model_.desc = desc;  // raw_blocks reads the order sizes
+              [&](const std::vector<double>& raw) -> std::optional<double> {
             const auto blocks = raw_blocks(raw);
-            model_.desc = restore_desc;
-            RegressionLikelihood fit = sarima_regression_likelihood(
+            const auto fit = sarima_regression_likelihood(
                 series, design, blocks[0], blocks[1], blocks[2], blocks[3],
                 request_.frequency, 0, 0);
             if (fit.status != "available" ||
@@ -2239,9 +2242,8 @@ class AutomaticPipeline {
                    detail::fdlibm_exp(fit.sum_log_finite_variances /
                             static_cast<double>(fit.finite_count));
           };
+          information_result = final_information(information);
         }
-        final_information_result information_result =
-            final_information(information);
         record.fx = information_result.fx;
         switch (information_result.status) {
           case final_information_status::available:

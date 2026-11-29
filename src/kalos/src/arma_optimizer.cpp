@@ -5,11 +5,32 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
 
 namespace kalos {
 namespace {
+
+using ProfileCache = detail::ExactArmaProfileCache;
+constexpr std::size_t max_cached_problems = 8;
+constexpr std::size_t max_cached_points = 4096;
+
+void append_bits(ProfileCache::Key& key, const std::vector<double>& values) {
+    key.push_back(values.size());
+    for (double value : values) {
+        std::uint64_t bits;
+        static_assert(sizeof(bits) == sizeof(value));
+        std::memcpy(&bits, &value, sizeof(bits));
+        key.push_back(bits);
+    }
+}
+
+ProfileCache::Key parameter_key(const ArmaDecoded& parameters) {
+    ProfileCache::Key key;
+    for (const auto& block : parameters.coefficients) append_bits(key, block);
+    return key;
+}
 
 struct StationaryProfile {
     std::vector<double> response;
@@ -44,9 +65,10 @@ OptimizationResult optimize(const MaskedSeries& series,
     const std::vector<double>& start, int period, int d, int seasonal_d,
     double mean, double rank_tolerance, double log_jacobian,
     const OptimizerControl& control, const Interrupt& interrupt,
-    const StationaryProfile* stationary = nullptr) {
+    const StationaryProfile* stationary = nullptr, ProfileCache* cache = nullptr) {
     control.validate();
     validate_arma_objective_inputs(series,design,map,period,d,seasonal_d,mean,rank_tolerance,log_jacobian,interrupt);
+    auto* cached = cache ? &cache->select(series, design, period, d, seasonal_d) : nullptr;
     if(start.size()!=map.initial_coordinates().size()) throw std::invalid_argument("optimizer start must match the ARMA free parameter count");
     std::vector<bool> reflection;
     for(std::size_t b=0;b<4;++b) for(const auto flag:map.blocks()[b].fixed) {
@@ -78,14 +100,47 @@ OptimizationResult optimize(const MaskedSeries& series,
                 return ObjectiveSample{detail->objective.value,detail->objective.status,detail};
             }
         }
+        std::optional<ProfileCache::Key> cache_key;
+        if (cached) {
+            if (interrupt) interrupt();
+            auto parameters = map.decode(detail->coordinates);
+            if (parameters.status == "admissible") {
+                cache_key = parameter_key(parameters);
+                if (const auto hit = cached->find(*cache_key); hit != cached->end()) {
+                    detail->objective = ArmaObjective{"available", "", std::move(parameters),
+                        -hit->second, hit->second, std::nullopt};
+                    // BFGS counts the cached result as one logical evaluation.
+                    return ObjectiveSample{detail->objective.value, detail->objective.status, detail};
+                }
+            }
+        }
         detail->objective=evaluate_arma_objective(series,design,map,detail->coordinates,
             period,d,seasonal_d,mean,rank_tolerance,log_jacobian,interrupt);
+        if (cache_key && detail->objective.status == "available" && cached->size() < max_cached_points)
+            cached->emplace(std::move(*cache_key), detail->objective.adjusted_log_likelihood);
         return ObjectiveSample{detail->objective.value,detail->objective.status,detail};
     };
     return minimize_bfgs(function,working,control,interrupt);
 }
 
 } // namespace
+
+ProfileCache::Values& detail::ExactArmaProfileCache::select(const MaskedSeries& series,
+    const RegressionDesign& design, int period, int d, int seasonal_d) {
+    Key key{static_cast<std::uint64_t>(period), static_cast<std::uint64_t>(d),
+            static_cast<std::uint64_t>(seasonal_d), design.columns};
+    append_bits(key, series.values);
+    key.insert(key.end(), series.missing.begin(), series.missing.end());
+    append_bits(key, design.values);
+    append_bits(key, design.coefficients);
+    key.insert(key.end(), design.fixed.begin(), design.fixed.end());
+    for (auto& [problem, values] : problems_) {
+        if (problem == key) return values;
+    }
+    if (problems_.size() == max_cached_problems) problems_.pop_front();
+    problems_.emplace_back(std::move(key), Values{});
+    return problems_.back().second;
+}
 
 OptimizationResult optimize_arma_objective(const MaskedSeries& series,
     const RegressionDesign& design, const ArmaParameterMap& map,
@@ -94,6 +149,14 @@ OptimizationResult optimize_arma_objective(const MaskedSeries& series,
     const OptimizerControl& control, const Interrupt& interrupt) {
     return optimize(series, design, map, start, period, d, seasonal_d,
                     mean, rank_tolerance, log_jacobian, control, interrupt);
+}
+
+OptimizationResult detail::optimize_exact_profile(const MaskedSeries& series,
+    const RegressionDesign& design, const ArmaParameterMap& map,
+    const std::vector<double>& start, int period, int d, int seasonal_d,
+    const OptimizerControl& control, const Interrupt& interrupt, ExactArmaProfileCache& cache) {
+    return optimize(series, design, map, start, period, d, seasonal_d,
+                    0, 1e-10, 0, control, interrupt, nullptr, &cache);
 }
 
 OptimizationResult detail::optimize_stationary_profile(const MaskedSeries& series,
