@@ -116,6 +116,5 @@ Rcpp::List native_likelihood_adjustment(Rcpp::NumericVector values, bool logarit
 Rcpp::List native_core_version() {
     return Rcpp::List::create(Rcpp::_["version"]=kalos::version,Rcpp::_["commit"]=kalos::core_revision,
         Rcpp::_["provider"]=kalos::lapack::provider_name(),Rcpp::_["provider_version"]=kalos::lapack::provider_version(),
-        Rcpp::_["blas_integer_bits"]=32L,Rcpp::_["cpp_standard"]=17L,
-        Rcpp::_["slicot_stationary_initialization"]=false);
+        Rcpp::_["blas_integer_bits"]=32L,Rcpp::_["cpp_standard"]=17L);
 }

@@ -8,8 +8,7 @@ core_version()
 }
 \value{
 A named list with the embedded Kalos version and revision, the
-  numerical provider and BLAS integer width, the legacy
-  \code{slicot_stationary_initialization} field (always \code{FALSE}), and \code{parallel}
+  numerical provider, BLAS integer width, C++ standard, and \code{parallel}
   information. The \code{R}, \code{BLAS}, and \code{LAPACK} entries
   describe the running R session.
 }
