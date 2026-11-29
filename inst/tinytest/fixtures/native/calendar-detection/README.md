@@ -113,9 +113,12 @@ Regeneration
   (OpenBLAS link line as in the x13 consumers) and run
   `./td1_replay <td2noe|td7noe|td2noadj|rsa3> <clean|tdeff|air>
   drivers/td1-corpora.txt` with the single-thread environment above.
+<<<<<<< HEAD
 
 Update (2026-11-28, 21-I stage 2): the easter battery landed with its own
 corpus in [`easter/`](easter/README.md). Nothing here changed: `td1_replay.cpp`
 rebuilt against the stage-2 library reproduces all 11 frozen replays above
 byte-identically (TD-only runs never touch the easter state) —
 `easter/tables/stage1-regression.txt`.
+=======
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632

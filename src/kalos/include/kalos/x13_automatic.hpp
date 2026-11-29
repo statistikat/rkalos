@@ -108,10 +108,16 @@ struct X13AutomaticRequest {
     // ---- RegressionVariablesTest / FinalEstimator cutoffs ----
     double mean_test_initial, mean_test_final;  // 1.96 / 1.0 (0 = no test)
     double tsig;                                // cascade ratioLimit (1.0)
+<<<<<<< HEAD
     // ---- deferred-module flags (21-I): calendar/user true answer the
     // explicit unsupported status; the pinned drivers are not transcribed.
     // automatic_trading_days drives the CEDM ATD machine (21-I stage 1),
     // use_easter_detection the EasterDetectionModule battery (stage 2). ----
+=======
+    // ---- deferred-module flags (21-I): calendar/easter/user true answer the
+    // explicit unsupported status; the pinned drivers are not transcribed.
+    // automatic_trading_days drives the CEDM ATD machine (21-I stage 1). ----
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
     bool use_calendar_detection=false, use_easter_detection=false;
     bool automatic_trading_days=false, use_user_variables=false;
     // ---- the CEDM ATD machine (21-I stage 1). The fields mirror the pinned
@@ -124,6 +130,7 @@ struct X13AutomaticRequest {
     int td_clustering=0;  // 0 = td2 (the rsa4 shape); td7 = 8
     bool td_leap_year=true, td_auto_adjust=true;
     double td_aicc_diff=0., td_estimation_eps=1e-5;
+<<<<<<< HEAD
     // ---- the EasterDetectionModule battery (21-I stage 2). The fields
     // mirror the pinned decode-table shape (rsa4/rsa5c family: Gregorian
     // easter, TEST_ADD, the decoder's TEST_ADD/Auto candidate list
@@ -139,6 +146,8 @@ struct X13AutomaticRequest {
     // (pre-computed correction, end position -1), named "easter [d]" ----
     std::vector<int> easter_durations{1, 8, 15};
     double easter_estimation_eps=1e-5;
+=======
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
     // ---- the decoder X-11 block (G4 surface) ----
     std::vector<X11SeasonalRequest> seasonal;   // Msr allowed here
     int trend_length=0;                         // 0 = automatic Henderson
@@ -203,6 +212,7 @@ struct AutoAtdRecord {
     };
     Arm arms[2];
 };
+<<<<<<< HEAD
 // One EasterDetectionModule firing (21-I stage 2): the JVM
 // EasterDetectionModule.Info — the candidate names (the IEasterVariable
 // descriptions "easter [d]"), the winner index (JVM best: -1 = no selected
@@ -215,6 +225,8 @@ struct AutoEasRecord {
     AutoAtdRecord::Arm baseline;
     std::vector<AutoAtdRecord::Arm> arms;
 };
+=======
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
 // One FinalEstimator round: the row-4 estimation, the final-information
 // producer inputs and the cascade status (one entry per cascade.rounds).
 struct AutoCascadeRoundRecord {
@@ -237,8 +249,13 @@ struct AutoCascadeRoundRecord {
 // machine's qualified record for its stage tag; scalars/notes echo the
 // pinned state transitions.
 struct AutoDecisionRecord {
+<<<<<<< HEAD
     // "init" | "transformation" | "atd0" | "eas0" | "meantest0" | "outliers0" | "regtest0" |
     // "accept0" | "round<k>.refine" | "round<k>.atd" | "round<k>.eas" | "round<k>.outliers" |
+=======
+    // "init" | "transformation" | "atd0" | "meantest0" | "outliers0" | "regtest0" |
+    // "accept0" | "round<k>.refine" | "round<k>.atd" | "round<k>.outliers" |
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
     // "round<k>.pass2" | "round<k>.regtest" | "round<k>.unitroots" |
     // "round<k>.matest" | "round<k>.meantest" | "round<k>.accept" |
     // "round<k>.meanrule" | "round<k>.cascade" | "final" (k is 1-based).
@@ -266,7 +283,10 @@ struct AutoDecisionRecord {
     std::optional<AutoMaTestRecord> matest;
     std::optional<AutoMeanRuleRecord> meanrule;
     std::optional<AutoAtdRecord> atd;
+<<<<<<< HEAD
     std::optional<AutoEasRecord> eas;
+=======
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
     std::vector<AutoCascadeRoundRecord> cascade; // one per cascade round
 };
 // One selected regression variable of the final description: the pinned
@@ -291,8 +311,12 @@ struct X13StockLikelihood {
     std::vector<double> coefficients; // the final-likelihood regression coefficients
     // in the same fitted model order the covariance uses: the mean first when
     // the description carries it, then the stock calendar (or the automatic
+<<<<<<< HEAD
     // calendar — trading days, then the landed easter column, stages 1-2),
     // then the outliers.
+=======
+    // trading-days calendar, stage 1), then the outliers.
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
 };
 
 // Stock estimated RSA2c calendar variables precede the outlier variables in model order.
@@ -302,6 +326,7 @@ struct X13StockCalendarFit {
     std::vector<double> coefficients;
 };
 
+<<<<<<< HEAD
 // The CEDM landing of the automatic calendar machines (21-I stages 1-2): the
 // live calendar variables in fitted model order ("td", then "lp" when the
 // column arm is live — the preadjust arm carries td only — then the landed
@@ -317,14 +342,24 @@ struct X13StockCalendarFit {
 // day_clustering ordinal fed to trading_days_contrast, td_lp_column marks
 // the LoP fork's column arm, easter_duration is the landed stage-2 battery
 // duration (0 = none).
+=======
+// The CEDM landing of the automatic trading-days machine (21-I stage 1): the
+// live calendar variables in fitted model order ("td", then "lp" when the
+// column arm is live — the preadjust arm carries td only), their final
+// coefficients and raw-domain columns. preadjusted reports the LoP
+// preadjustment state (the log && autoAdjust fork arm).
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
 struct AutoCalendarLanding {
     std::vector<std::string> names;
     std::vector<double> coefficients;
     std::vector<std::vector<double>> columns;
     bool preadjusted=false;
+<<<<<<< HEAD
     int td_clustering=0;
     bool td_lp_column=false;
     int easter_duration=0;
+=======
+>>>>>>> be99468e8068c02dcce6cf9225c808260057a632
 };
 
 // The result of one automatic-spec or stock estimated fit.
