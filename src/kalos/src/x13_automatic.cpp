@@ -696,6 +696,10 @@ class AutomaticPipeline {
     out.control.fast_derivatives = fast_derivatives;
     out.control.starting_point = start;
     out.control.solver = EstimationSolver::Bfgs;
+    // Calendar fits are sensitive to small likelihood differences in the
+    // outlier search. Use the stationary profile for the calendar-free route.
+    out.use_stationary_profile = !request_.automatic_trading_days &&
+        !request_.use_easter_detection && calendar_columns_.empty();
     return out;
   }
 

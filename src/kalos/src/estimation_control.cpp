@@ -541,9 +541,11 @@ PassOutcome run_pass(const SarimaEstimationRequest& request, const ArmaParameter
     OptimizerControl control = request.optimizer;
     control.function_tolerance = precision; // Pinned minimizer function precision.
     control.validate();
-    OptimizationResult result = optimize_arma_objective(request.series, request.design, map,
-        coordinates, request.period, request.d, request.seasonal_d, 0.0, 1e-10, 0.0, control,
-        interrupt);
+    OptimizationResult result = request.use_stationary_profile
+        ? detail::optimize_stationary_profile(request.series, request.design, map,
+              coordinates, request.period, request.d, request.seasonal_d, control, interrupt)
+        : optimize_arma_objective(request.series, request.design, map,
+              coordinates, request.period, request.d, request.seasonal_d, 0.0, 1e-10, 0.0, control, interrupt);
     outcome.optimizer_status = std::move(result.status);
     outcome.evaluations = static_cast<std::size_t>(result.evaluations);
     const auto point = std::static_pointer_cast<const ArmaOptimizationPoint>(result.final.detail);

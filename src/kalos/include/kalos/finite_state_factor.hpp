@@ -14,6 +14,24 @@ struct FiniteObservation {
     std::vector<double> pz;
 };
 
+// Validated transition and disturbance loadings for repeated predictions.
+// Entries in each row retain their original dot product order.
+class FiniteStatePrediction {
+public:
+    FiniteStatePrediction(const DenseMatrix& transition, const DenseMatrix& noise_loading,
+                          const Interrupt& interrupt);
+
+private:
+    friend class FiniteStateFactor;
+    struct Entry {
+        std::size_t column;
+        double value;
+    };
+    DenseMatrix noise_loading_;
+    std::vector<std::size_t> row_offsets_;
+    std::vector<Entry> entries_;
+};
+
 // A unit-scale finite covariance P=C C'. Unlike a Cholesky covariance API,
 // zero/rank-deficient factors are allowed. QR compression keeps all columns;
 // it never decides the diffuse rank or drops weak positive finite directions.
@@ -32,6 +50,7 @@ public:
                  double h, const Interrupt& interrupt = {});
     void predict(const DenseMatrix& transition, const DenseMatrix& noise_loading,
                   const Interrupt& interrupt = {});
+    void predict(const FiniteStatePrediction& prediction, const Interrupt& interrupt);
     DenseMatrix covariance(const Interrupt& interrupt = {}) const;
 
     // Item-29 design D4 (docs/item29-diffuse-filter-probe-2026-11-26.md §4
@@ -66,7 +85,12 @@ public:
     void observation_loading_into(const std::vector<double>& z, std::vector<double>& out,
                                   const Interrupt& interrupt) const;
     void observation_into(const std::vector<double>& z, double h, long double& variance,
-                          std::vector<double>& pz, const Interrupt& interrupt) const;
+                          std::vector<double>& pz, std::vector<double>& loading,
+                          const Interrupt& interrupt) const;
+    // The loading is C' z from observation_into() on this factor before any
+    // update or prediction.
+    void update_from_loading(const std::vector<double>& gain, const std::vector<double>& loading,
+                             double h, const Interrupt& interrupt);
     double post_pivot_rebuild_residual() const { return post_pivot_rebuild_residual_; }
 
 private:
@@ -79,9 +103,6 @@ private:
     double post_pivot_rebuild_residual_ = 0;
     // QR uses the transposed loading directly. Both buffers belong to this filter.
     std::vector<double> qr_input_;
-    // vbuf adoption (ruling 2026-11-29): persistent observation-loading
-    // buffer of this factor (reassigned in full on every use).
-    mutable std::vector<double> scratch_w_;
     std::vector<double> qr_workspace_;
     std::size_t qr_workspace_rows_ = 0;
     std::size_t compression_count_ = 0;

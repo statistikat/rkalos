@@ -98,6 +98,8 @@ struct SarimaEstimationRequest {
     bool request_landing_point = false;
     // GlsSarimaComputer selects the unit-circle SarimaMapping for its refit.
     bool gls_sarima_mapping = false;
+    // X-13's complete-data outlier search only needs the profiled likelihood.
+    bool use_stationary_profile = false;
 };
 
 // One decision record of the control layer: the starting-point provenance,

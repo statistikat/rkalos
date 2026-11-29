@@ -21,5 +21,12 @@ OptimizationResult optimize_arma_objective(const MaskedSeries& series,
     double mean=0, double rank_tolerance=1e-10, double log_jacobian=0,
     const OptimizerControl& control={}, const Interrupt& interrupt={});
 
+namespace detail {
+OptimizationResult optimize_stationary_profile(const MaskedSeries& series,
+    const RegressionDesign& design, const ArmaParameterMap& map,
+    const std::vector<double>& start, int period, int d, int seasonal_d,
+    const OptimizerControl& control, const Interrupt& interrupt);
+}
+
 } // namespace kalos
 #endif

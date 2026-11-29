@@ -168,24 +168,24 @@ void FiniteStateFactor::observation_loading_into(const std::vector<double>& z,
 
 void FiniteStateFactor::observation_into(const std::vector<double>& z, double h,
                                          long double& variance, std::vector<double>& pz,
+                                         std::vector<double>& loading,
                                          const Interrupt& interrupt) const {
     // vbuf adoption (ruling 2026-11-29): observation() writing its loading,
     // variance and projected loading into caller-owned persistent buffers.
     // The variance keeps the long-double contract-scratch binding
     // (accumulate in long double, convert once — range contract rule 5).
     check_variance(h);
-    observation_loading_into(z, scratch_w_, interrupt);
+    observation_loading_into(z, loading, interrupt);
     const auto m = dimension();
     double norm = std::sqrt(h);
-    for (const auto value : scratch_w_) norm = checked(kalos::detail::glibc_hypot(norm, value));
+    for (const auto value : loading) norm = checked(kalos::detail::glibc_hypot(norm, value));
     variance = checked(static_cast<long double>(norm) * norm);
     if (norm != 0 && variance == 0) throw std::underflow_error("finite innovation variance underflows");
     pz.assign(m, 0);
     const auto& fv = factor_.values();
-    const auto& w = scratch_w_;
     for (std::size_t i = 0; i < m; ++i) {
         long double value = 0;
-        for (std::size_t j = 0; j < m; ++j) value += static_cast<long double>(fv[i + m * j]) * w[j];
+        for (std::size_t j = 0; j < m; ++j) value += static_cast<long double>(fv[i + m * j]) * loading[j];
         pz[i] = checked(value);
     }
 }
@@ -229,11 +229,17 @@ void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& in
 void FiniteStateFactor::update(const std::vector<double>& gain,
                                const std::vector<double>& z, double h,
                                const Interrupt& interrupt) {
+    update_from_loading(gain, observation_loading(z, interrupt), h, interrupt);
+}
+
+void FiniteStateFactor::update_from_loading(const std::vector<double>& gain,
+                                            const std::vector<double>& loading, double h,
+                                            const Interrupt& interrupt) {
     check_variance(h);
     const auto m = dimension();
     if (gain.size() != m) throw std::invalid_argument("finite state gain dimensions must agree");
     for (const auto value : gain) if (!std::isfinite(value)) throw std::invalid_argument("finite state gain must be finite");
-    const auto w = observation_loading(z, interrupt);
+    if (loading.size() != m) throw std::invalid_argument("finite state observation dimensions must agree");
     const auto rows = m + 1;
     qr_input_.resize(rows * m);
     const auto& factor = factor_.values();
@@ -241,45 +247,53 @@ void FiniteStateFactor::update(const std::vector<double>& gain,
     for (std::size_t i = 0; i < m; ++i) {
         for (std::size_t j = 0; j < m; ++j) {
             qr_input_[j + rows * i] = checked(static_cast<long double>(factor[i + m * j]) -
-                                              static_cast<long double>(gain[i]) * w[j]);
+                                              static_cast<long double>(gain[i]) * loading[j]);
         }
         qr_input_[m + rows * i] = checked(static_cast<long double>(root_h) * gain[i]);
     }
     compress_transpose(rows, interrupt);
 }
 
-void FiniteStateFactor::predict(const DenseMatrix& transition,
-                                const DenseMatrix& noise_loading,
-                                const Interrupt& interrupt) {
+FiniteStatePrediction::FiniteStatePrediction(const DenseMatrix& transition, const DenseMatrix& noise_loading,
+                                             const Interrupt& interrupt)
+    : noise_loading_(noise_loading), row_offsets_(transition.rows() + 1) {
     transition.validate(interrupt);
     noise_loading.validate(interrupt);
-    const auto m = dimension();
-    if (transition.rows() != m || transition.columns() != m ||
+    const auto m = transition.rows();
+    if (m > max_states || transition.columns() != m ||
         noise_loading.rows() != m || noise_loading.columns() > max_states) {
         throw std::invalid_argument("finite state prediction dimensions must agree and have at most 32 disturbances");
     }
-    // The monthly companion transition is mostly zeros. Store its nonzero
-    // column indices for each row in their original accumulation order.
     const auto& transition_values = transition.values();
-    const auto& factor_values = factor_.values();
-    std::array<std::size_t, max_states + 1> row_offsets;
-    std::array<std::size_t, max_states * max_states> nonzero_columns;
-    std::size_t count = 0;
     for (std::size_t i = 0; i < m; ++i) {
-        row_offsets[i] = count;
-        for (std::size_t k = 0; k < m; ++k)
-            if (transition_values[i + m * k] != 0) nonzero_columns[count++] = k;
+        for (std::size_t k = 0; k < m; ++k) {
+            const double value = transition_values[i + m * k];
+            if (value != 0) entries_.push_back({k, value});
+        }
+        row_offsets_[i + 1] = entries_.size();
     }
-    row_offsets[m] = count;
+}
+
+void FiniteStateFactor::predict(const DenseMatrix& transition,
+                                const DenseMatrix& noise_loading,
+                                const Interrupt& interrupt) {
+    predict(FiniteStatePrediction(transition, noise_loading, interrupt), interrupt);
+}
+
+void FiniteStateFactor::predict(const FiniteStatePrediction& prediction, const Interrupt& interrupt) {
+    const auto m = dimension();
+    const auto& noise_loading = prediction.noise_loading_;
+    if (noise_loading.rows() != m) throw std::invalid_argument("finite state prediction dimensions must agree");
+    const auto& factor_values = factor_.values();
     const auto rows = m + noise_loading.columns();
     qr_input_.resize(rows * m);
     for (std::size_t j = 0; j < m; ++j) {
         checkpoint(interrupt);
         for (std::size_t i = 0; i < m; ++i) {
             long double value = 0;
-            for (std::size_t pos = row_offsets[i]; pos < row_offsets[i + 1]; ++pos) {
-                const std::size_t k = nonzero_columns[pos];
-                value += static_cast<long double>(transition_values[i + k * m]) * factor_values[k + j * m];
+            for (std::size_t pos = prediction.row_offsets_[i]; pos < prediction.row_offsets_[i + 1]; ++pos) {
+                const auto& entry = prediction.entries_[pos];
+                value += static_cast<long double>(entry.value) * factor_values[entry.column + j * m];
             }
             qr_input_[j + rows * i] = checked(value);
         }
