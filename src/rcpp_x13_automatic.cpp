@@ -613,13 +613,13 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
 }
 
 // [[Rcpp::export(name = ".native_x13_estimated_fit", rng = false)]]
-Rcpp::List native_x13_estimated_fit(const std::vector<double>& observations, int year, int month,
-                                    const std::string& preset) {
+Rcpp::List native_x13_estimated_fit(const std::vector<double>& observations, int year, int period,
+                                    const std::string& preset, int frequency = 12) {
     const ScopedSingleBlas worker;
     kalos::X13AutomaticFitResult result;
-    if (preset == "RSA0") result = kalos::x13_estimated_rsa0(observations, year, month);
-    else if (preset == "RSA1") result = kalos::x13_estimated_rsa1(observations, year, month);
-    else if (preset == "RSA2c") result = kalos::x13_estimated_rsa2c(observations, year, month);
+    if (preset == "RSA0") result = kalos::x13_estimated_rsa0_at_frequency(observations, year, period, frequency);
+    else if (preset == "RSA1") result = kalos::x13_estimated_rsa1_at_frequency(observations, year, period, frequency);
+    else if (preset == "RSA2c") result = kalos::x13_estimated_rsa2c_at_frequency(observations, year, period, frequency);
     else Rcpp::stop("Unsupported stock X-13 template.");
     Rcpp::List out = Rcpp::List::create(Rcpp::_["schema_version"] = 1,
         Rcpp::_["type"] = "x13_estimated_fit", Rcpp::_["scope"] = "stock_estimated_x13_fit",
@@ -631,12 +631,12 @@ Rcpp::List native_x13_estimated_fit(const std::vector<double>& observations, int
             Rcpp::_["log_likelihood"] = result.log_likelihood, Rcpp::_["ssq"] = likelihood.residual_ssq);
         const auto diagnostic = kalos::x13_stock_residual_diagnostics(result);
         out["residuals"] = wrap_monthly_residuals(likelihood.full_residuals, diagnostic.standard_error,
-                                                  diagnostic.ljung_box, diagnostic.normality);
+                                                  diagnostic.ljung_box, diagnostic.normality, frequency == 4 ? 16 : 24);
         const auto errors = kalos::x13_stock_forecast_errors(result, result.fit.forecast);
         out["series_forecast_stdev_status"] = errors.status;
         out["series_forecast_stdev"] = errors.standard_errors;
     }
-    auto product = wrap_estimated_x13(out, result, Rcpp::CharacterVector(12, "msr"), "jdplus", "estimated_fit");
+    auto product = wrap_estimated_x13(out, result, Rcpp::CharacterVector(frequency == 4 ? 4 : 12, "msr"), "jdplus", "estimated_fit");
     if (result.status == "available" && result.stock_calendar) {
         const auto& calendar = *result.stock_calendar;
         Rcpp::NumericVector coefficients = Rcpp::wrap(calendar.coefficients);

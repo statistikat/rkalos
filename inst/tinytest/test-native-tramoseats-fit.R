@@ -84,7 +84,7 @@ expect_identical(as.integer(stats::start(fit$merged$values[[which(fit$merged$com
 zero <- rkalos::native_tramoseats_fit(x, forecast = 0L)
 expect_identical(unique(zero$merged$information), "Value")
 expect_identical(rkalos::native_tramoseats_fit(x, "RSA2")$status, "ok")
-expect_error(rkalos::native_tramoseats_fit(stats::ts(1:30, frequency = 4)), "monthly")
+expect_error(rkalos::native_tramoseats_fit(stats::ts(1:30, frequency = 6)), "monthly")
 expect_error(rkalos::native_tramoseats_fit(replace(x, 6L, NA_real_)), "finite")
 expect_error(rkalos::native_tramoseats_fit(stats::ts(1:8, frequency = 12)), "degrees of freedom")
 expect_error(rkalos::native_tramoseats_fit(x, forecast = 1.5), "integer")

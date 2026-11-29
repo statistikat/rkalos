@@ -2,12 +2,12 @@
 % Please edit documentation in R/native_x13_estimated_fit.R
 \name{native_x13_estimated_fit}
 \alias{native_x13_estimated_fit}
-\title{Seasonally adjust a monthly series with a standard X-13 specification}
+\title{Seasonally adjust a monthly or quarterly series with a standard X-13 specification}
 \usage{
 native_x13_estimated_fit(series, template = "RSA0")
 }
 \arguments{
-\item{series}{Complete finite univariate monthly \code{ts} with start
+\item{series}{Complete finite univariate monthly or quarterly \code{ts} with start
 year from 1 to 9999.}
 
 \item{template}{\code{"RSA0"}, \code{"RSA1"}, or \code{"RSA2c"},
@@ -16,11 +16,11 @@ matched without regard to case.}
 \value{
 An object of class \code{native_x13_estimated_fit}. On
   \code{status = "available"}, \code{series}, \code{finalSA},
-  \code{finalTrend}, and \code{finalIrregular} are dated monthly series
+  \code{finalTrend}, and \code{finalIrregular} are dated series
   on the input calendar. \code{model} and \code{likelihood} describe the
   estimated model. \code{model$calendar} reports the selected calendar
   terms and coefficients for \code{RSA2c}. \code{residuals} contains
-  the monthly innovations, their standard error, and the Ljung–Box and
+  the innovations, their standard error, and the Ljung–Box and
   Doornik–Hansen tests when available.
 
   \code{preadjustment}, \code{selection}, \code{results}, and
@@ -51,7 +51,7 @@ variation. X-11 chooses the trend and seasonal filters automatically.
 \code{RSA0} models the series in levels. \code{RSA1} also selects the
 transformation and detects outliers. \code{RSA2c} also tests for
 working-day, leap-year, and Easter effects. All three templates request
-12 months of forecasts and zero months of backcasts.
+one year of forecasts and zero backcasts.
 }
 \examples{
 fit <- native_x13_estimated_fit(AirPassengers)

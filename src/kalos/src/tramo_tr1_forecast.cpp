@@ -16,9 +16,9 @@ void require(bool valid, const char* reason) {
     if (!valid) throw std::invalid_argument(std::string("tramo_tr1_forecast_errors: ") + reason);
 }
 
-// (1-B)(1-B^12) on the observed and forecast domains.
-double difference(const std::vector<double>& series, std::size_t t) {
-    return (series[t] - series[t - 1]) - (series[t - 12] - series[t - 13]);
+// Airline differencing on the observed and forecast domains.
+double difference(const std::vector<double>& series, std::size_t t, int period) {
+    return (series[t] - series[t - 1]) - (series[t - period] - series[t - period - 1]);
 }
 
 double projection(const detail::AirlineForecastBoundary::State& weights,
@@ -30,7 +30,7 @@ double projection(const detail::AirlineForecastBoundary::State& weights,
 
 tramo_tr0_forecast_errors_result tramo_tr1_forecast_errors(const TramoFitResult& fit, int months) {
     require(months >= 0, "negative forecast count");
-    // The fitted bridge validates the complete monthly domain, coefficients,
+    // The fitted bridge validates the complete dated domain, coefficients,
     // registered effects, and joint positive-variance likelihood.
     const auto model = make_tramo_seats_model(fit);
     require(model.mean_correction && model.phi.empty() && model.bphi.empty() && model.theta.size() == 1 &&
@@ -38,7 +38,7 @@ tramo_tr0_forecast_errors_result tramo_tr1_forecast_errors(const TramoFitResult&
     const auto n = model.series.size();
     const auto p = fit.regression_coefficients.size();
     require(p == fit.variables.size() + 1 && p < n && static_cast<std::size_t>(fit.ls_npar) == p + 3 &&
-            n == static_cast<std::size_t>(fit.ls_eff) + 13, "invalid fitted likelihood or design shape");
+            n == static_cast<std::size_t>(fit.ls_eff) + model.period + 1, "invalid fitted likelihood or design shape");
     require(fit.covariance.n == p && fit.covariance.covariance.size() / p == p &&
             fit.covariance.covariance.size() % p == 0, "invalid fitted coefficient covariance");
     if (months == 0) return {"no_requested_predictions", {}};
@@ -52,10 +52,10 @@ tramo_tr0_forecast_errors_result tramo_tr1_forecast_errors(const TramoFitResult&
     std::vector<std::vector<double>> columns;
     for (const auto& effect : fit.variables) {
         auto& column = columns.emplace_back(n + months);
-        fill_outlier_column(static_cast<OutlierType>(effect.type), effect.position, 12, effect.tc_rate, column);
+        fill_outlier_column(static_cast<OutlierType>(effect.type), effect.position, model.period, effect.tc_rate, column);
     }
     auto errors = detail::airline_forecast_uncertainty(std::move(response), columns, true, fit.log,
-        theta, seasonal, fit.regression_coefficients, fit.covariance.covariance, model.innovation_variance, months);
+        theta, seasonal, fit.regression_coefficients, fit.covariance.covariance, model.innovation_variance, months, model.period);
     if (!errors) return {"covariance_range", {}};
     return {"available", std::move(*errors)};
 }
@@ -63,23 +63,23 @@ tramo_tr0_forecast_errors_result tramo_tr1_forecast_errors(const TramoFitResult&
 std::optional<std::vector<double>> detail::airline_forecast_uncertainty(
     std::vector<double> response, const std::vector<std::vector<double>>& columns,
     bool mean, bool log, double theta, double seasonal, const std::vector<double>& coefficients,
-    const std::vector<double>& covariance, double innovation_variance, int months) {
+    const std::vector<double>& covariance, double innovation_variance, int months, int period) {
     const auto n = response.size(), p = coefficients.size();
     response.reserve(n + months);
-    auto design = [&](std::size_t j, std::size_t t) { return mean && j == 0 ? 1.0 : difference(columns[j - mean], t); };
-    detail::AirlineForecastBoundary boundary(theta, seasonal);
+    auto design = [&](std::size_t j, std::size_t t) { return mean && j == 0 ? 1.0 : difference(columns[j - mean], t, period); };
+    detail::AirlineForecastBoundary boundary(theta, seasonal, period);
     using State = detail::AirlineForecastBoundary::State;
     State response_state{};
     std::vector<State> design_states(p);
-    for (std::size_t t = 13; t < n; ++t) {
+    for (std::size_t t = period + 1; t < n; ++t) {
         const double variance = boundary.advance();
         if (!(variance > 0.0) || !std::isfinite(variance)) return std::nullopt;
-        if (log) boundary.observe(response_state, difference(response, t), variance);
+        if (log) boundary.observe(response_state, difference(response, t, period), variance);
         for (std::size_t j = 0; j < p; ++j) boundary.observe(design_states[j], design(j, t), variance);
     }
     // The regression sensitivity is future X minus its integrated conditional
     // prediction. Propagate the ordinary and seasonal integrals for each column.
-    std::vector<double> running(p), seasonal_sums(12 * p), sensitivity(p), errors(months);
+    std::vector<double> running(p), seasonal_sums(period * p), sensitivity(p), errors(months);
     double future_variance = 0.0;
     for (int h = 1; h <= months; ++h) {
         State weights{};
@@ -87,7 +87,7 @@ std::optional<std::vector<double>> detail::airline_forecast_uncertainty(
         const auto t = n + h - 1;
         for (std::size_t j = 0; j < p; ++j) {
             running[j] += design(j, t);
-            auto& integrated = seasonal_sums[((h - 1) % 12) * p + j];
+            auto& integrated = seasonal_sums[((h - 1) % period) * p + j];
             integrated += running[j];
             sensitivity[j] = integrated - projection(weights, design_states[j]);
         }
@@ -97,7 +97,7 @@ std::optional<std::vector<double>> detail::airline_forecast_uncertainty(
                 variance += sensitivity[i] * covariance[i * p + j] * sensitivity[j];
         double error = std::sqrt(variance);
         if (log) {
-            response.push_back(response[t - 1] + response[t - 12] - response[t - 13]);
+            response.push_back(response[t - 1] + response[t - period] - response[t - period - 1]);
             const double raw = response.back() + projection(weights, response_state) +
                 std::inner_product(sensitivity.begin(), sensitivity.end(), coefficients.begin(), 0.0);
             // JD+ LogNormal.stdev uses the raw forecast and its total variance.

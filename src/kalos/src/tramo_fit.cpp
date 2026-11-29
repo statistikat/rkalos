@@ -382,12 +382,11 @@ void set_calendar_test_positions(TramoRegressionTestRequest& test, const TramoSt
 }
 
 void apply_calendar_decision(EstimationEntry& entry, const TramoRegressionTestDecision& decision,
-                             int year, int month, int n) {
+                             const calendar_domain& domain) {
     if (decision.removed_trading_days) entry.calendar.trading_days = TramoTradingDays::None;
     if (decision.removed_length_of_period) entry.calendar.leap_year = false;
     if (decision.removed_easter) entry.calendar.easter = false;
-    entry.calendar_columns = tramo_stock_calendar_columns(entry.calendar,
-        {year, month, 12, n});
+    entry.calendar_columns = tramo_stock_calendar_columns(entry.calendar, domain);
 }
 
 // Compute the first reference model from the dated description. Only
@@ -414,7 +413,8 @@ std::optional<FittedOutlierEffects> fit_reference(const TramoFitSpec& spec, cons
         const auto decision = run_tramo_regression_tests(test);
         if (!decision.estimation_cleared) return fitted;
         entry.mean = decision.mean;
-        apply_calendar_decision(entry, decision, built.domain_year, built.domain_position + 1, built.estimation_length);
+        apply_calendar_decision(entry, decision, {built.domain_year,
+            built.domain_position * (12 / built.annual_frequency) + 1, built.annual_frequency, built.estimation_length});
     }
 }
 
@@ -741,18 +741,19 @@ const char* module_name(TramoKernelSeamKind kind) {
     }
 }
 
-TramoFitSpec prepare_monthly_template(const std::vector<double>& series, int start_year, int start_month,
+TramoFitSpec prepare_stock_template(const std::vector<double>& series, int start_year, int start_month,
                                       const char* name, TramoFitResult& result, int period = 12) {
     const auto& preset = *tramo_template(name);
     require(series.size() >= 24 && series.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()) &&
             std::all_of(series.begin(), series.end(), [](double v) { return std::isfinite(v); }),
-            std::string(name) + " requires a complete monthly series spanning at least two years");
+            std::string(name) + " requires at least 24 complete monthly or quarterly observations");
     tramo_build_request build;
     build.annual_frequency = period;
     build.values = series;
     build.start_year = start_year;
     build.start_month = start_month;
     build.arima = preset.arima;
+    build.arima.period = period;
     build.mean = preset.mean;
     build.transform_function = preset.transform_function;
     build.using_auto_model = preset.using_auto_model;
@@ -873,16 +874,18 @@ EstimationEntry first_full_entry(const std::vector<double>& series, int start_ye
                                 const TramoFitResult& result) {
     const bool log = result.transformation.log_transform;
     const bool seasonal = result.transformation.seasonal;
-    const auto initial = tramo_full_initial_calendar(series, start_year, start_month, log, seasonal);
+    const int period = result.builder.annual_frequency;
+    const int month = (start_month - 1) * (12 / period) + 1;
+    const auto initial = tramo_full_initial_calendar(series, start_year, month, log, seasonal, period);
     TramoStockCalendar calendar{initial.comparison.selected, initial.keep_leap_year, initial.keep_easter};
     return {{0, 1, 1, 0, seasonal ? 1 : 0, seasonal ? 1 : 0}, initial.keep_mean, {}, calendar,
-        tramo_stock_calendar_columns(calendar, {start_year, start_month, 12, result.builder.estimation_length})};
+        tramo_stock_calendar_columns(calendar, {start_year, month, period, result.builder.estimation_length})};
 }
 } // namespace
 
 TramoFitResult estimate_tramo_trfull_reference(const std::vector<double>& series, int start_year, int start_month) {
     TramoFitResult result;
-    const auto spec = prepare_monthly_template(series, start_year, start_month, "TRfull", result);
+    const auto spec = prepare_stock_template(series, start_year, start_month, "TRfull", result);
     const bool log = result.transformation.log_transform;
     auto entry = first_full_entry(series, start_year, start_month, result);
     const auto y = differenced_response(series, log, 12, 0, 0);
@@ -895,8 +898,12 @@ TramoFitResult estimate_tramo_trfull_reference(const std::vector<double>& series
 }
 
 TramoFitResult estimate_tramo_tr1(const std::vector<double>& series, int start_year, int start_month) {
+    return estimate_tramo_tr1_at_frequency(series, start_year, start_month, 12);
+}
+
+TramoFitResult estimate_tramo_tr1_at_frequency(const std::vector<double>& series, int start_year, int start_period, int period) {
     TramoFitResult result;
-    const auto spec = prepare_monthly_template(series, start_year, start_month, "TR1", result);
+    const auto spec = prepare_stock_template(series, start_year, start_period, "TR1", result, period);
     const bool log = result.transformation.log_transform;
     EstimationEntry entry{{0, 1, 1, 0, 1, 1}, result.builder.mean, {}};
     const auto cv = tramo_critical_value(series.size());
@@ -906,10 +913,10 @@ TramoFitResult estimate_tramo_tr1(const std::vector<double>& series, int start_y
     // Both TR1 passes scan the same fixed airline with the same threshold
     // after removing automatic outliers. The mean and orders are fixed and
     // the non-AMI final estimator returns directly on either pass.
-    const auto y = differenced_response(series, log, 12, 0, 0);
+    const auto y = differenced_response(series, log, period, 0, 0);
     const auto effects = fit_estimation(spec, y, entry, 1);
     require(effects.fit.returned && effects.fit.cl_state != 0, "TR1 final estimation failed");
-    const auto record = project_fitted_record(effects, series, log, 12);
+    const auto record = project_fitted_record(effects, series, log, period);
     assemble_fitted_result(result, record, spec.delta_tc);
     result.final_model_computed = true;
     return result;
@@ -919,19 +926,21 @@ namespace {
 TramoFitResult fit_automatic_template(const std::vector<double>& series, int start_year, int start_month, const std::string& name, int period = 12) {
     const bool full = name == "TRfull";
     TramoFitResult result;
-    const auto spec = prepare_monthly_template(series, start_year, start_month, name.c_str(), result, period);
+    const auto spec = prepare_stock_template(series, start_year, start_month, name.c_str(), result, period);
     const auto& built = result.builder;
     const auto& transform = result.transformation;
+    const int month = (start_month - 1) * (12 / period) + 1;
+    const calendar_domain domain{start_year, month, period, built.estimation_length};
     const auto y = differenced_response(series, transform.log_transform, period, 0, 0);
     EstimationEntry initial;
     if (full) initial = first_full_entry(series, start_year, start_month, result);
     else if (name == "TR2" || name == "TR4" || name == "TR5") {
         const bool seasonal = !spec.using_auto_model || transform.seasonal;
         const auto td = name == "TR5" ? TramoTradingDays::TradingDays : TramoTradingDays::WorkingDays;
-        const auto selected = tramo_test_initial_calendar(y, start_year, start_month, td, seasonal,
-            tramo_ami_check_mu(spec.using_auto_model, spec.mean_is_test), built.mean);
+        const auto selected = tramo_test_initial_calendar(y, start_year, month, td, seasonal,
+            tramo_ami_check_mu(spec.using_auto_model, spec.mean_is_test), built.mean, period);
         initial = {{0, 1, 1, 0, seasonal, seasonal}, selected.mean, {}, selected.selection,
-            tramo_stock_calendar_columns(selected.selection, {start_year, start_month, 12, built.estimation_length})};
+            tramo_stock_calendar_columns(selected.selection, domain)};
     } else {
         const TramoOrders orders{0, 1, 1, 0, transform.seasonal ? 1 : 0, transform.seasonal ? 1 : 0};
         initial = {orders, initial_mean_test(spec, y, orders, built.mean).mean, {}};
@@ -967,7 +976,7 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
     }
     const auto estimate_controller_model = [&](const TramoOrders& orders, bool mean,
             const TramoStockCalendar& calendar) -> std::optional<FittedOutlierEffects> {
-        auto columns = tramo_stock_calendar_columns(calendar, {start_year, start_month, 12, built.estimation_length});
+        auto columns = tramo_stock_calendar_columns(calendar, domain);
         auto scan = run_scan(spec, built, transform.log_transform, orders, mean, round.cv, columns);
         require(scan.has_value(), "controller candidate requires an unsupported outlier design");
         EstimationEntry next{orders, mean, std::move(scan->variables), calendar, std::move(columns)};
@@ -1002,7 +1011,7 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
         const auto regression = run_tramo_regression_tests(test);
         if (regression.estimation_cleared) {
             EstimationEntry next{fit.orders, regression.mean, {}, fit.calendar.selection, fit.calendar_columns};
-            apply_calendar_decision(next, regression, start_year, start_month, built.estimation_length);
+            apply_calendar_decision(next, regression, domain);
             for (const auto& var : fit.variables)
                 next.variables.push_back({static_cast<OutlierType>(var.type), var.position, var.name});
             fit = fit_estimation(spec, y, next, 4);
@@ -1017,8 +1026,8 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
         score = controllers.seasonality_score;
     }
     if (full && fit.calendar.selection.trading_days == TramoTradingDays::None && !fit.calendar.selection.leap_year) {
-        const auto td = tramo_residual_trading_days(fit.fit.cl_residuals, start_year, start_month,
-                                                    built.estimation_length, 0.01);
+        const auto td = tramo_residual_trading_days(fit.fit.cl_residuals, start_year, month,
+                                                    built.estimation_length, 0.01, period);
         if (td && td->needs_processing) {
             auto calendar = fit.calendar.selection;
             calendar.trading_days = TramoTradingDays::WorkingDays;
@@ -1029,8 +1038,8 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
                     candidate = estimate_controller_model(fit.orders, false, calendar);
             }
             if (candidate) {
-                const auto incumbent = tramo_model_comparison_panel(model_statistics_input(fit, 12, built.estimation_length));
-                const auto trial = tramo_model_comparison_panel(model_statistics_input(*candidate, 12, built.estimation_length));
+                const auto incumbent = tramo_model_comparison_panel(model_statistics_input(fit, period, built.estimation_length));
+                const auto trial = tramo_model_comparison_panel(model_statistics_input(*candidate, period, built.estimation_length));
                 require(incumbent && trial, "trading-day controller comparison unavailable");
                 if (tramo_candidate_preferred(*incumbent, *trial)) fit = std::move(*candidate);
             }
@@ -1048,9 +1057,9 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
 } // namespace
 
 TramoFitResult estimate_tramo_tested_calendar(const std::vector<double>& series, int start_year, int start_month,
-        const std::string& name) {
+        const std::string& name, int period) {
     require(name == "TR2" || name == "TR4" || name == "TR5", "unknown tested-calendar template");
-    return fit_automatic_template(series, start_year, start_month, name);
+    return fit_automatic_template(series, start_year, start_month, name, period);
 }
 
 TramoFitResult estimate_tramo_tr3(const std::vector<double>& series, int start_year, int start_month) {
@@ -1062,7 +1071,11 @@ TramoFitResult estimate_tramo_tr3_at_frequency(const std::vector<double>& series
 }
 
 TramoFitResult estimate_tramo_trfull(const std::vector<double>& series, int start_year, int start_month) {
-    return fit_automatic_template(series, start_year, start_month, "TRfull");
+    return estimate_tramo_trfull_at_frequency(series, start_year, start_month, 12);
+}
+
+TramoFitResult estimate_tramo_trfull_at_frequency(const std::vector<double>& series, int start_year, int start_period, int period) {
+    return fit_automatic_template(series, start_year, start_period, "TRfull", period);
 }
 
 TramoFitResult tramo_fit(const TramoFitRequest& request) {

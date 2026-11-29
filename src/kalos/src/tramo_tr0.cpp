@@ -14,9 +14,10 @@
 
 namespace kalos {
 
-tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start_year, int start_month) {
+tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start_year, int start_period, int period) {
     const auto& spec = *tramo_template("TR0");
-    const int period = 12;
+    if (period != 4 && period != 12)
+        throw std::invalid_argument("estimate_tramo_tr0: frequency must be 4 or 12");
     const int difference_order = spec.arima.d + period * spec.arima.bd;
     // Two MA parameters, one regression coefficient and the variance.
     const int estimated = static_cast<int>(spec.arima.theta.size() + spec.arima.btheta.size()) + 2;
@@ -24,13 +25,15 @@ tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start
         series.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         throw std::invalid_argument("estimate_tramo_tr0: positive residual degrees of freedom required");
     if (!std::all_of(series.begin(), series.end(), [](double x) { return std::isfinite(x); }))
-        throw std::invalid_argument("estimate_tramo_tr0: a complete finite monthly series is required");
+        throw std::invalid_argument("estimate_tramo_tr0: a complete finite monthly or quarterly series is required");
 
     tramo_build_request build;
     build.values = series;
     build.start_year = start_year;
-    build.start_month = start_month;
+    build.start_month = start_period;
+    build.annual_frequency = period;
     build.arima = spec.arima;
+    build.arima.period = period;
     build.mean = spec.mean;
     build.transform_function = spec.transform_function;
     auto description = build_tramo_model(build);
@@ -82,7 +85,7 @@ tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start
                                                           {theta.front(), btheta.front()});
     if (!residuals || residuals->size() != dy.size())
         throw std::runtime_error("estimate_tramo_tr0: residual filter failed");
-    const auto start = TimeDomain(start_year, start_month, period, series.size()).at(difference_order);
+    const auto start = TimeDomain(start_year, start_period, period, series.size()).at(difference_order);
     result.residuals.start_year = start.first;
     result.residuals.start_month = start.second;
     result.residuals.values = std::move(*residuals);
@@ -93,7 +96,8 @@ tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start
     auto& model = result.model;
     model.series = std::move(description.interpolated);
     model.start_year = start_year;
-    model.start_month = start_month;
+    model.start_month = (start_period - 1) * (12 / period) + 1;
+    model.frequency = model.period = period;
     model.d = request.d;
     model.bd = request.seasonal_d;
     model.mean_correction = description.mean;
@@ -108,19 +112,22 @@ tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start
 tramo_tr0_forecast_errors_result tramo_tr0_forecast_errors(const tramo_tr0_result& fit, int months) {
     const auto& model = fit.model;
     if (months < 0) throw std::invalid_argument("tramo_tr0_forecast_errors: negative forecast count");
-    if (model.frequency != 12 || model.period != 12 || model.d != 1 || model.bd != 1 || model.log ||
+    if ((model.frequency != 12 && model.frequency != 4) || model.period != model.frequency || model.d != 1 || model.bd != 1 || model.log ||
         !model.mean_correction || !model.phi.empty() || !model.bphi.empty() ||
         model.theta.size() != 1 || model.btheta.size() != 1)
         throw std::invalid_argument("tramo_tr0_forecast_errors: requires the fitted TR0 airline model");
     if (fit.estimated_parameters != 4 || fit.effective_observations <= fit.estimated_parameters ||
-        model.series.size() != static_cast<std::size_t>(fit.effective_observations) + 13 ||
+        model.series.size() != static_cast<std::size_t>(fit.effective_observations) + model.period + 1 ||
         !std::isfinite(fit.residual_ssq) || fit.residual_ssq <= 0.0)
         throw std::invalid_argument("tramo_tr0_forecast_errors: inconsistent TR0 likelihood");
     if (months == 0) return {"no_requested_predictions", {}};
     if (model.series.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() - months))
         throw std::length_error("tramo_tr0_forecast_errors: extended domain exceeds the index range");
 
-    TimeDomain(model.start_year, model.start_month, model.frequency, model.series.size());
+    const int width = 12 / model.frequency;
+    if (model.start_month < 1 || model.start_month > 12 || (model.start_month - 1) % width != 0)
+        throw std::invalid_argument("tramo_tr0_forecast_errors: invalid start month");
+    TimeDomain(model.start_year, (model.start_month - 1) / width + 1, model.frequency, model.series.size());
     if (!std::all_of(model.series.begin(), model.series.end(), [](double v) { return std::isfinite(v); }))
         throw std::invalid_argument("tramo_tr0_forecast_errors: complete finite observations required");
 
@@ -130,7 +137,7 @@ tramo_tr0_forecast_errors_result tramo_tr0_forecast_errors(const tramo_tr0_resul
         if (check.status != "admissible") return {check.status, {}};
     }
 
-    detail::AirlineForecastBoundary boundary(theta, seasonal_theta);
+    detail::AirlineForecastBoundary boundary(theta, seasonal_theta, model.period);
     detail::AirlineForecastBoundary::State drift_state{};
     double drift_information = 0.0;
     for (int t = 0; t < fit.effective_observations; ++t) {

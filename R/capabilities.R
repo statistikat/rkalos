@@ -29,7 +29,7 @@ capabilities <- function() {
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   entry_point = "native_tramo_preprocess"),
                 tramo_seats_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"), aliases = c("TR0", "TR1", "TR2", "TR3", "TR4", "TR5", "TRfull"),
-                  quarterly_templates = "RSA3",
+                  quarterly_templates = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"),
                   by_template = list(
                     RSA0 = list(modes = "additive", residuals = c("tsres", "ser", "lb", "doornikhansen"),
                                 series_forecast_stdev = TRUE),
@@ -46,6 +46,7 @@ capabilities <- function() {
                   frequency = 12L, complete_finite_input_only = TRUE, mode = c("additive", "multiplicative"),
                   entry_point = "native_tramoseats_fit"),
                 estimated_x13_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2c"),
+                  quarterly_templates = c("RSA0", "RSA1", "RSA2c"),
                   frequency = 12L, complete_finite_input_only = TRUE, forecast = 12L, backcast = 0L,
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   series_forecast_stdev = TRUE, entry_point = "native_x13_estimated_fit"),
@@ -125,7 +126,7 @@ capabilities <- function() {
                                          # replaces zero_horizon_only (schema 3L): R-qualified by the 4-case JVM horizon capture in test-native-x13-horizon.R; the RESTRICTED fit stays zero-horizon-only
                     modes = c("additive", "multiplicative", "log_additive", "pseudo_additive")
                   ),
-                  monthly_only = FALSE, quarterly_templates = "RSA3",
+                  monthly_only = FALSE, quarterly_templates = c("RSA3", "RSA4", "RSA5c"),
                   frequency = 12L,
                   complete_finite_input_only = TRUE, # missing-value interpolation is not part of the automatic description build
                   residuals = c("tsres", "ser", "lb", "doornikhansen"), # final-model public diagnostics of an available fit (M7 cutover: the nine-case double-JVM oracle plus the R-boundary pin test-native-x13-automatic-diagnostics.R; the Doornik-Hansen arm is the bridge capture domain); additive field, schema stays 3L

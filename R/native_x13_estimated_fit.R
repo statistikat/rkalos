@@ -1,10 +1,10 @@
-#' Seasonally adjust a monthly series with a standard X-13 specification
+#' Seasonally adjust a monthly or quarterly series with a standard X-13 specification
 #'
 #' Estimate the regular and seasonal moving-average coefficients of the
 #' airline model, then use X-11 to separate trend, seasonal, and irregular
 #' variation. X-11 chooses the trend and seasonal filters automatically.
 #'
-#' @param series Complete finite univariate monthly \code{ts} with start
+#' @param series Complete finite univariate monthly or quarterly \code{ts} with start
 #'   year from 1 to 9999.
 #' @param template \code{"RSA0"}, \code{"RSA1"}, or \code{"RSA2c"},
 #'   matched without regard to case.
@@ -12,14 +12,14 @@
 #' \code{RSA0} models the series in levels. \code{RSA1} also selects the
 #' transformation and detects outliers. \code{RSA2c} also tests for
 #' working-day, leap-year, and Easter effects. All three templates request
-#' 12 months of forecasts and zero months of backcasts.
+#' one year of forecasts and zero backcasts.
 #' @return An object of class \code{native_x13_estimated_fit}. On
 #'   \code{status = "available"}, \code{series}, \code{finalSA},
-#'   \code{finalTrend}, and \code{finalIrregular} are dated monthly series
+#'   \code{finalTrend}, and \code{finalIrregular} are dated series
 #'   on the input calendar. \code{model} and \code{likelihood} describe the
 #'   estimated model. \code{model$calendar} reports the selected calendar
 #'   terms and coefficients for \code{RSA2c}. \code{residuals} contains
-#'   the monthly innovations, their standard error, and the Ljung–Box and
+#'   the innovations, their standard error, and the Ljung–Box and
 #'   Doornik–Hansen tests when available.
 #'
 #'   \code{preadjustment}, \code{selection}, \code{results}, and
@@ -50,11 +50,11 @@ native_x13_estimated_fit <- function(series, template = "RSA0") {
       is.na(template) || !toupper(template) %in% names(templates))
     stop("The supported stock estimated X-13 templates are RSA0, RSA1 and RSA2c.", call. = FALSE)
   domain <- native_regular_domain(series)
-  if (domain$frequency != 12L || any(!is.finite(series)))
-    stop("Stock estimated X-13 fits require complete finite monthly observations.", call. = FALSE)
+  if (!domain$frequency %in% c(4L, 12L) || any(!is.finite(series)))
+    stop("Stock estimated X-13 fits require complete finite monthly or quarterly observations.", call. = FALSE)
   if (domain$start[1L] < 1L || domain$start[1L] > 9999L)
     stop("Stock estimated X-13 fits require a start year between 1 and 9999.", call. = FALSE)
-  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]])
+  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency)
   fit$sigma_provenance <- "stock_template"
   fit <- date_estimated_x13_result(fit, series, domain$start, domain$frequency)
   if (length(fit$residuals$tsres)) {

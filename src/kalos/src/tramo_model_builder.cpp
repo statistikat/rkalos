@@ -284,7 +284,7 @@ bool tramo_regression_used(const tramo_build_request& request) {
 tramo_build_result build_tramo_model(const tramo_build_request& request) {
     // -- envelope validation (fail-closed; every rejection marks a path the
     // double-captured corpus does not qualify) --------------------------------
-    if (request.annual_frequency != 12 && (request.annual_frequency != 4 || !request.using_auto_model ||
+    if (request.annual_frequency != 12 && (request.annual_frequency != 4 ||
         request.trading_days.used || request.easter.used))
         throw std::invalid_argument(
             "the tramo model builder envelope is monthly frequency only (D11)");
@@ -303,9 +303,9 @@ tramo_build_result build_tramo_model(const tramo_build_request& request) {
     if (!valid_month(request.start_month) || request.start_month > request.annual_frequency)
         throw std::invalid_argument("series start month must be in 1..12");
 
-    if (!request.using_auto_model && request.arima.period != 0 && request.arima.period != 12)
+    if (!request.using_auto_model && request.arima.period != 0 && request.arima.period != request.annual_frequency)
         throw std::invalid_argument(
-            "a declared SARIMA period must be 0 (unset) or 12 in this envelope");
+            "a declared SARIMA period must be unset or match the input frequency");
 
     const bool td_registers =
         request.trading_days.used && !request.trading_days.test && !request.trading_days.automatic;
@@ -412,11 +412,9 @@ tramo_build_result build_tramo_model(const tramo_build_request& request) {
             request.annual_frequency, 1, 1, {}, {default_parameter()}, {}, {default_parameter()}};
         result.mean = true;  // the pinned overwrite AFTER initializeMean
     } else {
-        // setArimaSpec(spec.getArima().withPeriod(12)): period 12 keeps the
-        // spec (identity), period 0 re-periodizes; the withPeriod(1)
-        // seasonal-drop branch is unreachable monthly.
+        // Match the fixed SARIMA specification to the dated input domain.
         result.arima = request.arima;
-        result.arima.period = 12;
+        result.arima.period = request.annual_frequency;
     }
 
     // -- ModelDescription.regarima: sortVariables, transcribed as the six

@@ -41,7 +41,6 @@ Grid component_grid(const std::vector<Row>& wk) {
     return rows;
 }
 
-// Both series and deterministic effects are monthly throughout the bridge envelope.
 std::vector<Row> merge(const std::vector<double>& original, const std::vector<TramoFitVariable>& variables,
                        const TramoFittedCalendar& calendar, const tramo_seats_model_request& model,
                        const std::vector<Row>& wk) {
@@ -153,8 +152,13 @@ tramo_seats_pipeline_result run_tramo_seats_pipeline(const TramoFitResult& fit,
 
 tramo_seats_rsa0_result run_tramo_seats_rsa0(const std::vector<double>& series, int start_year,
         int start_month, int backcast_count, int forecast_count) {
+    return run_tramo_seats_rsa0_at_frequency(series, start_year, start_month, backcast_count, forecast_count, 12);
+}
+
+tramo_seats_rsa0_result run_tramo_seats_rsa0_at_frequency(const std::vector<double>& series, int start_year,
+        int start_month, int backcast_count, int forecast_count, int period) {
     tramo_seats_rsa0_result result;
-    result.preprocessing = estimate_tramo_tr0(series, start_year, start_month);
+    result.preprocessing = estimate_tramo_tr0(series, start_year, start_month, period);
     auto& model = result.preprocessing.model;
     model.backcast_count = backcast_count;
     model.forecast_count = forecast_count;
@@ -164,7 +168,12 @@ tramo_seats_rsa0_result run_tramo_seats_rsa0(const std::vector<double>& series, 
 
 tramo_seats_automatic_result run_tramo_seats_rsa1(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count, int forecast_count) {
-    auto fit = estimate_tramo_tr1(series, start_year, start_month);
+    return run_tramo_seats_rsa1_at_frequency(series, start_year, start_month, backcast_count, forecast_count, 12);
+}
+
+tramo_seats_automatic_result run_tramo_seats_rsa1_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period) {
+    auto fit = estimate_tramo_tr1_at_frequency(series, start_year, start_month, period);
     auto decomposition = run_tramo_seats_pipeline(fit, backcast_count, forecast_count);
     return {std::move(fit), std::move(decomposition)};
 }
@@ -183,7 +192,12 @@ tramo_seats_automatic_result run_tramo_seats_rsa3_at_frequency(const std::vector
 
 tramo_seats_automatic_result run_tramo_seats_rsafull(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count, int forecast_count) {
-    auto fit = estimate_tramo_trfull(series, start_year, start_month);
+    return run_tramo_seats_rsafull_at_frequency(series, start_year, start_month, backcast_count, forecast_count, 12);
+}
+
+tramo_seats_automatic_result run_tramo_seats_rsafull_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period) {
+    auto fit = estimate_tramo_trfull_at_frequency(series, start_year, start_month, period);
     auto decomposition = run_tramo_seats_pipeline(fit, backcast_count, forecast_count);
     return {std::move(fit), std::move(decomposition)};
 }

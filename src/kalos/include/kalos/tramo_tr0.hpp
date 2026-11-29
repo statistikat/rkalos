@@ -29,7 +29,7 @@ struct tramo_tr0_result {
 // The fully specified TR0 airline model estimates both MA coefficients and
 // the mean correction from a complete monthly series. It skips the automatic
 // transformation, outlier and model-identification stages.
-tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start_year, int start_month);
+tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start_year, int start_period, int period = 12);
 
 struct tramo_tr0_forecast_errors_result {
     std::string status;

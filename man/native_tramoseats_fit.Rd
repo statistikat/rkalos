@@ -7,7 +7,7 @@
 native_tramoseats_fit(series, template = "RSA0", forecast = -2L, backcast = 0L)
 }
 \arguments{
-\item{series}{Complete finite univariate monthly or quarterly (RSA3) \code{ts}. \code{RSA0}
+\item{series}{Complete finite univariate monthly or quarterly \code{ts}. \code{RSA0}
 requires enough observations to fit the airline model. \code{RSA1},
 \code{RSA3}, and \code{RSAfull} require at least 24.}
 

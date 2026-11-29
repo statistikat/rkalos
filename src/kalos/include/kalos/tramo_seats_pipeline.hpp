@@ -40,20 +40,24 @@ struct tramo_seats_rsa0_result {
     tramo_seats_pipeline_result decomposition;
 };
 
-// Public monthly RSA0 template, from original observations to product finals.
+// RSA0 from original observations to product finals.
 // Defaults to the directly observed JVM horizon of two years of forecasts.
 tramo_seats_rsa0_result run_tramo_seats_rsa0(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count = 0, int forecast_count = -2);
+tramo_seats_rsa0_result run_tramo_seats_rsa0_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period);
 
 struct tramo_seats_automatic_result {
     TramoFitResult preprocessing;
     tramo_seats_pipeline_result decomposition;
 };
 
-// Monthly RSA1 from observations. SEATS preserves its existing status or
+// RSA1 from observations. SEATS preserves its existing status or
 // refusal for unsupported model and deterministic-effect shapes.
 tramo_seats_automatic_result run_tramo_seats_rsa1(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count = 0, int forecast_count = -2);
+tramo_seats_automatic_result run_tramo_seats_rsa1_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period);
 
 // Monthly raw RSA3 for the identification/restart envelope of estimate_tramo_tr3.
 tramo_seats_automatic_result run_tramo_seats_rsa3(const std::vector<double>& series,
@@ -61,8 +65,10 @@ tramo_seats_automatic_result run_tramo_seats_rsa3(const std::vector<double>& ser
 tramo_seats_automatic_result run_tramo_seats_rsa3_at_frequency(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count, int forecast_count, int period);
 
-// Monthly stock RSAfull with automatic TRAMO calendar selection.
+// Stock RSAfull with automatic TRAMO calendar selection.
 tramo_seats_automatic_result run_tramo_seats_rsafull(const std::vector<double>& series,
     int start_year, int start_month, int backcast_count = 0, int forecast_count = -2);
+tramo_seats_automatic_result run_tramo_seats_rsafull_at_frequency(const std::vector<double>& series,
+    int start_year, int start_month, int backcast_count, int forecast_count, int period);
 
 }  // namespace kalos

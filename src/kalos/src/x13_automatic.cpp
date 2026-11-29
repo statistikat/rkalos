@@ -336,8 +336,8 @@ class AutomaticPipeline {
 
     stage_ = "transformation";
     if (calendar) {
-      const auto scale = x13_rsa2c_scale(y_, request_.first_year, request_.first_period);
-      auto compared = x13_rsa2c_calendar_test(y_, request_.first_year, request_.first_period, scale.log);
+      const auto scale = x13_rsa2c_scale(y_, request_.first_year, start_month(), request_.frequency);
+      auto compared = x13_rsa2c_calendar_test(y_, request_.first_year, start_month(), scale.log, request_.frequency);
       model_.desc.log = scale.log;
       calendar_ = compared.selected;
       y_ = std::move(compared.transformed);
@@ -490,8 +490,11 @@ class AutomaticPipeline {
   day_clustering td_clustering() const {
     return static_cast<day_clustering>(request_.td_clustering);
   }
+  int start_month() const {
+    return (request_.first_period - 1) * (12 / request_.frequency) + 1;
+  }
   calendar_domain td_domain() const {
-    return {request_.first_year, request_.first_period, request_.frequency,
+    return {request_.first_year, start_month(), request_.frequency,
             static_cast<int>(request_.input.size())};
   }
   // The LoP variable is live when the td spec carries LeapYear; the fork
@@ -514,7 +517,7 @@ class AutomaticPipeline {
 
   void fill_calendar_design() {
     calendar_columns_ = x13_rsa2c_calendar_columns(*calendar_, model_.desc.log,
-        {request_.first_year, request_.first_period, request_.frequency, static_cast<int>(y_.size())});
+        td_domain());
   }
 
   std::vector<std::string> calendar_names() const {
@@ -2350,7 +2353,7 @@ class AutomaticPipeline {
     const double scale = fit->ssq_err / static_cast<double>(yd_.size() - npar + 1);
     for (double& v : diagnostics.unscaled_covariance) v *= scale;
     result_.stock_likelihood = X13StockLikelihood{
-        fit->ssq_err, npar, std::move(residuals), request_.first_year, request_.first_period,
+        fit->ssq_err, npar, std::move(residuals), request_.first_year, start_month(),
         std::move(diagnostics.unscaled_covariance), std::move(fit->b)};
     result_.log_likelihood = fit->log_likelihood;
     return fit->b;
@@ -2541,9 +2544,16 @@ class AutomaticPipeline {
       forecasts_model.btheta = blocks[3];
       preadjust.arima = forecasts_model;
     }
+    const auto offset = static_cast<std::int64_t>(request_.first_period - 1) - nb;
+    const int period = request_.frequency;
+    const int first = static_cast<int>((offset % period + period) % period);
+    const auto year = request_.first_year + (offset - first) / period;
+    if ((out.stock_calendar || out.auto_calendar) && (year < 1 || year > 9999))
+      throw std::invalid_argument("extended X-13 calendar is outside the supported year range");
+    const calendar_domain extended{static_cast<int>(year), first * (12 / period) + 1, period,
+        static_cast<int>(request_.input.size()) + nb + nf};
     if (out.stock_calendar) {
       const auto& record = *out.stock_calendar;
-      const calendar_domain extended{request_.first_year, request_.first_period, request_.frequency, static_cast<int>(request_.input.size()) + nf};
       const auto columns = x13_rsa2c_calendar_columns(record.selection, out.log, extended);
       for (std::size_t i = 0; i < columns.size(); ++i) {
         const auto cls = record.names[i] == "easter" ? X13VariableClass::moving_holiday : X13VariableClass::days_related;
@@ -2561,8 +2571,6 @@ class AutomaticPipeline {
       // the landed easter column) over the extended calendar, and the leap
       // factor pair when the preadjust arm is live.
       const auto& record = *out.auto_calendar;
-      const calendar_domain extended{request_.first_year, request_.first_period,
-          request_.frequency, static_cast<int>(request_.input.size()) + nf};
       std::vector<std::vector<double>> columns;
       if (td_landed_) {
         columns = trading_days_contrast(td_clustering(), extended);
@@ -2734,22 +2742,17 @@ namespace {
 X13AutomaticFitResult fit_regular(const X13AutomaticRequest& request, bool fixed_structure, bool calendar = false) {
   X13AutomaticFitResult out;
 
-  // Shape validation (throws std::invalid_argument, as the seams below do).
-  // The frequency refusal of the fail-closed matrix precedes the shape
-  // checks that interpret the request as monthly (the contract matrix reads
-  // "frequency != 12" as a status answer for EVERY non-monthly request,
-  // before anything inspects its shape).
+  // Validate the supported frequencies before the frequency-dependent shape.
   if (request.input.empty()) {
     throw std::invalid_argument("x13 automatic fit requires a non-empty series");
   }
-  if (request.frequency != 12 && (request.frequency != 4 || fixed_structure ||
-      request.automatic_trading_days || request.use_easter_detection)) {
+  if (request.frequency != 12 && request.frequency != 4) {
     out.status = "unsupported:x13 automatic fit monthly series only";
     return out;
   }
   if (request.first_period < 1 || request.first_period > request.frequency) {
     throw std::invalid_argument(
-        "x13 automatic fit first_period is a 1-based month index");
+        "x13 automatic fit first_period must be between 1 and frequency");
   }
   if (request.seasonal.size() != static_cast<std::size_t>(request.frequency)) {
     throw std::invalid_argument(
@@ -2839,13 +2842,14 @@ X13AutomaticFitResult fit_regular(const X13AutomaticRequest& request, bool fixed
 }
 
 X13AutomaticFitResult fit_stock_airline(const std::vector<double>& observations,
-                                        int year, int month, bool detect_outliers, bool calendar = false) {
+                                        int year, int first_period, int frequency, bool detect_outliers, bool calendar = false) {
   if (year < 1 || year > 9999)
     throw std::invalid_argument("estimated X-13 requires a start year between 1 and 9999");
   X13AutomaticRequest spec{};
   spec.input = observations;
   spec.first_year = year;
-  spec.first_period = month;
+  spec.first_period = first_period;
+  spec.frequency = frequency;
   spec.precision = 1e-7;
   spec.tcrate = 0.7;
   spec.outliers_used = detect_outliers;
@@ -2856,7 +2860,7 @@ X13AutomaticFitResult fit_stock_airline(const std::vector<double>& observations,
     spec.outlier_max_round = 30;
     spec.outlier_max_outliers = 30;
   }
-  spec.seasonal.assign(12, X11SeasonalRequest::msr);
+  if (frequency == 12 || frequency == 4) spec.seasonal.assign(frequency, X11SeasonalRequest::msr);
   spec.sigma = X11SigmaPolicy::legacy;
   spec.forecast = -1;
   return fit_regular(spec, true, calendar);
@@ -2885,15 +2889,27 @@ X13AutomaticFitResult x13_automatic_fit(const X13AutomaticRequest& request) {
 }
 
 X13AutomaticFitResult x13_estimated_rsa0(const std::vector<double>& observations, int year, int month) {
-  return fit_stock_airline(observations, year, month, false);
+  return x13_estimated_rsa0_at_frequency(observations, year, month, 12);
+}
+
+X13AutomaticFitResult x13_estimated_rsa0_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency) {
+  return fit_stock_airline(observations, year, first_period, frequency, false);
 }
 
 X13AutomaticFitResult x13_estimated_rsa1(const std::vector<double>& observations, int year, int month) {
-  return fit_stock_airline(observations, year, month, true);
+  return x13_estimated_rsa1_at_frequency(observations, year, month, 12);
+}
+
+X13AutomaticFitResult x13_estimated_rsa1_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency) {
+  return fit_stock_airline(observations, year, first_period, frequency, true);
 }
 
 X13AutomaticFitResult x13_estimated_rsa2c(const std::vector<double>& observations, int year, int month) {
-  return fit_stock_airline(observations, year, month, true, true);
+  return x13_estimated_rsa2c_at_frequency(observations, year, month, 12);
+}
+
+X13AutomaticFitResult x13_estimated_rsa2c_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency) {
+  return fit_stock_airline(observations, year, first_period, frequency, true, true);
 }
 
 
@@ -2913,7 +2929,8 @@ X13StockResidualDiagnostics x13_stock_residual_diagnostics(const X13AutomaticFit
   const auto& stats = stock_likelihood(fit);
   return {tramo_residual_standard_error(stats.residual_ssq, static_cast<int>(fit.effective_observations),
                                         static_cast<int>(stats.estimated_parameters)),
-          monthly_airline_residual_ljung_box(stats.full_residuals), portable_residual_normality(stats.full_residuals)};
+          fit.fit.frequency == 4 ? tramo_residual_ljung_box(stats.full_residuals, 2, 16) :
+            monthly_airline_residual_ljung_box(stats.full_residuals), portable_residual_normality(stats.full_residuals)};
 }
 
 X13StockResidualDiagnostics x13_automatic_residual_diagnostics(const X13AutomaticFitResult& fit) {
@@ -2941,12 +2958,13 @@ X13StockResidualDiagnostics x13_automatic_residual_diagnostics(const X13Automati
 X13StockForecastErrors x13_stock_forecast_errors(const X13AutomaticFitResult& fit, int months) {
   const auto& stats = stock_likelihood(fit);
   const auto& observed = fit.fit.preadjustment.a1;
-  if (months < 0 || observed.size() < 13 || observed.size() - 13 != fit.effective_observations)
+  const int period = fit.fit.frequency;
+  if (months < 0 || observed.size() != fit.effective_observations + period + 1)
     throw std::invalid_argument("invalid stock X-13 forecast domain");
   if (!months) return {"no_requested_predictions", {}};
   if (observed.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() - months))
     throw std::length_error("extended stock X-13 forecast domain exceeds index range");
-  const calendar_domain domain{stats.start_year, stats.start_month, 12, static_cast<int>(observed.size()) + months};
+  const calendar_domain domain{stats.start_year, stats.start_month, period, static_cast<int>(observed.size()) + months};
   std::vector<double> response = observed, coefficients;
   std::vector<std::vector<double>> columns;
   if (fit.stock_calendar) {
@@ -2962,7 +2980,7 @@ X13StockForecastErrors x13_stock_forecast_errors(const X13AutomaticFitResult& fi
   if (fit.log) for (auto& value : response) value = detail::fdlibm_log(value);
   for (const auto& effect : fit.variables) {
     auto& column = columns.emplace_back(observed.size() + months);
-    fill_outlier_column(effect.type, effect.position, 12, 0.7, column);
+    fill_outlier_column(effect.type, effect.position, period, transitory_change_rate(period, 0.7), column);
     coefficients.push_back(effect.coefficient);
   }
   const auto p = coefficients.size();
@@ -2970,7 +2988,7 @@ X13StockForecastErrors x13_stock_forecast_errors(const X13AutomaticFitResult& fi
     throw std::invalid_argument("invalid stock X-13 regression covariance");
   const double variance = stats.residual_ssq / static_cast<double>(fit.effective_observations - stats.estimated_parameters);
   auto errors = detail::airline_forecast_uncertainty(std::move(response), columns, false, fit.log,
-      fit.coefficients[1][0], fit.coefficients[3][0], coefficients, stats.regression_covariance, variance, months);
+      fit.coefficients[1][0], fit.coefficients[3][0], coefficients, stats.regression_covariance, variance, months, period);
   if (!errors) return {"covariance_range", {}};
   return {"available", std::move(*errors)};
 }

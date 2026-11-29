@@ -333,6 +333,7 @@ TramoFitResult estimate_tramo_trfull_reference(const std::vector<double>& series
 
 // Stock monthly TRfull including automatic calendar, SARIMA and outlier selection.
 TramoFitResult estimate_tramo_trfull(const std::vector<double>& series, int start_year, int start_month);
+TramoFitResult estimate_tramo_trfull_at_frequency(const std::vector<double>& series, int start_year, int start_period, int period);
 
 // Estimate every coefficient of an already selected monthly model. Outlier
 // positions are zero-based on the original series. The supplied orders,
@@ -344,11 +345,12 @@ TramoFitResult refit_tramo_selected_model(const std::vector<double>& series, int
 // Public monthly TR1 preprocessing, including automatic log/level selection,
 // automatic outliers and a fixed-order airline with a mean.
 TramoFitResult estimate_tramo_tr1(const std::vector<double>& series, int start_year, int start_month);
+TramoFitResult estimate_tramo_tr1_at_frequency(const std::vector<double>& series, int start_year, int start_period, int period);
 
 // Monthly TR3 preprocessing with reference-model comparisons, lower-threshold
 // outlier scans, last-chance estimation, mean retesting and the late controllers.
 TramoFitResult estimate_tramo_tested_calendar(const std::vector<double>& series, int start_year, int start_month,
-        const std::string& name);
+        const std::string& name, int period = 12);
 
 TramoFitResult estimate_tramo_tr3(const std::vector<double>& series, int start_year, int start_month);
 TramoFitResult estimate_tramo_tr3_at_frequency(const std::vector<double>& series, int start_year, int start_month, int period);

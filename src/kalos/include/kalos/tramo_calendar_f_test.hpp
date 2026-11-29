@@ -35,7 +35,7 @@ struct TramoTestedCalendar {
 };
 
 TramoTestedCalendar tramo_test_initial_calendar(const std::vector<double>& estimation_series,
-    int year, int month, TramoTradingDays trading_days, bool seasonal, bool test_mean, bool mean);
+    int year, int month, TramoTradingDays trading_days, bool seasonal, bool test_mean, bool mean, int period = 12);
 
 struct TramoFittedCalendar {
     TramoStockCalendar selection;
@@ -82,7 +82,7 @@ TramoFullCalendarResult tramo_full_initial_calendar(const std::vector<double>& s
 // When the seasonality pretest clears seasonal differencing and seasonal MA,
 // all calendar candidates inherit the resulting nonseasonal IMA(1,1) model.
 TramoFullCalendarResult tramo_full_initial_calendar(const std::vector<double>& series,
-    int start_year, int start_month, bool log, bool seasonal);
+    int start_year, int start_month, bool log, bool seasonal, int period = 12);
 
 // The late TradingDaysController checks the concentrated-likelihood residuals
 // against a working-days contrast on their actual right-aligned monthly domain.
@@ -95,7 +95,7 @@ struct TramoResidualTradingDays {
 // A missing result means OLS could not be evaluated; the controller skips the refit.
 std::optional<TramoResidualTradingDays> tramo_residual_trading_days(
     const std::vector<double>& residuals, int estimation_start_year, int estimation_start_month,
-    int estimation_length, double significance);
+    int estimation_length, double significance, int period = 12);
 
 // Late TradingDaysController for a monthly airline model on its estimation
 // scale. The initial model has an optional mean. Every candidate refit is

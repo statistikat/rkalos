@@ -41,6 +41,6 @@ expect_error(rkalos::tramo_prepare_model(AirPassengers, "TRFULL"), "Unknown TRAM
 expect_error(rkalos::tramo_prepare_model(AirPassengers, "rsa3"), "Unknown TRAMO template")
 expect_error(rkalos::tramo_prepare_model(stats::ts(rep(NA_real_,24), frequency=12), "tr0"), "all-missing")
 expect_error(rkalos::tramo_prepare_model(stats::ts(c(1:23,Inf),frequency=12), "tr0"), "infinite")
-expect_error(rkalos::tramo_prepare_model(stats::ts(1:24,frequency=4), "tr0"), "D11")
+expect_error(rkalos::tramo_prepare_model(stats::ts(1:24,frequency=6), "tr0"), "D11")
 expect_true("tramo_prepare_model" %in% rkalos::capabilities()$primitives)
 expect_false("tramoseats" %in% rkalos::capabilities()$methods)

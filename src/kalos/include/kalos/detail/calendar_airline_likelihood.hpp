@@ -19,16 +19,16 @@ struct CalendarAirlineLikelihood {
     std::vector<double> unscaled_covariance;
 };
 
-// RegArimaUtility.processor(true, precision), monthly model without a mean:
-// seasonal=true is the airline (0,1,0)(0,1,1)[12], seasonal=false the regular
-// (0,1,1)(0,0,0)[12] (one difference, one free MA(1) coefficient).
+// RegArimaUtility.processor(true, precision), model without a mean:
+// seasonal=true is the airline (0,1,1)(0,1,1), seasonal=false the regular
+// (0,1,1)(0,0,0) (one difference, one free MA(1) coefficient).
 // with_diagnostics additionally surfaces the concentrated-likelihood
 // coefficients and covariance (a collection pointer; it never changes the
 // machine or any reported number).
 CalendarAirlineLikelihood fit_calendar_airline(const std::vector<double>& series,
         const std::vector<std::vector<double>>& columns, double precision,
         CalendarAirlineProcessor processor = CalendarAirlineProcessor::gls,
-        bool with_diagnostics = false, bool seasonal = true);
+        bool with_diagnostics = false, bool seasonal = true, int period = 12);
 
 } // namespace kalos::detail
 #endif

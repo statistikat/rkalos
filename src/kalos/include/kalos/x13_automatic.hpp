@@ -380,10 +380,13 @@ X13AutomaticFitResult x13_automatic_fit(const X13AutomaticRequest& request);
 // Stock monthly X-13 RSA0 with estimated airline parameters and a one-year
 // forecast extension. The observed series starts at the given year and month.
 X13AutomaticFitResult x13_estimated_rsa0(const std::vector<double>& observations, int year, int month);
+X13AutomaticFitResult x13_estimated_rsa0_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency);
 // Stock RSA1 selects the transformation and detects AO, LS and TC outliers.
 X13AutomaticFitResult x13_estimated_rsa1(const std::vector<double>& observations, int year, int month);
+X13AutomaticFitResult x13_estimated_rsa1_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency);
 // Stock RSA2c estimates the working-day and Easter candidates before the outlier pass.
 X13AutomaticFitResult x13_estimated_rsa2c(const std::vector<double>& observations, int year, int month);
+X13AutomaticFitResult x13_estimated_rsa2c_at_frequency(const std::vector<double>& observations, int year, int first_period, int frequency);
 
 struct X13StockResidualDiagnostics {
     double standard_error;

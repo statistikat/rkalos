@@ -4,7 +4,7 @@
 #' seasonal, and irregular variation, and restore estimated deterministic
 #' effects to the appropriate components.
 #'
-#' @param series Complete finite univariate monthly or quarterly (RSA3) \code{ts}. \code{RSA0}
+#' @param series Complete finite univariate monthly or quarterly \code{ts}. \code{RSA0}
 #'   requires enough observations to fit the airline model. \code{RSA1},
 #'   \code{RSA3}, and \code{RSAfull} require at least 24.
 #' @param template RSA0 through RSA5 or RSAfull. The TR prefix is also accepted. Matching is case-insensitive.
@@ -64,22 +64,21 @@ native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, bac
     stop("The native TRAMO/SEATS fit supports RSA0 through RSA5 and RSAfull.", call. = FALSE)
   template <- unname(templates[[toupper(template)]])
   domain <- native_regular_domain(series)
-  if (!(domain$frequency == 12L || (domain$frequency == 4L && template == "RSA3")) || any(!is.finite(series)))
-    stop("Native ", template, " requires complete finite monthly observations.", call. = FALSE)
+  if (!domain$frequency %in% c(4L, 12L) || any(!is.finite(series)))
+    stop("Native ", template, " requires complete finite monthly or quarterly observations.", call. = FALSE)
   if (abs(domain$start[1L]) > .Machine$integer.max)
     stop("The start year exceeds the supported native range.", call. = FALSE)
   months <- seats_validate_horizons(backcast, forecast, domain$frequency, length(series))
   if (template %in% c("RSA2", "RSA4", "RSA5")) {
     result <- .native_tramoseats_tested_calendar(as.numeric(series), domain$start[1L], domain$start[2L],
-                                                months[1L], months[2L], sub("RSA", "TR", template))
+                                                months[1L], months[2L], sub("RSA", "TR", template), domain$frequency)
     result <- format_tramo_preprocessing(result, series, domain)
   } else if (template != "RSA0") {
     fit <- switch(template, RSA1 = .native_tramoseats_rsa1, RSA3 = .native_tramoseats_rsa3, RSAfull = .native_tramoseats_rsafull)
-    result <- if (template == "RSA3") fit(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L], domain$frequency) else
-      fit(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L])
+    result <- fit(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L], domain$frequency)
     result <- format_tramo_preprocessing(result, series, domain)
   } else {
-    result <- .native_tramoseats_rsa0(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L])
+    result <- .native_tramoseats_rsa0(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L], domain$frequency)
     result$residuals$tsres <- stats::ts(result$residuals$tsres, start = result$residuals$start,
                                        frequency = domain$frequency)
     result$residuals$start <- NULL

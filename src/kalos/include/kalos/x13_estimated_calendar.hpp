@@ -28,7 +28,7 @@ struct X13Rsa2cScale {
     X13Rsa2cCalendarCandidate level, logarithm;
 };
 
-X13Rsa2cScale x13_rsa2c_scale(const std::vector<double>& observations, int start_year, int start_month);
+X13Rsa2cScale x13_rsa2c_scale(const std::vector<double>& observations, int start_year, int start_month, int frequency = 12);
 
 struct X13Rsa2cCalendarTest {
     X13Rsa2cCalendar selected;
@@ -46,7 +46,7 @@ std::vector<std::vector<double>> x13_rsa2c_calendar_columns(const X13Rsa2cCalend
 
 // Stock RSA2c calendar tests following transformation selection, before outlier detection.
 X13Rsa2cCalendarTest x13_rsa2c_calendar_test(const std::vector<double>& observations,
-        int start_year, int start_month, bool log);
+        int start_year, int start_month, bool log, int frequency = 12);
 
 } // namespace kalos
 #endif
