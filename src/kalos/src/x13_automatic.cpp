@@ -2404,6 +2404,9 @@ class AutomaticPipeline {
       // column of the stage-2 battery), one name entry per column.
       AutoCalendarLanding record;
       record.preadjusted = td_preadjust_;
+      record.td_clustering = request_.td_clustering;
+      record.td_lp_column = td_lp_column_;
+      record.easter_duration = easter_duration_;
       if (td_landed_) {
         for (std::size_t j = 0; j < td_dim(); ++j) {
           record.names.push_back("td");
@@ -2967,13 +2970,24 @@ X13StockForecastErrors x13_stock_forecast_errors(const X13AutomaticFitResult& fi
 
 namespace {
 
-// The JVM mean-correction design column (TrendConstantFactory.compute): the
-// step response of 1 / D(B) for the description's own differencing polynomial,
-// zeros before degree D, then value 1 - sum_i D_i * value[t - i]. With
-// d + bd = 1 this is the whole-year counter 0, 1, ... the capture shows; with
-// no differencing it degenerates to the constant one.
+// The JVM mean-correction design column (TrendConstantFactory.compute, whose
+// recurrence polynomial is UnitRoots.D(d).times(UnitRoots.D(period, bd)) -
+// UnitRoots.D(k) is the SPARSE 1 - B^k, coefficients [0] = 1 and [k] = -1
+// (javap UnitRoots D(int): fromDegree(k) with [0] = 1, [k] = -1), NOT the
+// binomial (1 - B)^k - and D(period, 0) is Polynomial.ONE). The column is the
+// zero-seeded step response of that polynomial: zeros before degree
+// d + 12*bd, then value 1 - sum_i poly_i * value[t - i]. With d = 1 the two
+// readings coincide and the column is the whole-year counter 0, 1, ... the
+// captures show; with no differencing it degenerates to the constant one. At
+// d = 2 the sparse reading is the paired-step column (0, 0, 1, 1, 2, 2, ...)
+// the TrendConstantFactory probe and the td7noe/tdeff dmx rows show - the
+// binomial (1 - B)^2 reading would grow quadratically and diverge.
 std::vector<double> trend_constant_column(int d, int bd, std::size_t len) {
-  const auto difference = difference_polynomial(d, bd, kAnnualFrequency);
+  std::vector<double> difference(static_cast<std::size_t>(d + 12 * bd + 1), 0.);
+  difference[0] = 1.;
+  if (d > 0) difference[d] -= 1.;
+  if (bd > 0) difference[12 * bd] -= 1.;
+  if (d > 0 && bd > 0) difference[d + 12 * bd] += 1.;
   const std::size_t degree = difference.size() - 1;
   std::vector<double> column(len, 0.);
   for (std::size_t t = degree; t < len; ++t) {
@@ -3022,6 +3036,33 @@ X13StockForecastErrors x13_automatic_forecast_errors(const X13AutomaticFitResult
       const auto factors = x13_rsa2c_leap_factors(domain, false);
       for (std::size_t i = 0; i < response.size(); ++i) response[i] *= factors[i];
     }
+  }
+  if (fit.auto_calendar) {
+    // The 21-I landed calendar (stages 1-2): the JVM forecast design is the
+    // landed regression matrix evaluated on the extended domain
+    // (internalForecasts, bytecode offsets 118-124: regressionMatrix(
+    // domain.extend(0, h))), the landed td/lp/easter columns computing their
+    // future rows through the same pinned factories the landing estimation
+    // ran on (the calendar_generation mirror is bit-exact there). The LoP
+    // preadjust arm additionally carries the leap factors inside the
+    // response — regY() removes the preadjusted effect from the transformed
+    // series, the driver's y_ = log(a1 * f) data (mirroring the RSA2c
+    // working-day arm above).
+    const auto& landing = *fit.auto_calendar;
+    if (landing.preadjusted) {
+      const auto factors = x13_rsa2c_leap_factors(domain, false);
+      for (std::size_t i = 0; i < response.size(); ++i) response[i] *= factors[i];
+    }
+    if (!landing.names.empty() && landing.names.front() == "td") {
+      const auto td_columns = trading_days_contrast(
+          static_cast<day_clustering>(landing.td_clustering), domain);
+      columns.insert(columns.end(), td_columns.begin(), td_columns.end());
+      if (landing.td_lp_column)
+        columns.push_back(length_of_period_column(calendar_lop::leap_year, domain));
+    }
+    if (landing.easter_duration)
+      columns.push_back(easter_column(landing.easter_duration,
+          easter_correction::pre_computed, -1, domain));
   }
   if (fit.log) for (auto& value : response) value = detail::fdlibm_log(value);
   for (const auto& effect : fit.variables) {

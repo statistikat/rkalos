@@ -1,8 +1,117 @@
 # rkalos implementation status
 
-Updated **2026-11-28**. Persephone uses the independent rkalos package.
+Updated **2026-11-29**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
+
+## The batched 27db83f re-pin: the y_ef attach lands on the landed automatic calendar — the 9038-disclosed invariant retired, every frozen route measured at zero movement (2026-11-29)
+
+Version `0.1.0.9039` re-pins the vendored core `f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3` →
+`27db83f5399bad73b2c756ccec7459ed769bae3a` (lock schema 2; verified 222 core,
+112 fixture and 624 evidence files — ALL THREE sections UNMOVED in count: the
+pin is the single 21-I stage-3-prerequisite commit, whose two changed core units
+`src/kalos/src/x13_automatic.cpp` (+47/−6) and
+`src/kalos/include/kalos/x13_automatic.hpp` (+22/−2) join EXISTING translation
+units (no new unit, no `Makevars` change); the vendored churn is exactly those
+two units, `src/kalos/CMakeLists.txt` (+11, the `test_x13_automatic_ef`
+registration, inert for the R source build), the generated `revision.hpp`, and
+the two lock files — nothing added, nothing removed. The upstream
+`validation/evidence/native/x13-automatic-ef-calendar/` panel (16 files) is NOT
+manifest-listed at `27db83f` (`tools/source-files.json` byte-identical to the
+`f038e0e` file), so — following the 9037 precedent exactly — this pin ships the
+machine without its dossier and the evidence section stays at 624. The CI
+provider fetch pins `ref: 27db83f5399bad73b2c756ccec7459ed769bae3a`.
+
+WHAT THE CORE LANDS (consumer-side restatement of the kalos roadmap entry of
+2026-11-29; maintainer ruling (c) staged admission): (1) the M13-P5 y_ef attach
+`x13_automatic_forecast_errors` consumes the LANDED final regression surface
+over the forecast-extended domain — `AutoCalendarLanding` carries the
+column-generation parameters (`td_clustering`, `td_lp_column`,
+`easter_duration`) and the entry regenerates the landed td/lp/easter columns
+through the same pinned `calendar_generation` mirrors the landing estimation
+ran on; (2) the `trend_constant_column` mean correction is fixed from the
+BINOMIAL difference polynomial to the SPARSE `UnitRoots.D(d) ·
+UnitRoots.D(12, bd)` step response the JVM `TrendConstantFactory` builds. BOTH
+changes are private to that one entry, so every frozen estimation lane is
+untouched BY CONSTRUCTION — and this lane PROVES that from the consumer side
+(ZERO-MOVEMENT table below), as the core's Tier-A replays proved it from the
+engine side. No contract moved: `capabilities()` is diff-ZERO against 9038
+(both candidate lanes), no envelope field, tolerance or refusal string was
+touched, and the request schema is byte-identical.
+
+INVARIANT RETIRED (the point of the slice): this entry RETIRES the
+`INVARIANT DISCLOSED` paragraph of the 0.1.0.9038 slice-2 entry below, which is
+amended in place there with a dated pointer (nothing deleted silently).
+RETIREMENT PROBE (live, both lanes, `../tmp_opencode/m24-rkalos/out/probe-*.txt`):
+the exact m22 horizon-corner request — automatic TD-on with `forecast=-1` on
+the m20-stage3 air corpus — answered `ERROR: invalid X-13 automatic regression
+surface` (`refusal-string-present: TRUE`) on the freshly rebuilt in-lane 9038
+baseline, re-measuring the m22 recording, and the `td_clustering=7` variant
+threw the same pinned string. On the 9039 candidate BOTH now answer
+`status=available` with `series_forecast_stdev_status=available`,
+`yef-length=12`, SEs FINITE TRUE and POSITIVE TRUE (`atd-stages=2`):
+default-clustering head words `%.17g` `14.340210957109885 17.624720745429325
+23.569000468614085 28.337765854490243 …` and td7 head words
+`14.103674409695163 18.636976480737562 25.883800360957476 31.090101867690976 …`
+(full 12-word `%.17g` and IEEE-hex dumps in the transcript); the refusal string
+does NOT appear for either request (`refusal-string-present: FALSE`), and the
+corner is deterministic (`identical(full result)` and `identical(SE words)`
+TRUE over a doubled run).
+
+TIER-A CALENDAR-FREE y_ef IDENTITY (the sparse-D fix must not move
+calendar-free SEs — the consumer witness): the pinned `stock_rsa3_air`
+calendar-free fit (rsa3 spec, `forecast=24`, the M13 recording shipped
+bit-verbatim inside `test-native-x13-forecast-errors.R`) answers `available`
+with the SAME 24 IEEE-hex words at BOTH lanes — the Tier-A probe sections are
+BYTE-IDENTICAL baseline-vs-candidate, `identical(IEEE hex) vs pinned 9038
+recording: TRUE` on both sides, and the tolerance-tier cross-check against the
+synced JVM evidence words measures `1.8560e-14` worst-relative on both lanes
+(the core's recorded class, tier 1e-12 untouched). The suite's own bit-identity
+assertion on those words passed in all four suite runs. No calendar-free y_ef
+digit moved anywhere.
+
+BASELINE PROVENANCE (disclosed): the byte-identity baseline was REBUILT IN-LANE
+from the 9038 pin `4b0d9d7` exactly as the m13/m14/m15 entries prescribe (fresh
+clone → tarball → TRANSPLANT-IDENTICAL fail=0 over all 14 paths → serial and
+OpenMP lane installs; the candidate tree ran the same transplant gate,
+fail=0/14). Baseline lanes probe `0.1.0.9038` on core `f038e0e5…`, candidate
+lanes `0.1.0.9039` on core `27db83f5399bad73b2c756ccec7459ed769bae3a`, both with
+the pinned provider `OpenBLAS 0.3.34 DYNAMIC_ARCH NO_AFFINITY USE_LOCKING
+SkylakeX SINGLE_THREADED` and `slicot_stationary_initialization = TRUE`. The
+build surface is UNCHANGED: 135 g++ compiles plus link and 8 gfortran streams
+per mode, install logs LINE-IDENTICAL between baseline and candidate except the
+`** this is package 'rkalos' version` banner, `-fopenmp` 0 (serial) versus 135
+(OpenMP). All installs and measurements were `nice -n 10`, `-j6`,
+load-bracketed (`out/loadavg-*.log`).
+
+ZERO-MOVEMENT GATES vs the in-lane-rebuilt 9038 baseline (baseline measured
+FIRST; the wrapper-unreachability claim was LIVE-VERIFIED before measuring: no
+test in the suite combines automatic `trading_days` with a fitting horizon —
+every TD-on pin is `forecast=0L`, `raw0(forecast=3L)` answers the sigma gate
+before fitting, and the only fitted-horizon requests are calendar/TD-off
+(`fit_case('quick',forecast=-1)`, `rsa3(forecast=24)`) — so the y_ef attach is
+wrapper-unreachable EXCEPT via TD+horizon requests no test makes, exactly as
+claimed):
+
+| gate | baseline 9038 | candidate 9039 | verdict |
+| --- | --- | --- | --- |
+| suite serial (72 files) | `TOTAL (310541,310541,0)` | `TOTAL (310541,310541,0)` | recorded constants EXACT; per-file rows BYTE-IDENTICAL |
+| suite OpenMP (72 files) | `TOTAL (310545,310545,0)` | `TOTAL (310545,310545,0)` | recorded constants EXACT; per-file rows BYTE-IDENTICAL |
+| `verify-nojava --native` | PASS both modes | PASS both modes | transcripts BYTE-IDENTICAL baseline-vs-candidate, both modes |
+| `capabilities()` | 9038 document | 9039 document | diff ZERO (and zero across candidate lanes) |
+| fit matrix (4 runs) | 144 fits 1517 checks 0 failures | same | all four transcripts BYTE-IDENTICAL; maxima coefficient `4.87286502e-07` / regression `8.96039670e-09` / objective `1.10276233e-11` / density `9.89075488e-12` — digit-for-digit, both modes, both lanes |
+| probe shared sections | — | — | byte-identical except the two intended identity lines (version, core commit) |
+
+The fit-matrix harness was re-exported from git objects at `27db83f`; its six
+harness-relevant files are hash-IDENTICAL to the `f038e0e` export (the 9037
+generation), the `ORACLE_HOST_PIN` seam re-applied and the host-pin overlay
+regenerated live per run.
+
+Downstream: the persephone3 admission follows next (the R envelope, every
+pinned field and every frozen route are byte-identical, so the consumer needs
+no change for this slice); the stage-3 WRAPPER admission of the rsa4/rsa5c
+forecast-bearing templates stays a maintainer decision — the SLICE-3 POINTER
+below stands, with its INVARIANT prerequisite now discharged at the core.
 
 ## The 21-I stage-3 slice-2 envelope amendment: the td_clustering pass-through, measured at zero movement outside the new cases (2026-11-28)
 
@@ -112,7 +221,16 @@ are untouched and the automatic default path is envelope-identical. VERSION
 DECISION: `0.1.0.9038` — same 9029 precedent (substantive package changes bump
 the dev version, core pin unchanged; ledger-only commits never bump).
 
-INVARIANT DISCLOSED (pre-existing, unchanged, byte-identical across the lanes):
+**[RETIRED 2026-11-29, 0.1.0.9039 — dated pointer, nothing deleted: the
+invariant below was settled at the core by kalos `27db83f` (the M13-P5 y_ef
+attach now lands on the landed automatic calendar) and retired by the re-pin
+entry at the top of this file, whose retirement probe flips the exact pinned
+request below from this throw to `available` with non-degenerate standard
+errors. The SLICE 3 obligation ("MUST settle this") is DISCHARGED at the core;
+the wrapper admission of forecast-bearing templates remains governed by the
+SLICE-3 POINTER below and the maintainer ruling.]**
+
+~~INVARIANT DISCLOSED (pre-existing, unchanged, byte-identical across the lanes):
 the M13-P5 y_ef attach `x13_automatic_forecast_errors`
 (`src/kalos/src/x13_automatic.cpp:2989`) rebuilds the regression surface
 WITHOUT the 21-I landed-calendar columns, so an ATD-on request WITH a forecast
@@ -121,7 +239,7 @@ surface` — probed identically at baseline and candidate
 (`out/probe-*.txt` horizon-corner line). The zero-horizon surface (the
 qualified lane of every pinned case) never enters that rebuild. SLICE 3 MUST
 settle this before admitting forecast-bearing templates: the pinned rsa4/rsa5c
-corpus requests carry forecastHorizon −1.
+corpus requests carry forecastHorizon -1.~~
 
 SLICE-3 POINTER: the rsa4/rsa5c WRAPPER admission STAYS PENDING — the wrapper
 decode table, the fingerprint template name, the refusal-table entry and the §6

@@ -307,12 +307,24 @@ struct X13StockCalendarFit {
 // column arm is live — the preadjust arm carries td only — then the landed
 // "easter" column of the stage-2 battery), their final coefficients and
 // raw-domain columns. preadjusted reports the LoP preadjustment state (the
-// log && autoAdjust fork arm).
+// log && autoAdjust fork arm). The column-generation parameters (stage-3
+// extension for the M13-P5 y_ef route) let a consumer regenerate the landed
+// design over an arbitrary domain: the JVM forecast design is the landed
+// regression matrix evaluated on the EXTENDED domain
+// (RegSarimaModel.internalForecasts, bytecode offsets 118-124:
+// regressionMatrix(domain.extend(0, h))), the calendar variables computing
+// their own future rows through the pinned factories. td_clustering is the
+// day_clustering ordinal fed to trading_days_contrast, td_lp_column marks
+// the LoP fork's column arm, easter_duration is the landed stage-2 battery
+// duration (0 = none).
 struct AutoCalendarLanding {
     std::vector<std::string> names;
     std::vector<double> coefficients;
     std::vector<std::vector<double>> columns;
     bool preadjusted=false;
+    int td_clustering=0;
+    bool td_lp_column=false;
+    int easter_duration=0;
 };
 
 // The result of one automatic-spec or stock estimated fit.
@@ -408,7 +420,15 @@ X13StockForecastErrors x13_stock_forecast_errors(const X13AutomaticFitResult& fi
 // constant included as the TrendConstant year counter when the description
 // carries the mean) extended over the forecast horizon, the innovation
 // variance ssq/(effective - estimated) on the model term and the final
-// likelihood covariance UNSCALED on the regression quadratic form. Same
+// likelihood covariance UNSCALED on the regression quadratic form. The design
+// surface is the LANDED final regression matrix on the forecast-extended
+// domain: the 21-I auto-calendar (td/lp/easter) landing is regenerated over
+// that domain from the AutoCalendarLanding generation parameters (the LoP
+// preadjust arm carries its leap factors inside the response), the surface
+// the JVM internalForecasts evidence feeds to RegArimaForecasts.calcForecast
+// (RegSarimaModel.class, bytecode offsets 118-124: regressionMatrix over
+// domain.extend(0, h); the preadjusted effect enters the forecasts only,
+// never the standard errors, offsets 183-279). Same
 // answer contract as x13_stock_forecast_errors: months < 0 or a shape
 // violation throws, zero months answers "no_requested_predictions" and a
 // non-certifiable variance answers "covariance_range". Its domain is any

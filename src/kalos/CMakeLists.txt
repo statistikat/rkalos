@@ -339,6 +339,7 @@ if(KALOS_BUILD_TESTS)
     test_x13_automatic
     test_x13_automatic_td
     test_x13_automatic_easter
+    test_x13_automatic_ef
     test_x13_fit)
     add_executable(${test_name} tests/${test_name}.cpp)
     target_link_libraries(${test_name} PRIVATE kalos::kalos)
@@ -475,6 +476,16 @@ if(KALOS_BUILD_TESTS)
       # live (the three tdeff searches cost 50-90 s each single-threaded), plus
       # one extra battery run for the gate check; generous for the sanitizer
       # lane.
+      set_tests_properties(${test_name} PROPERTIES TIMEOUT 5400)
+    endif()
+    if(test_name STREQUAL "test_x13_automatic_ef")
+      # 21-I stage-3 prerequisite: eight full automatic fits (the two tdeff
+      # searches cost 50-90 s each single-threaded) replayed against the
+      # double-captured y_ef battery; generous for the sanitizer lane.
+      target_compile_definitions(${test_name} PRIVATE
+        KALOS_X13_EF_JVM_PANEL="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/x13-automatic-ef-calendar/ef-calendar-x86_64.txt"
+        KALOS_X13_EF_NATIVE_PANEL="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/x13-automatic-ef-calendar/ef-calendar-native.txt"
+        KALOS_TD1_CORPORA="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt")
       set_tests_properties(${test_name} PROPERTIES TIMEOUT 5400)
     endif()
     if(test_name STREQUAL "test_tramo_regression_tests")
