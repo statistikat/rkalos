@@ -4,6 +4,119 @@ Updated **2026-11-29**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## The m31/m32 input-series correction: the residual trading-day F-test attach now tests X-11's raw d11/d13 over the observed domain — the rsa2c fold is the sole mover, every calendar-free route measured bit-identical (2026-11-29)
+
+Version `0.1.0.9041` fixes a CONSUMER-SIDE INPUT MIS-SELECTION: the X-13
+product routes fed the residual trading-day F-test attach the DECORATED
+`finalSA`/`finalIrregular`, but the reference machine behind the published
+field never tests those series. `SaProtosUtility` fills
+`td_ftest_on_sa`/`td_ftest_on_irregular` from
+`GenericSaTests.residualTradingDaysTests().saTest(false)`/`irrTest(false)` →
+`TradingDaysTest.maTest`, and `X13Diagnostics.of` wires those slots from
+`TsData.fitToDomain(X11Results.getD11()/getD13(), x11.getActualDomain())` —
+X-11's RAW final tables restricted to the observed domain, WITHOUT the
+fitted-outlier (user-defined-effect) fold-back the delivered finals carry
+(`d11final` = d11 + outlier effect). On outlier-free fits the two series are
+bit-identical; on a fit whose final decomposition carries an outlier they are
+not, and the attach reported a statistic the reference does not compute. The
+m31 dossier (`tmp_opencode/m31-tdftest/m31-tdftest-REPORT.md`) proved the
+machines identical (one-swap closure grid: either machine on the d11 slice
+lands the JVM's words, either machine on the delivered finals lands the
+defect's) and pinned the defect to this single selection — no core change.
+
+THE FIX (R-side only, vendored core UNCHANGED at
+`3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c`, CI provider fetch ref UNCHANGED at
+the same commit): the new internal `.x13_td_components(result)`
+(`R/residual_trading_days_tests.R`) returns the observation-span slice of the
+envelope's `results$d11`/`results$d13` — calendar-anchored on the stamped tsp
+and cross-checked against the envelope's `effective_backcast` echo (the
+automatic and estimated routes stamp the tables at the extended start; the
+restricted route refuses nonzero horizons and carries no echo, offset 0) —
+never `head(n)`; a malformed envelope yields NULL and the attach's existing
+guard omits the fields fail-soft, never a fabricated input. Both attach sites
+(shared `date_estimated_x13_result`: `R/native_x13_fit.R`,
+`R/native_x13_automatic_fit.R`, covering the restricted, estimated and
+automatic routes) now feed that slice to the unchanged primitive with the
+unchanged `start` and preadjustment-log flag (the tables are delivered
+back-transformed, so the flag recovers the working scale exactly). The
+primitive, the SEATS route (initial-decomposition Value rows — GenericSaTests
+reads exactly those fields) and the omission guards are UNTOUCHED.
+Comments/roxygen corrected to name the reference path;
+`man/native_residual_trading_days_tests.Rd` regenerated (the `@examples` now
+demonstrates the reference convention via `native_x13_fit`'s d11/d13).
+`capabilities()` is left word-for-word UNCHANGED — its natural-slot
+`computed_from` sentence keeps describing the superseded selection;
+correcting it would move the pinned capabilities surface while this round's
+gate is diff-ZERO (recorded, not invented; retiring this sentence is a
+follow-up that must move the capabilities pin deliberately).
+
+MEASURED RSA2c MOVEMENT (AirPassengers, estimated route, log fit; live JVM
+capture 2026-11-29 on rjd3 3.9.0 / JDK 21, 12-row td.ftest family, bridge
+domain; native words captured on the 9040 lane, serial and OpenMP
+BIT-IDENTICAL):
+
+| word | defect (9040, delivered finals) | fixed (9041, d11/d13 slice) | live JVM | distance |
+| --- | --- | --- | --- | --- |
+| `td.ftest.sa$value` | `0.35075430246518402` | `1.3898107886997033` | `1.3898108243501468` | 3.6e-08 |
+| `td.ftest.sa$pvalue` | `0.9084416693128966` | `0.22304479360698168` | `0.2230447794069747` | 1.4e-08 |
+| `td.ftest.i$value` | `0.42233068738463631` | `0.91624132500260125` | `0.9162413250026421` | 4.1e-14 |
+| `td.ftest.i$pvalue` | `0.86313094455179107` | `0.48535056939981425` | `0.48535056939978694` | 2.7e-14 |
+
+The sa pair sits in the documented input-conditioning class (maTest's F
+amplifies the engines' 5.7e-13 table noise by ~10^8; the sa F lands at 74% of
+the 2e-8·(1+|ref|) parity convention — the reason the pin is a measured
+CLASS-2 TUPLE at 1e-12 rel over the measured cross-lane zero, with the JVM
+margins stated as measured distances, not as floors). The fold itself is
+pinned structurally: the automatic AO(1951-05-01) changes exactly observation
+29 of each delivered final, by exactly its log contribution
+(+0.10015618899535607, ratio bit-equal to `exp` of it), and a ONE-POINT
+fold-back of that observation flips the pinned tuple back to the defect words
+(the negative control, run and discarded inside the pin).
+
+ZERO-MOVEMENT MECHANISM + GATES vs the in-lane-rebuilt 9040 baseline
+(fresh clone @ `5487ca1` → tarball → TRANSPLANT-IDENTICAL fail=0/14, serial +
+OpenMP lanes on /opt/R/4.5.3, candidate tree through the same gate; baseline
+measured FIRST; deltas PRE-REGISTERED before any candidate run —
+`out/PRE-REGISTRATION.txt`, sha256
+`01fb3d5488164590d40399699f052a13835c5cf1a2e8a3f8b69fc8640ede5007`, DISCLOSED
+AMENDMENT `out/PRE-REGISTRATION-AMENDMENT.txt`: the sealed summary line
+mis-summed its own correct per-block breakdown as +44 with a derived baseline
+row of 350; the measured baseline is 354 and the true delta +40; the
+correction was written after the BASELINE measurement and BEFORE any candidate
+run, and the candidate target 394 never moved):
+
+| gate | baseline 9040 | candidate 9041 | verdict |
+| --- | --- | --- | --- |
+| suite serial (73 files) | `TOTAL (310576,310576,0)` | `TOTAL (310616,310616,0)` | EXACTLY one row moves: `test-native-residual-trading-days.R (354,354,0)→(394,394,0)` (+40: 8 calendar-free slice≡finals identity pins ×4 routes, 3 estimated-RSA1 structural, 25 rsa2c block, 4 net zero-composition corner); other 72 rows BYTE-IDENTICAL |
+| suite OpenMP (73 files) | `TOTAL (310580,310580,0)` | `TOTAL (310620,310620,0)` | same row, same delta, same verdict |
+| witness dump (`out/witness-*.bin`, 6336 B: 192 oracle doubles + all calendar-free/SEATS attached words + delivered-finals structural rows) | — | — | ONE md5 (`ac1b9ff8ebc51112f4ff66b0a8ce7f7a`) across ALL FOUR lanes — the 24-case oracle replay, SEATS pins and every outlier-free route are BIT-IDENTICAL baseline-vs-candidate AND cross-lane |
+| `verify-nojava --native` | PASS both modes | PASS both modes | transcripts BYTE-IDENTICAL baseline-vs-candidate |
+| `capabilities()` | — | — | diff ZERO (102-line dput identical on all four lanes; probe trailer excluded); core `3d49bcdf…`, provider `OpenBLAS 0.3.34 … SINGLE_THREADED`, slicot TRUE everywhere |
+| FIT MATRIX (`3d49bcd` harness, unchanged export) | `checks 1517 failures 0`; maxima `4.87286502e-07 / 8.96039670e-09 / 1.10276233e-11 / 9.89075488e-12` | same 1517/0, maxima DIGIT-FOR-DIGIT | all four transcripts share ONE sha256 (`e03bc041…`) |
+| vendored core | — | — | `src/kalos` git-clean at `5487ca1`, zero diff since; baseline-vs-candidate tarballs: 222 files BYTE-IDENTICAL, recursive digest-of-digests `51942785e85ec47a…` MATCH |
+
+A SECOND MEASURED CONSEQUENCE (pre-registered as part of the same row): the
+pseudo-additive `quick` golden request whose DELIVERED additive composition
+collapses to identically-zero finals used to have the attach decline (it read
+the collapsed finals; fields absent). The reference reads the RAW tables,
+which for that request are a real decomposition, so the fields now COMPUTE
+(wiring pinned; captured sa F `1.4013874070094325`, i F `1.7872141165946491`).
+This is the documented D8 collapse of the delivered composition, not a raw-
+table defect; the attach's genuine decline path (identically-zero input
+handed directly to the primitive) keeps its own pin.
+
+DECISIONS coupling: NONE. The automatic-gate TD bits run through
+`tramo_residual_trading_days`, which shares no code with this attach; the
+display-side `Residual.TD.Effect` classification moves No→No for rsa2c
+(0.908 and 0.223 are both ≥ 0.05).
+
+DOWNSTREAM POINTER: the persephone3 reference-parity layer
+(`inst/tinytest/test-native-td-parity.R`, branch `rkalos_backend` @ `bc257da`,
+unpushed) carries the rsa2c OPEN finding raised by the m28 round; with rkalos
+`0.1.0.9041` the native lane lands the JVM's family within the measured class
+margins above, so that layer's rsa2c arm can close on the same captured
+words when the persephone3 round runs. Not touched by this commit.
+
 ## The batched 3d49bcd re-pin: the TRAMO effective-horizon echo pair exposed at the R bridge, the vbuf diffuse core adopted at byte-identity — every pre-existing route measured at zero movement (2026-11-29)
 
 Version `0.1.0.9040` re-pins the vendored core `27db83f5399bad73b2c756ccec7459ed769bae3a` →

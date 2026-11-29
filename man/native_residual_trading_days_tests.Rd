@@ -32,7 +32,9 @@ separately using six trading-day contrasts and ARIMA(0,1,1) errors, with
 no mean term.
 }
 \examples{
-fit <- native_x13_estimated_fit(AirPassengers)
-tests <- native_residual_trading_days_tests(fit$finalSA, fit$finalIrregular, 1949, 1)
+fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),
+  trend_length = 13L)
+tests <- native_residual_trading_days_tests(as.numeric(fit$results$d11),
+  as.numeric(fit$results$d13), 1949, 1)
 tests[["td-sa-all"]]
 }

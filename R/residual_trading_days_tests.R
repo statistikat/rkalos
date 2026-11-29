@@ -15,24 +15,31 @@
 # diagnostics[["td.ftest.sa"]] / diagnostics[["td.ftest.i"]] (rjd3-side shape
 # list(value, pvalue), the resolution target of Persephone's
 # metric("diagnostics.td-sa-all", c("diagnostics","td.ftest.sa"))) on the
-# success path only, feeding the primitive the SAME input representation the
-# JVM's GenericSaTests uses (reference parity, Persephone's M7 root cause
-# 2026-11-24): the test is linear-scale invariant but not log-invariant, and
-# the reference machine hands its live diagnostics the components on the
-# model's WORKING (estimation) scale. The routes therefore supply the fit's
-# own components on that scale: the X-13 routes pass log = TRUE when the fit's
-# preadjustment log flag (the delivered envelope's preadjustment$log) is set,
-# and the attach applies log() to the decorated finalSA / finalIrregular
-# before testing (a no-op for additive fits, whose delivered components are
-# already on the working scale); the SEATS route feeds the initial
+# success path only, feeding the primitive the SAME input series the JVM's
+# GenericSaTests tests (reference parity, Persephone's M7 root cause
+# 2026-11-24, input-series correction per the m31 dossier 2026-11-29): the
+# test is linear-scale invariant but not log-invariant, and the reference
+# machine reads X-11's RAW final tables restricted to the observed domain —
+# X13Diagnostics.of() wires TsData.fitToDomain(X11Results.getD11()/getD13(),
+# x11.getActualDomain()) into the lsa/lirr fields that
+# residualTradingDaysTests().saTest(false)/irrTest(false) test. The X-13
+# routes therefore hand the attach the observation-span slice of the fit's
+# results$d11 / results$d13 (the .x13_td_components helper below — X-11's
+# final tables WITHOUT the fitted-outlier fold-back the delivered
+# finalSA/finalIrregular carry; the two coincide bit for bit on every
+# outlier-free fit) together with log = TRUE when the fit's preadjustment
+# log flag (the delivered envelope's preadjustment$log) is set — the tables
+# are delivered back-transformed to the reported scale, so the flag recovers
+# the working-scale input exactly (a no-op for additive fits, whose delivered
+# tables are already on the working scale); the SEATS route feeds the initial
 # decomposition's SeasonallyAdjusted / Irregular Value rows from output$initial
 # — the working-scale stochastic block the bridge publishes, the SEATS
 # counterpart of GenericSaTests' lsa / lirr. The surface is diagnostic, never
 # a fit precondition: a route without one of the components — or with a
 # component the pinned machine cannot test (at or below the core's
 # eight-observation degrees-of-freedom guard, with no positive values where
-# the working scale requires them, or with no usable residual variance, as for
-# the zero-composition pseudo-additive automatic fits) — omits the fields;
+# the working scale requires them, or with no usable residual variance, as
+# for an identically-zero component) — omits the fields;
 # never a fabricated component, domain or number.
 .residual_td_whole_number <- function(value, name) {
   if (!is.numeric(value) || is.complex(value) || !is.null(dim(value)) || length(value) != 1L ||
@@ -61,8 +68,10 @@
 #'   duplicate those results. Invalid inputs or a component that cannot
 #'   support the test raise an error.
 #' @examples
-#' fit <- native_x13_estimated_fit(AirPassengers)
-#' tests <- native_residual_trading_days_tests(fit$finalSA, fit$finalIrregular, 1949, 1)
+#' fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),
+#'   trend_length = 13L)
+#' tests <- native_residual_trading_days_tests(as.numeric(fit$results$d11),
+#'   as.numeric(fit$results$d13), 1949, 1)
 #' tests[["td-sa-all"]]
 native_residual_trading_days_tests <- function(sa, irregular, start_year, start_month) {
   finite_vector <- function(value, name) {
@@ -83,17 +92,16 @@ native_residual_trading_days_tests <- function(sa, irregular, start_year, start_
 # positive-degrees-of-freedom guard; otherwise the attach is a no-op and the
 # fields stay absent. log = TRUE (the X-13 routes' working-scale witness: the
 # fit's preadjustment log flag) first applies log() to both components — the
-# delivered levels series of a log fit are the back-transformed working-scale
-# components, so this recovers the reference input; a component without
-# positive values then yields non-finite logs, which the primitive declines
-# and the attach treats as a decline. When the pinned machine itself declines
-# a present, long-enough component (the residual-variance and
-# covariance-factorisation guards of the core fit — e.g. the automatic route
-# publishes identically-zero finalSA/finalIrregular for pseudo-additive
-# requests whose additive decomposition collapses), the test is simply not
-# computable and the attach likewise omits the fields rather than failing the
-# delivered fit: the JVM dashboard collects these scalars as optional
-# diagnostics, and absence is reported as absence, never as a fabricated number.
+# X-13 tables are delivered back-transformed to the reported scale, so this
+# recovers the reference's working-scale input; a component without positive
+# values then yields non-finite logs, which the primitive declines and the
+# attach treats as a decline. When the pinned machine itself declines a
+# present, long-enough component (the residual-variance and
+# covariance-factorisation guards of the core fit — e.g. a component handed
+# to the attach that is identically zero), the test is simply not computable
+# and the attach likewise omits the fields rather than failing the delivered
+# fit: the JVM dashboard collects these scalars as optional diagnostics, and
+# absence is reported as absence, never as a fabricated number.
 .attach_td_tests <- function(diagnostics, sa, irregular, start, log = FALSE) {
   if (is.null(sa) || is.null(irregular) || length(sa) <= 8L || length(irregular) <= 8L)
     return(diagnostics)
@@ -108,6 +116,66 @@ native_residual_trading_days_tests <- function(sa, irregular, start_year, start_
   diagnostics[["td.ftest.sa"]] <- tests[["td-sa-all"]]
   diagnostics[["td.ftest.i"]] <- tests[["td-i-all"]]
   diagnostics
+}
+# The X-13 routes' reference-parity selection (m31 defect fix, 0.1.0.9041):
+# the reference tests X-11's RAW final tables, not the delivered components.
+# X13Diagnostics.of() wires TsData.fitToDomain(X11Results.getD11()/getD13(),
+# x11.getActualDomain()) into GenericSaTests' lsa/lirr fields, and
+# residualTradingDaysTests().saTest(false)/irrTest(false) run
+# TradingDaysTest.maTest on them (SaProtosUtility fills the published
+# td_ftest_on_sa/td_ftest_on_irregular proto fields from exactly those test
+# objects); the delivered finalSA/finalIrregular are d11final/d13final —
+# those tables WITH the fitted-outlier (user-defined-effect) fold-back — so
+# the delivered finals are NOT the reference input on any fit whose final
+# decomposition carries an outlier. The helper returns the observation-span
+# slice of the envelope's results$d11 / results$d13 — observations
+# 1..length(finalSA) on the fit's observed calendar. Both X-13 decorations
+# stamp those tables either at the observed start (observed-length table) or
+# at the extended start, whose backcast prefix length the envelope's
+# effective_backcast echo states (the estimated and automatic routes); the
+# slice is therefore taken by calendar arithmetic on the stamped tsp,
+# cross-checked against the echo — never by head(n). The restricted route
+# refuses nonzero horizons and carries no echo (offset 0). A malformed
+# envelope (missing table, missing or foreign calendar, echo inconsistent
+# with the stamped start) yields NULL, and the attach's guard then declines
+# the surface fail-soft — the fields stay absent, never a fabricated input.
+.x13_td_components <- function(result) {
+  tables <- result$results
+  observed <- result$finalSA
+  if (is.null(tables$d11) || is.null(tables$d13) || is.null(observed))
+    return(NULL)
+  n <- length(observed)
+  obs_span <- stats::tsp(observed)
+  if (n < 1L || length(obs_span) != 3L || !all(is.finite(obs_span)) || obs_span[3L] <= 0)
+    return(NULL)
+  back <- result$effective_backcast
+  if (is.null(back)) back <- 0L # the restricted route: zero horizons by contract
+  if (!is.numeric(back) || length(back) != 1L || !is.finite(back) || back < 0 ||
+      back != floor(back) || back > .Machine$integer.max)
+    return(NULL)
+  back <- as.integer(back)
+  slice <- function(table) {
+    span <- stats::tsp(table)
+    if (length(span) != 3L || !all(is.finite(span)) || span[3L] != obs_span[3L])
+      return(NULL)
+    offset <- round((obs_span[1L] - span[1L]) * obs_span[3L])
+    if (!is.finite(offset) || offset < 0)
+      return(NULL)
+    if (length(table) == n) { # stamped at the observed start: the span is the table
+      if (offset != 0L)
+        return(NULL)
+      return(as.numeric(table))
+    }
+    # extended table: the prefix must be exactly the echoed effective_backcast
+    if (offset != back || back + n > length(table))
+      return(NULL)
+    as.numeric(table)[seq.int(back + 1L, back + n)]
+  }
+  sa <- slice(tables$d11)
+  irregular <- slice(tables$d13)
+  if (is.null(sa) || is.null(irregular))
+    return(NULL)
+  list(sa = sa, irregular = irregular)
 }
 # The SEATS route's reference-parity selection: the initial (stochastic)
 # decomposition rows the bridge publishes on the model's working scale —

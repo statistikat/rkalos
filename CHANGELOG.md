@@ -2,6 +2,16 @@
 
 ## Development version
 
+Version 0.1.0.9041 corrects the input series of the residual trading-day
+F-tests attached to the X-13 fits: the attach now tests the observation-span
+slice of X-11's raw d11 and d13 tables (the reference's own input, without
+the fitted-outlier fold-back the delivered finalSA and finalIrregular carry),
+selected by the new internal .x13_td_components() helper and anchored by the
+effective_backcast echo. Outlier-free fits are unaffected bit for bit; on
+fits where an outlier folds (for example RSA2c on AirPassengers) the attached
+words move to the reference's values. The vendored core is unchanged at
+3d49bcd.
+
 Version 0.1.0.9040 re-pins the Kalos core to 3d49bcd and reports the numbers
 of backcast and forecast months the SEATS kernel actually ran as
 effective_backcast and effective_forecast on every TRAMO/SEATS fit and

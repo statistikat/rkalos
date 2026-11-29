@@ -202,16 +202,28 @@ date_estimated_x13_result <- function(result, series, start, f) {
     }
     for(name in c("finalSA","finalTrend","finalIrregular"))
       result[[name]] <- observed_ts(result[[name]])
-    # Public residual trading-day F-tests (M7 cutover): computed from this
-    # fit's own finalSA/finalIrregular on the shared observed domain start
-    # (the automatic and estimated routes both land here on their success
-    # path; refusals keep the provenance echo and never carry the surface) —
-    # on the reference working scale: the fit's preadjustment log flag (the
-    # delivered envelope's preadjustment$log) makes the attach log() the
-    # components for log fits (the automatic transform decision lands on log
-    # for multiplicative fits) and leaves additive fits on the delivered
-    # levels (no-op).
-    result$diagnostics <- .attach_td_tests(result$diagnostics, result$finalSA, result$finalIrregular, start,
+    # Public residual trading-day F-tests (M7 cutover; input-series correction
+    # per the m31 dossier): computed on the reference's own input — the
+    # observation-span slice of the RAW X-11 results$d11/results$d13 tables
+    # from .x13_td_components (master feeds TsData.fitToDomain(X11Results
+    # .getD11()/getD13(), x11.getActualDomain()) to GenericSaTests'
+    # residualTradingDaysTests().saTest(false)/irrTest(false), the bytecode-
+    # pinned path SaProtosUtility -> GenericSaTests -> TradingDaysTest.maTest)
+    # — NOT the delivered finalSA/finalIrregular, whose fitted-outlier
+    # fold-back is exactly what the reference does not test (the rsa2c
+    # AO(1951-05-01) is the measured witness; outlier-free fits coincide bit
+    # for bit). The tables carry the backcast prefix the effective_backcast
+    # echo states, so the slice is calendar-anchored, never head(n). The
+    # attach lands on the shared observed domain start (the automatic and
+    # estimated routes both land here on their success path; refusals keep
+    # the provenance echo and never carry the surface) — on the reference
+    # working scale: the fit's preadjustment log flag (the delivered
+    # envelope's preadjustment$log) makes the attach log() the tables for log
+    # fits (the automatic transform decision lands on log for multiplicative
+    # fits; the tables are delivered back-transformed to the reported scale)
+    # and leaves additive fits on the delivered levels (no-op).
+    td <- .x13_td_components(result)
+    result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
                                            isTRUE(result$preadjustment$log))
     result$series <- observed_ts(y)
   } else {

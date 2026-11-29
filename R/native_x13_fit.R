@@ -209,13 +209,23 @@ native_x13_fit <- function(series,variables=list(),log=FALSE,seasonal,trend_leng
     result$finals$tables<-.x13_decorate_tables(result$finals$tables,start,f)
     for(name in c("finalSA","finalTrend","finalIrregular"))
       result[[name]]<-stats::ts(result[[name]],start=start,frequency=f)
-    # Public residual trading-day F-tests (M7 cutover): computed from this
-    # fit's own finalSA/finalIrregular on their published observed domain —
-    # the dating the wrapper just stamped (ts calendar, else year 1) — on the
-    # reference working scale: the fit's preadjustment log flag (the delivered
-    # envelope's preadjustment$log) makes the attach log() the components for
-    # log fits and leaves additive fits on the delivered levels (no-op).
-    result$diagnostics<-.attach_td_tests(result$diagnostics,result$finalSA,result$finalIrregular,start,isTRUE(result$preadjustment$log))
+    # Public residual trading-day F-tests (M7 cutover; input-series correction
+    # per the m31 dossier): computed on the reference's own input — X-11's RAW
+    # results$d11/results$d13 tables restricted to the observed domain via
+    # .x13_td_components (master feeds TsData.fitToDomain(X11Results.getD11()
+    # /getD13(), x11.getActualDomain()) to GenericSaTests'
+    # residualTradingDaysTests().saTest(false)/irrTest(false), the bytecode-
+    # pinned path SaProtosUtility -> GenericSaTests -> TradingDaysTest.maTest)
+    # — NOT the delivered finalSA/finalIrregular, which carry the fitted-
+    # outlier fold-back (the two are bit-identical on outlier-free fits). The
+    # dating is the wrapper's own published observed domain (ts calendar, else
+    # year 1); the working scale is the fit's preadjustment log flag (the
+    # delivered envelope's preadjustment$log), which makes the attach log()
+    # the tables for log fits (they are delivered back-transformed to the
+    # reported scale) and leaves additive fits on the delivered levels (no-op,
+    # matching master's un-logged D11).
+    td <- .x13_td_components(result)
+    result$diagnostics<-.attach_td_tests(result$diagnostics,td$sa,td$irregular,start,isTRUE(result$preadjustment$log))
   } else {
     result$records_only<-"the provenance echo is complete; the pinned stage refuses any run before that"
   }
