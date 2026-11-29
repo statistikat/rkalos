@@ -30,6 +30,7 @@ private:
     DenseMatrix noise_loading_;
     std::vector<std::size_t> row_offsets_;
     std::vector<Entry> entries_;
+    bool single_noise_hessenberg_ = false;
 };
 
 // A unit-scale finite covariance P=C C'. Unlike a Cholesky covariance API,
@@ -94,10 +95,11 @@ public:
     double post_pivot_rebuild_residual() const { return post_pivot_rebuild_residual_; }
 
 private:
+    enum class Compression { general, triangular, prediction_hessenberg };
     std::vector<double> observation_loading(const std::vector<double>& z,
                                             const Interrupt& interrupt) const;
     void compress_transpose(std::size_t rows, const Interrupt& interrupt,
-                            bool already_upper_triangular = false);
+                            Compression compression = Compression::general);
 
     DenseMatrix factor_;
     std::size_t post_pivot_rebuild_count_ = 0;

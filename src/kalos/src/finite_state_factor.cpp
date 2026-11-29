@@ -209,14 +209,17 @@ void FiniteStateFactor::observation_into(const std::vector<double>& z, double h,
 }
 
 void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& interrupt,
-                                           bool already_upper_triangular) {
+                                           Compression compression) {
     // loading' = Q R, hence loading loading' = R' R. All m rows of R
     // are retained, including zero diagonals: this is not rank truncation.
     const auto m = dimension();
     int info = 0;
     checkpoint(interrupt);
-    if (!already_upper_triangular) {
-        const int nrows = static_cast<int>(rows), cols = static_cast<int>(m);
+    const int cols = static_cast<int>(m);
+    if (compression != Compression::triangular &&
+        !(compression == Compression::prediction_hessenberg &&
+          lapack::try_prediction_qr(cols, qr_input_.data()))) {
+        const int nrows = static_cast<int>(rows);
         std::array<double, max_states> tau;
         if (rows != qr_workspace_rows_) {
             const int query_size = -1;
@@ -281,7 +284,8 @@ void FiniteStateFactor::update_from_loading(const std::vector<double>& gain,
         if (!already_upper_triangular)
             qr_input_[m + rows * i] = checked(static_cast<long double>(root_h) * gain[i]);
     }
-    compress_transpose(rows, interrupt, already_upper_triangular);
+    compress_transpose(rows, interrupt, already_upper_triangular ?
+        Compression::triangular : Compression::general);
 }
 
 FiniteStatePrediction::FiniteStatePrediction(const DenseMatrix& transition, const DenseMatrix& noise_loading,
@@ -295,10 +299,14 @@ FiniteStatePrediction::FiniteStatePrediction(const DenseMatrix& transition, cons
         throw std::invalid_argument("finite state prediction dimensions must agree and have at most 32 disturbances");
     }
     const auto& transition_values = transition.values();
+    single_noise_hessenberg_ = noise_loading.columns() == 1;
     for (std::size_t i = 0; i < m; ++i) {
         for (std::size_t k = 0; k < m; ++k) {
             const double value = transition_values[i + m * k];
-            if (value != 0) entries_.push_back({k, value});
+            if (value != 0) {
+                entries_.push_back({k, value});
+                if (k > i + 1) single_noise_hessenberg_ = false;
+            }
         }
         row_offsets_[i + 1] = entries_.size();
     }
@@ -338,7 +346,8 @@ void FiniteStateFactor::predict(const FiniteStatePrediction& prediction, const I
         for (std::size_t j = 0; j < noise_loading.columns(); ++j)
             column[m + j] = disturbance[i + m * j];
     }
-    compress_transpose(rows, interrupt);
+    compress_transpose(rows, interrupt, triangular && prediction.single_noise_hessenberg_ ?
+        Compression::prediction_hessenberg : Compression::general);
 }
 
 DenseMatrix FiniteStateFactor::covariance(const Interrupt& interrupt) const {
