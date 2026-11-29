@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace kalos {
@@ -68,7 +69,7 @@ OptimizationResult optimize(const MaskedSeries& series,
     const StationaryProfile* stationary = nullptr, ProfileCache* cache = nullptr) {
     control.validate();
     validate_arma_objective_inputs(series,design,map,period,d,seasonal_d,mean,rank_tolerance,log_jacobian,interrupt);
-    auto* cached = cache ? &cache->select(series, design, period, d, seasonal_d) : nullptr;
+    ProfileCache::Values* cached = nullptr;
     if(start.size()!=map.initial_coordinates().size()) throw std::invalid_argument("optimizer start must match the ARMA free parameter count");
     std::vector<bool> reflection;
     for(std::size_t b=0;b<4;++b) for(const auto flag:map.blocks()[b].fixed) {
@@ -101,8 +102,9 @@ OptimizationResult optimize(const MaskedSeries& series,
             }
         }
         std::optional<ProfileCache::Key> cache_key;
-        if (cached) {
+        if (cache) {
             if (interrupt) interrupt();
+            if (!cached) cached = &cache->select(series, design, period, d, seasonal_d);
             auto parameters = map.decode(detail->coordinates);
             if (parameters.status == "admissible") {
                 cache_key = parameter_key(parameters);
@@ -159,10 +161,28 @@ OptimizationResult detail::optimize_exact_profile(const MaskedSeries& series,
                     0, 1e-10, 0, control, interrupt, nullptr, &cache);
 }
 
+bool detail::stationary_differences_resolved(const std::vector<double>& values,
+    int period, int d, int seasonal_d) {
+    const auto maximum_magnitude = [](const std::vector<double>& input) {
+        return std::accumulate(input.begin(), input.end(), 0.0,
+            [](double current, double value) { return std::max(current, std::abs(value)); });
+    };
+    const auto filter = pinned_differencing_polynomial(period, d, seasonal_d);
+    const auto differenced = pinned_backfilter_apply(filter, values);
+    const double scale = maximum_magnitude(values);
+    if (!(scale > 0.0)) return false;
+    const double filter_norm = std::accumulate(filter.begin(), filter.end(), 0.0,
+        [](double sum, double weight) { return sum + std::abs(weight); });
+    // The filter's one-norm bounds amplification of input rounding. Keep
+    // a square-root-epsilon margin for subsequent finite-difference gradients.
+    const double relative_tolerance = std::sqrt(std::numeric_limits<double>::epsilon()) * filter_norm;
+    return maximum_magnitude(differenced) / scale > relative_tolerance;
+}
+
 OptimizationResult detail::optimize_stationary_profile(const MaskedSeries& series,
     const RegressionDesign& design, const ArmaParameterMap& map,
     const std::vector<double>& start, int period, int d, int seasonal_d,
-    const OptimizerControl& control, const Interrupt& interrupt) {
+    const OptimizerControl& control, const Interrupt& interrupt, ExactArmaProfileCache* fallback_cache) {
     constexpr double rank_tolerance = 1e-10;
     validate_arma_objective_inputs(series, design, map, period, d, seasonal_d,
                                    0, rank_tolerance, 0, interrupt);
@@ -172,7 +192,7 @@ OptimizationResult detail::optimize_stationary_profile(const MaskedSeries& serie
         std::any_of(series.missing.begin(), series.missing.end(), [](auto flag) { return flag != 0; }) ||
         std::any_of(design.fixed.begin(), design.fixed.end(), [](auto flag) { return flag != 0; })) {
         return optimize(series, design, map, start, period, d, seasonal_d,
-                        0, rank_tolerance, 0, control, interrupt);
+                        0, rank_tolerance, 0, control, interrupt, nullptr, fallback_cache);
     }
     const auto kernel = pinned_differencing_polynomial(period, d, seasonal_d);
     StationaryProfile stationary;
@@ -183,6 +203,6 @@ OptimizationResult detail::optimize_stationary_profile(const MaskedSeries& serie
             std::vector<double>(first, first + static_cast<std::ptrdiff_t>(rows))));
     }
     return optimize(series, design, map, start, period, d, seasonal_d,
-                    0, rank_tolerance, 0, control, interrupt, &stationary);
+                    0, rank_tolerance, 0, control, interrupt, &stationary, fallback_cache);
 }
 } // namespace kalos

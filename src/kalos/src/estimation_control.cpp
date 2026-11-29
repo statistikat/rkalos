@@ -544,7 +544,8 @@ PassOutcome run_pass(const SarimaEstimationRequest& request, const ArmaParameter
     OptimizationResult result;
     if (request.use_stationary_profile) {
         result = detail::optimize_stationary_profile(request.series, request.design, map,
-            coordinates, request.period, request.d, request.seasonal_d, control, interrupt);
+            coordinates, request.period, request.d, request.seasonal_d, control, interrupt,
+            request.exact_profile_cache);
     } else if (request.exact_profile_cache) {
         result = detail::optimize_exact_profile(request.series, request.design, map,
             coordinates, request.period, request.d, request.seasonal_d,

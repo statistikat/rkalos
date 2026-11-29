@@ -102,7 +102,7 @@ struct SarimaEstimationRequest {
     bool gls_sarima_mapping = false;
     // X-13's complete-data outlier search only needs the profiled likelihood.
     bool use_stationary_profile = false;
-    // Borrowed from the X-13 pipeline for its exact outlier refits.
+    // Borrowed from the X-13 pipeline for exact outlier refits and fallbacks.
     detail::ExactArmaProfileCache* exact_profile_cache = nullptr;
 };
 

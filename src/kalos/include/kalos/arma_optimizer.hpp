@@ -44,10 +44,16 @@ OptimizationResult optimize_exact_profile(const MaskedSeries& series,
     const std::vector<double>& start, int period, int d, int seasonal_d,
     const OptimizerControl& control, const Interrupt& interrupt, ExactArmaProfileCache& cache);
 
+// A decision gate for complete-data calendar fits. Differencing must leave
+// a response well above the rounding scale of the input and filter.
+bool stationary_differences_resolved(const std::vector<double>& values,
+    int period, int d, int seasonal_d);
+
 OptimizationResult optimize_stationary_profile(const MaskedSeries& series,
     const RegressionDesign& design, const ArmaParameterMap& map,
     const std::vector<double>& start, int period, int d, int seasonal_d,
-    const OptimizerControl& control, const Interrupt& interrupt);
+    const OptimizerControl& control, const Interrupt& interrupt,
+    ExactArmaProfileCache* fallback_cache = nullptr);
 }
 
 } // namespace kalos

@@ -701,10 +701,6 @@ class AutomaticPipeline {
     out.control.fast_derivatives = fast_derivatives;
     out.control.starting_point = start;
     out.control.solver = EstimationSolver::Bfgs;
-    // Calendar fits are sensitive to small likelihood differences in the
-    // outlier search. Use the stationary profile for the calendar-free route.
-    out.use_stationary_profile = !request_.automatic_trading_days &&
-        !request_.use_easter_detection && calendar_columns_.empty();
     return out;
   }
 
@@ -994,7 +990,17 @@ class AutomaticPipeline {
     scoring.base = raw_request(request_.precision,
                                EstimationStartingPoint::Multiple, true,
                                &base_design);
-    if (!scoring.base.use_stationary_profile)
+    const bool calendar = request_.automatic_trading_days ||
+        request_.use_easter_detection || !calendar_columns_.empty();
+    const auto& orders = model_.desc;
+    // Keep the calendar AR fits on the diffuse surface. The trading-day
+    // fixture can take different BFGS paths near an AR unit root even when
+    // stationary and diffuse likelihoods agree at the starting point.
+    const bool calendar_ma = calendar && request_.frequency == 12 && orders.p == 0 &&
+        orders.bp == 0 && orders.q <= 1 && orders.bq <= 1 &&
+        detail::stationary_differences_resolved(y_, request_.frequency, orders.d, orders.bd);
+    scoring.base.use_stationary_profile = !calendar || calendar_ma;
+    if (calendar)
       scoring.base.exact_profile_cache = &outlier_likelihoods_;
     // The pinned ODM chain estimates first when the model holds no
     // estimation (mod.estimate before the detector reads estimation.getArima()),
