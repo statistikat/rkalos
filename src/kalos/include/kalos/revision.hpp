@@ -1,2 +1,2 @@
 // Generated from core.lock.json; do not edit.
-#define KALOS_CORE_REVISION "81095b5761938cfb46e0de70d99cd824e865ba68"
+#define KALOS_CORE_REVISION "0480d7678feefce298f60587b22f90cf716a2774"

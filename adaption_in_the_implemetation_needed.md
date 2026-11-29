@@ -27,10 +27,7 @@ m8/m10/m10-s2 baselines in both lanes.
 
 ## Remaining items (2026-11-27)
 
-1. **Hosted platform qualification**: Windows/macOS CI with a Fortran-capable toolchain
-   for the vendored SLICOT closure; a Windows build without `FC` runs the documented
-   QR-everywhere fallback (loud configure warning, qualified OFF state per the upstream
-   ledger) — that mode needs its first hosted witness.
+1. **Hosted platform qualification**: exercise the QR solver on Windows and macOS.
 2. **Publication**: CRAN/GitHub release stays maintainer-side; `R CMD check` Status OK
    with vignettes was certified at the M8 review.
 3. **Maintainer repo hygiene (blocks in-repo export)**: stale untracked build residue —
