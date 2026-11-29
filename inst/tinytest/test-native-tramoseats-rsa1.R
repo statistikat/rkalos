@@ -107,4 +107,5 @@ expect_identical(scope$RSA1$outlier_types, c("AO", "LS", "TC"))
 expect_identical(scope$RSA1$tc_rate, 0.7)
 expect_true(scope$RSA1$series_forecast_stdev)
 expect_true(scope$RSA0$series_forecast_stdev)
-expect_error(rkalos::native_tramoseats_fit(stats::ts(1:23, frequency = 12), "RSA1"), "two years")
+expect_error(rkalos::native_tramoseats_fit(stats::ts(1:23, frequency = 12), "RSA1"),
+             "at least 24 complete monthly or quarterly observations")
