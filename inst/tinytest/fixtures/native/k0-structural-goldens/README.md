@@ -24,6 +24,16 @@ Provenance
   byte-identical to this panel (capture-vs-replay `cmp` clean on the full 46
   883-line file), so the change is value-neutral everywhere it runs.
 
+macOS arm64 QR replay
+
+The macOS arm64 panel was generated with the same capture driver linked to
+core `64c5804`, Homebrew clang 23.1.5, OpenBLAS 0.3.34 and
+`KALOS_WITH_SLICOT=OFF`. The complete output from that historical library
+matched a second capture linked to `c1dd2ea` byte for byte. Set
+`OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=KALOS_NUM_THREADS=1` before running
+the driver against `../diffuse-steady-state-probe`. The corresponding CTest
+keeps the same byte-level check on all 24 arms.
+
 Layout
 
 - `k0-goldens-x86_64.txt` — the oracle panel. Each arm is an `ARM <id>` header,

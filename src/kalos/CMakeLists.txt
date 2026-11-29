@@ -353,9 +353,13 @@ if(KALOS_BUILD_TESTS)
       target_compile_definitions(test_x13_fit PRIVATE
         KALOS_PSEUDO_FIXED="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/x13-nonlog-pseudo/fixed-x86_64.txt")
     endif()
+    if(APPLE AND NOT KALOS_WITH_SLICOT AND test_name MATCHES
+        "^test_(diffuse_k0_goldens|estimation_control|x13_automatic_td|x13_automatic_easter)$")
+      target_compile_definitions(${test_name} PRIVATE KALOS_TEST_APPLE_QR)
+    endif()
     if(test_name STREQUAL "test_diffuse_k0_goldens")
       target_compile_definitions(test_diffuse_k0_goldens PRIVATE
-        KALOS_K0_GOLDENS="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/k0-structural-goldens/k0-goldens-x86_64.txt"
+        KALOS_K0_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/k0-structural-goldens"
         KALOS_K0_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/validation/evidence/native/diffuse-steady-state-probe")
     endif()
     if(test_name STREQUAL "test_tramo_outlier_scan")

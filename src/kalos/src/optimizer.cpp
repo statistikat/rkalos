@@ -109,6 +109,29 @@ bool gradient(Evaluator& evaluate, OptimizationResult& result) {
     }
     return true;
 }
+// A blocked coordinate can reject every full BFGS step while other
+// coordinates still admit descent. Use the one-sided finite differences
+// to identify outward gradients, and restrict H to the remaining subspace.
+bool feasible_direction(const OptimizationResult& result, const std::vector<double>& h,
+                        std::vector<double>& direction) {
+    const auto n = direction.size();
+    std::vector<bool> blocked(n);
+    for (std::size_t j = 0; j < n; ++j) {
+        blocked[j] = (result.difference_schemes[j] == "forward" && result.gradient[j] > 0) ||
+                     (result.difference_schemes[j] == "backward" && result.gradient[j] < 0);
+    }
+    if (std::none_of(blocked.begin(), blocked.end(), [](bool value) { return value; })) return false;
+    for (std::size_t i = 0; i < n; ++i) {
+        long double total = 0;
+        if (!blocked[i]) {
+            for (std::size_t j = 0; j < n; ++j)
+                if (!blocked[j]) total -= static_cast<long double>(h[i+n*j]) * result.gradient[j];
+        }
+        direction[i] = static_cast<double>(total);
+    }
+    return norm_inf(direction) > 0;
+}
+
 bool stationary(const OptimizationResult& r, double tolerance) {
     for (std::size_t j=0; j<r.gradient.size(); ++j) {
         if (!std::isfinite(r.gradient[j]) || !std::isfinite(r.gradient_error[j]) ||
@@ -197,22 +220,33 @@ OptimizationResult minimize_bfgs(const ObjectiveFunction& objective,
             h=identity(n); ++result.bfgs_resets;
             for(std::size_t j=0;j<n;++j) direction[j]=-result.gradient[j];
         }
-        const auto length=norm_inf(direction);
-        if(length>control.max_step) for(auto& value:direction) value=(value/length)*control.max_step;
-        const auto slope=dot(direction,result.gradient);
-        if(!std::isfinite(slope) || slope>=0) { result.status="direction_failure"; return result; }
-        double alpha=1;
         bool accepted=false;
+        double alpha=1;
         std::vector<double> proposal(n);
         ObjectiveSample trial{missing,"unavailable",{}};
-        for(int line=0;line<control.max_line_search;++line,alpha*=.5) {
-            bool moved=false;
-            for(std::size_t j=0;j<n;++j) { proposal[j]=result.coordinates[j]+alpha*direction[j]; moved=moved || proposal[j]!=result.coordinates[j]; }
-            if(!moved) { result.status="step_resolution_limit"; return result; }
-            trial=evaluate(proposal);
-            if(evaluate.exhausted) { result.status="evaluation_limit"; return result; }
-            if(trial.status=="available" && static_cast<long double>(trial.value)<=
-               static_cast<long double>(result.final.value)+control.armijo*alpha*slope) { accepted=true; break; }
+        for (int search = 0; search < 2 && !accepted; ++search) {
+            if (search == 1 && !feasible_direction(result, h, direction)) break;
+            const auto length = norm_inf(direction);
+            if (length > control.max_step)
+                for (auto& value : direction) value = (value / length) * control.max_step;
+            const auto slope = dot(direction, result.gradient);
+            if (!std::isfinite(slope) || slope >= 0) { result.status="direction_failure"; return result; }
+            alpha = 1;
+            for (int line = 0; line < control.max_line_search; ++line, alpha *= .5) {
+                bool moved = false;
+                for (std::size_t j = 0; j < n; ++j) {
+                    proposal[j] = result.coordinates[j] + alpha * direction[j];
+                    moved = moved || proposal[j] != result.coordinates[j];
+                }
+                if (!moved) { result.status="step_resolution_limit"; return result; }
+                trial = evaluate(proposal);
+                if (evaluate.exhausted) { result.status="evaluation_limit"; return result; }
+                if (trial.status == "available" && static_cast<long double>(trial.value) <=
+                    static_cast<long double>(result.final.value) + control.armijo * alpha * slope) {
+                    accepted = true;
+                    break;
+                }
+            }
         }
         if(!accepted) { result.status="line_search_failed"; return result; }
         const auto old=result.coordinates, old_gradient=result.gradient, old_error=result.gradient_error;
