@@ -1,0 +1,26 @@
+total samples 489
+ 38.85%     190  DW.ref._ZTISt16invalid_argument
+ 18.61%      91  kalos::detail::FiniteStateFactor::observation_loading(std::vector<double, std::allocator<double> > const&, std
+  7.36%      36  kalos::DenseMatrix::operator()(unsigned long, unsigned long) const
+  4.91%      24  kalos::(anonymous namespace)::filter(kalos::MaskedSeries const&, kalos::DiffuseStateSpace const&, std::vector<
+  3.68%      18  kalos::detail::FiniteStateFactor::observation(std::vector<double, std::allocator<double> > const&, double, std
+  3.68%      18  kalos::detail::FiniteStateFactor::predict(kalos::DenseMatrix const&, kalos::DenseMatrix const&, std::function<
+  3.48%      17  kalos::(anonymous namespace)::sandwich(kalos::DenseMatrix const&, kalos::DenseMatrix const&)
+  2.86%      14  kalos::detail::FiniteStateFactor::covariance(std::function<void ()> const&) const
+  2.25%      11  kalos::DenseMatrix::operator()(unsigned long, unsigned long)
+  1.84%       9  kalos::detail::FiniteStateFactor::update(std::vector<double, std::allocator<double> > const&, std::vector<doub
+  1.64%       8  kalos::DenseMatrix::validate(std::function<void ()> const&) const
+  1.64%       8  kalos::detail::SparseHistoryBasis::functions(long) const
+  1.43%       7  kalos::detail::glibc_hypot(double, double)
+  1.23%       6  kalos::detail::FiniteStateFactor::compress_transpose(unsigned long, std::function<void ()> const&)
+  1.02%       5  kalos::detail::SparseHistoryBasis::global_constraints() const
+  0.61%       3  kalos::detail::SparseHistoryBasis::loading(unsigned long, std::function<void ()> const&) const
+  0.41%       2  kalos::(anonymous namespace)::gram(kalos::(anonymous namespace)::Basis const&)
+  0.41%       2  kalos::(anonymous namespace)::product(kalos::DenseMatrix const&, std::vector<double, std::allocator<double> > 
+  0.41%       2  kalos::detail::FiniteStateFactor::compress_to_stationary_block(unsigned long, std::function<void ()> const&)
+  0.41%       2  kalos::detail::FiniteStateFactor::FiniteStateFactor(kalos::DenseMatrix const&, std::function<void ()> const&)
+  0.41%       2  kalos::qr_least_squares(kalos::DenseMatrix const&, kalos::DenseMatrix const&, double, std::function<void ()> c
+  0.41%       2  kalos::detail::SparseHistoryBasis::observe(unsigned long, std::function<void ()> const&)
+  0.41%       2  sb03mx_
+  0.20%       1  _init
+  0.20%       1  std::vector<double, std::allocator<double> >::vector(unsigned long, double const&, std::allocator<double> cons

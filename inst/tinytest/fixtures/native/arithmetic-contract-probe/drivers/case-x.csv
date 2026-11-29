@@ -1,0 +1,2 @@
+id,freq,d,seasonal_d,ar,ma,sar,sma,series,x,missing,xcols
+real-airline-x,12,1,1,,-0.45,,-0.55,series/real-airline-y.csv,x/real-x.csv,,1

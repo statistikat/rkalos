@@ -1,0 +1,26 @@
+{
+  "slice": "21-I stage-3 prerequisite (M13-P5 y_ef over the landed automatic calendar)",
+  "reference": {
+    "jars": "J-Plus/Demetra X-13 3.9.0 (jarcache, 17 jars)",
+    "jdk": "OpenJDK 21.0.11+10-1-24.04.2-Ubuntu",
+    "jvm_flags": "-XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_dexp -XX:DisableIntrinsic=_dlog",
+    "semantics": "RegSarimaModel.internalForecasts: design regressionMatrix(domain.extend(0,h)), response regY(), model-term variance ssq/(eff-npar), UNSCALED estimation getCoefficientsCovariance() in the regression quadratic form; preadjustment add never enters the SE path; log answers LogNormal.stdev(rawf, rawse)"
+  },
+  "native": {
+    "library": "libkalos at this slice (see git ledger docs/item21-roadmap.md)",
+    "blas": "OpenBLAS 0.3.34 (pinned tree, tmp_opencode/openblas)",
+    "compiler": "g++ 13.3.0 -O3 -DNDEBUG -ffp-contract=off",
+    "threads": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 KALOS_NUM_THREADS=1, nice -n 10"
+  },
+  "corpora": {
+    "td1-corpora.txt": "sha256:95d9b09df8d118b84dcae3a4c4f22c87c13e2d5b75ce5ca233f7c8ef3d0576f6 (clean/tdeff, ../calendar-detection/drivers/)",
+    "air": "embedded kAir array (144 obs, byte-identical to Td1Probe/EaProbe)"
+  },
+  "capture": {
+    "cells": 21,
+    "qualified": ["rsa3/air", "td2noe/tdeff", "td2noe/air", "td7noe/tdeff", "td2noadj/air", "rsa4/tdeff", "rsa5c/air", "eonotd/air"],
+    "doubles": "run1 == run2 byte-identical both sides",
+    "horizons": [1, 7, 12],
+    "budgets": {"standard": "1e-12 (achieved worst 1.154e-13)", "illcond (2,2,1)(0,1,1) tdeff shape": "5e-12 (achieved 4.033e-12, all SE inputs bit-equal, see README)"}
+  }
+}

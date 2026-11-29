@@ -1,0 +1,17 @@
+case                                   head
+RATIO-BASE                             head
+d2-arma12                           0.191563
+leadgap-airline-x                   3.589852
+nearni-airline                      3.376184
+nearur-airline                      3.468322
+real-airline-gaps-x                 8.283308
+real-airline-noreg                  3.428067
+real-airline-redundant-x            3.479219
+real-airline-x                      3.303120
+real-airline-zerocol-x              3.329903
+slow-seasonal                       3.612440
+syn-airline12                       3.613984
+syn-airline4                        0.576083
+syn-mixed4                          0.435389
+syn-stat-arma21                     0.081911
+syn-stat-sarma11                    1.503610

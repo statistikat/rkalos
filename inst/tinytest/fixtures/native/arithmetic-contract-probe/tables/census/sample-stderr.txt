@@ -1,0 +1,2 @@
+sink 6760.6032369282266 overflow=0
+SAMPLES 489 distinct

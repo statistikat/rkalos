@@ -1,0 +1,18 @@
+template,corpus,ordinal,jvm_evt,jvm_best,jvm_names,jvm_ll0_aicc,native_stage,native_best,native_ll0_aicc,ssq_max_ulp,aicc_max_ulp,ll0_delta,margin,state_clean,best_match,names_match,pair_status,stream_status
+rsa4,clean,1,evt10,-1,easter [1,-5045.8664591094220,eas0,-1,-5045.8664591094221,69,0,0.000e+00,2.045580,yes,yes,yes,paired,bits
+rsa4,tdeff,1,evt10,-1,easter [1,1279.6639390610958,eas0,-1,1279.6639390610958,5,0,0.000e+00,1.615059,yes,yes,yes,paired,ulp
+rsa4,tdeff,2,evt26,-1,easter [1,1208.3254339427017,round1.eas,-1,1273.5142974663054,,,,1.692218,no,yes,yes,paired,state-divergent
+rsa4,tdeff,3,evt40,-1,easter [1,1273.5151830334473,round2.eas,-1,1273.5142974663054,99388418475651,337335475353,8.856e-04,1.471186,no,yes,yes,paired,bits
+rsa4,air,1,evt10,0,easter [1,969.05775476308140,eas0,0,969.05775476308145,5,0,0.000e+00,3.777018,yes,yes,yes,paired,ulp
+rsa4,air,2,evt25,0,easter [1,977.89859521262200,round1.eas,0,977.89859521262179,7,2,2.274e-13,7.528167,yes,yes,yes,paired,ulp
+rsa5c,clean,1,evt10,-1,easter [1,-5045.8664591094220,eas0,-1,-5045.8664591094221,69,0,0.000e+00,2.045580,yes,yes,yes,paired,bits
+rsa5c,tdeff,1,evt10,-1,easter [1,707.51539272849060,eas0,-1,707.51539272848902,81,24,1.592e-12,2.087558,yes,yes,yes,paired,bits
+rsa5c,tdeff,2,evt26,0,easter [1,576.35146664148350,round1.eas,-1,553.03935273121351,,,,21.052117,no,NO,yes,paired,BEST-DIVERGENT
+rsa5c,tdeff,3,evt40,-1,easter [1,687.83870437171880,round2.eas,-1,610.0253522123628,,,,0.768981,no,yes,yes,paired,state-divergent
+rsa5c,air,1,evt10,0,easter [1,976.52791164016100,eas0,0,976.52791164016105,2,1,0.000e+00,3.958485,yes,yes,yes,paired,ulp
+rsa5c,air,2,evt25,0,easter [1,983.55724294058950,round1.eas,0,983.55724294058928,3,2,2.274e-13,7.083443,yes,yes,yes,paired,ulp
+eonotd,clean,1,evt7,-1,easter [1,-5045.8664591094220,eas0,-1,-5045.8664591094221,69,0,0.000e+00,2.045580,yes,yes,yes,paired,bits
+eonotd,tdeff,1,evt7,2,easter [1,1623.2415180644985,eas0,2,1623.2415180644985,3,0,0.000e+00,4.023057,yes,yes,yes,paired,ulp
+eonotd,tdeff,2,evt19,2,easter [1,1599.5354320921392,round1.eas,2,1599.5107815771034,2537257686240,108414111650,2.465e-02,2.347692,no,yes,yes,paired,bits
+eonotd,tdeff,3,evt30,2,easter [1,1599.5354320921392,round2.eas,2,1599.5107815771034,2537257686240,108414111650,2.465e-02,2.347692,no,yes,yes,paired,bits
+eonotd,air,1,evt7,0,easter [1,987.38457216768920,eas0,0,987.38457216768916,7,0,0.000e+00,1.765117,yes,yes,yes,paired,ulp

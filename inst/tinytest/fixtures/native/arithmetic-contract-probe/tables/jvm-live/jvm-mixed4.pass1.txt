@@ -1,0 +1,11 @@
+CASE jvm-mixed4 n=91 nx=0 nmissing=0 orders=(0,1,0)(1,1,1) arma=AR = 1.00000 - 0.300000 B^4; MA = 1.00000 - 0.500000 B^4; var =1.0 innovvar=1.0000000000000000
+TIMING acf-build-ns=4159203 acf-values-ns=2174989 acf-dim=5
+TIMING eval=0 prepare-ns=44048 apply-ns=400121 apply-calls=1 det-ns=1003 other-ns=1645478 total-ns=2090650
+TIMING eval=1 prepare-ns=24431 apply-ns=106611 apply-calls=1 det-ns=367 other-ns=35829 total-ns=167238
+TIMING eval=2 prepare-ns=16120 apply-ns=102027 apply-calls=1 det-ns=367 other-ns=23566 total-ns=142080
+TIMING eval=3 prepare-ns=12274 apply-ns=88033 apply-calls=1 det-ns=314 other-ns=20614 total-ns=121235
+TIMING eval=4 prepare-ns=9560 apply-ns=107188 apply-calls=1 det-ns=328 other-ns=27483 total-ns=144559
+MACHINE dim=5 steadyPos=90 n=91 h0=1.0439560439560440 C0=0.0000000000000000 0.0000000000000000 0.0000000000000000 -0.18681318681318680 0.0000000000000000 
+LL ssq=88.681391164984390 ldet=0.22781957170988498 loglik=-128.0629870414
+TIMING eval=5 prepare-ns=9852 apply-ns=133696 apply-calls=1 det-ns=364 other-ns=27865 total-ns=171777
+FULLCOMPUTER ll=-128.0629870414 ssq=88.681391164984390 nobs=91

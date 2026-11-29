@@ -1,0 +1,36 @@
+specinfo rsa5c air n=144
+status available
+chain init r0 curva=3.8898377639404154 pcr=0.94999999999999996 n=144
+chain transformation r0 log_chosen=1 aicc_level=1009.3433760655456 aicc_log=976.52740111970922
+chain atd0 r0 best=1 changed=0 preadjust=1
+chain eas0 r0 best=0 changed=1 duration=1
+chain meantest0 r0 cval=1.96 tstat=-0.18643705158753993 mean_after=0 changed=0
+chain outliers0 r0 cv=3.8898377639404154 changed=1 n_outliers=1 rounds=1
+chain accept0 r0 plbox0=0.77708069887059472 rvr0=0.030049215929977745 rtval0=0.071925197290029705 accepted=1 acc[rtval=0.071925197290029705 rvr=0.030049215929977745 lb_p=0.22291930112940528 accepted=1]
+chain round1.refine r1 p=0 q=0 bp=0 bq=1 d=1 bd=1 mean=1 changed=1 fallback=0
+chain round1.atd r1 best=1 changed=0 preadjust=1
+chain round1.eas r1 best=0 changed=1 duration=1
+chain round1.outliers r1 cv=3.8898377639404154 changed=1 n_outliers=1 rounds=1
+chain round1.pass2 r1 filter=1 plbox=0.77708069887059472 plbox0=0.77708069887059472 rvr=0.030058792534215211 rtval=0.23230951256386881 pcr_after=0.97499999999999998 loop_after=2 curva_after=3.8898377639404154 continue_round=1 p2[filter=1 plbox=0.77708069887059472 plbox0=0.77708069887059472 pcr=0.97499999999999998 cont=1]
+chain round1.regtest r1 mean_cutoff=1 changed=0 mean_after=0 removed=[0,0,0] tstats=[-0.479,-2.0637,-0.326406,-1.49287,1.30493,0.778654,2.43887,5.41441]
+chain round1.unitroots r1 regular_count=0 seasonal_count=0 regular_fired=0 seasonal_fired=0 regular_margin=nan seasonal_margin=nan p_after=0 d_after=1 bp_after=0 bd_after=1
+chain round1.matest r1 scanned=1 abs_theta_at_1=0.96006381342140545 fired=0 q_after=1 d_after=1 mean_set=0
+chain round1.meanrule r1 rtval0=0.071925197290029705 mean_added=0
+chain round1.cascade r1 status=1 status=0
+chain final r0 p=0 q=0 bp=0 bq=1 d=1 bd=1 mean=0 log=1 n_outliers=1 log_likelihood=271.47005825324169 aicc=949.48174543384789
+scan outliers0 pos28 type0 t=4.2388498470671108 beyond=1
+scan outliers0 pos61 type0 t=-3.3991668344576018 beyond=0
+ostop outliers0 below_cv
+scan round1.outliers pos28 type0 t=4.8185774281753675 beyond=1
+scan round1.outliers pos61 type0 t=-3.5134812452355373 beyond=0
+ostop round1.outliers below_cv
+det ATD best=1 names=[no td, td7] ll[0] n=144 eff=131 np=3 ssq=0.17661270639760446 aicc=987.38457216768916 ll[1] n=144 eff=131 np=9 ssq=0.1468400193810632 aicc=976.52791164016105
+det EAS best=0 names=[easter [1], easter [8], easter [15]] ll0 n=144 eff=131 np=9 ssq=0.1468400193810632 aicc=976.52791164016105 ll[0] n=144 eff=131 np=10 ssq=0.1403559112056213 aicc=972.5694267199201 ll[1] n=144 eff=131 np=10 ssq=0.14156018035066004 aicc=973.80128227135151 ll[2] n=144 eff=131 np=10 ssq=0.14260199027722537 aicc=974.94761877915664
+det ATD best=1 names=[no td, td7] ll[0] n=144 eff=131 np=4 ssq=0.19146717627607882 aicc=1000.3722356625286 ll[1] n=144 eff=131 np=10 ssq=0.14423342403719874 aicc=976.47379975002661
+det EAS best=0 names=[easter [1], easter [8], easter [15]] ll0 n=144 eff=131 np=9 ssq=0.15418450074426704 aicc=983.55724294058928 ll[0] n=144 eff=131 np=10 ssq=0.14423342403719874 aicc=976.47379975002661 ll[1] n=144 eff=131 np=10 ssq=0.1457708987207367 aicc=978.00073101570729 ll[2] n=144 eff=131 np=10 ssq=0.14839474761639804 aicc=980.6949309086616
+fact log=1 mean=0 orders 0 1 0 0 1 1
+fact ll=271.47005825324169 aicc=949.48174543384789 eff=131
+landed mean=0 td td td td td td easter AO (1951-05-01)
+auto_calendar preadjust=1 -0.001526893736837065 -0.0076772223666354738 -0.0011253234353730693 -0.0053500062063202335 0.0046758288747703282 0.0030245520135536962 0.017999329551079368
+var AO (1951-05-01) 0.10925782875490953
+fit_status available

@@ -130,6 +130,19 @@ std::vector<double> observation_loading(const std::vector<double>& z, const Basi
     return result;
 }
 
+// vbuf adoption (maintainer ruling 2026-11-29, arithmetic-contract probe
+// dossier tmp_opencode/m26-perf/ARITHMETIC-CONTRACT-PROBE-2026-11-29.md
+// option 1): same terms and order into a persistent caller buffer.
+void observation_loading_into(const std::vector<double>& z, const Basis& basis,
+                              std::vector<double>& out) {
+    out.assign(basis.columns, 0);
+    for (std::size_t j = 0; j < basis.columns; ++j) {
+        long double value = 0;
+        for (std::size_t i = 0; i < basis.rows; ++i) value += static_cast<long double>(z[i]) * basis(i, j);
+        out[j] = checked(value);
+    }
+}
+
 Basis propagate(const DenseMatrix& transition, const Basis& basis,
                  const std::vector<double>& z, bool observation_processed) {
     Basis result{basis.rows, basis.columns, std::vector<double>(basis.values.size(), 0)};
@@ -467,6 +480,19 @@ DiffuseLikelihood filter(const MaskedSeries& series, const DiffuseStateSpace& mo
     // state adds) are NOT shipped: the ring/frame/rank witnesses run at every
     // step and the state-add loop keeps its m-long form.
     std::vector<double> d4_pz, d4_state_scratch, d4_gain_r;
+    // vbuf adoption (ruling 2026-11-29, deviation from the probe tree,
+    // measured): the persistent diffuse-loading and full-path projected-
+    // loading buffers replace their per-step acquisitions (each is zeroed or
+    // reassigned in full every step, so buffer reuse carries no stale bits).
+    // The probe's persistent GAIN buffer is NOT shipped: the m = 2 k = 0
+    // shape regressed 30% under it (interleaved bisect lane,
+    // tmp_opencode/m27-vbuf/tables/lane-ab-bisect.txt — hoisting the gain
+    // defeats the noalias treatment of the per-step vector while the per-step
+    // acquisition it replaces is already invisible at the QR shapes, where
+    // the retained buffers carry the whole measured win: 0.852x with vs
+    // 0.854x without).
+    std::vector<double> vbuf_w;
+    std::vector<double> vbuf_pz_full;
     bool d4_block_state = false;
     // Item-30 option (ii) gate (structure-aware dense k = 0 steps; helper
     // comments above carry the scope note and the exactness argument). The
@@ -537,18 +563,20 @@ DiffuseLikelihood filter(const MaskedSeries& series, const DiffuseStateSpace& mo
             // terms omitted in place. pz is padded with exact zeros, keeping
             // the m-wide gain, state and gain-history sums in their original
             // term order (zeros appended at the certified positions).
-            auto projected = finite_factor->observation(d4_observation, model.observation_variance, interrupt);
-            // Case E4: the r-wide loading moves out directly; the gain
-            // division below reads it (case E3), so the m-wide zero
-            // padding and its copy — which only re-created exact +0
-            // entries at the certified positions — are not computed.
-            d4_pz = std::move(projected.pz);
-            finite_f = projected.variance;
+            // vbuf adoption (ruling 2026-11-29): write the r-wide loading
+            // directly into d4_pz. Case E4's exactness argument stands
+            // unchanged — the r-wide loading is what the gain division reads
+            // (case E3) and no m-wide zero padding is computed; the direct
+            // write additionally removes the r-wide move-out allocation.
+            finite_factor->observation_into(d4_observation, model.observation_variance,
+                                            finite_f, d4_pz, interrupt);
             ++d4_certified_steps;
         } else if (finite_factor) {
-            auto projected = finite_factor->observation(model.observation, model.observation_variance, interrupt);
-            pz = std::move(projected.pz);
-            finite_f = projected.variance;
+            // vbuf adoption (ruling 2026-11-29): write into the persistent
+            // full-path buffer and hand pz its (bit-equal) contents.
+            finite_factor->observation_into(model.observation, model.observation_variance,
+                                            finite_f, vbuf_pz_full, interrupt);
+            pz = vbuf_pz_full;
         } else if (k0_structural) {
             struct_observation(p, model.observation_variance, pz, finite_f);
         } else {
@@ -557,7 +585,8 @@ DiffuseLikelihood filter(const MaskedSeries& series, const DiffuseStateSpace& mo
         }
         finite_variances[t] = checked(finite_f);
         if (finite_variances[t] < 0) throw std::runtime_error("negative finite innovation variance: diffuse arithmetic is numerically unresolved");
-        auto w = observation_loading(model.observation, basis);
+        observation_loading_into(model.observation, basis, vbuf_w);  // vbuf adoption (ruling 2026-11-29)
+        auto& w = vbuf_w;
         double w_norm = norm(w);
         // An observed update makes Z B_post = 0 exactly. T=cI preserves this
         // identity through any number of missing periods. Only the exact

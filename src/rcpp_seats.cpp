@@ -106,6 +106,11 @@ Rcpp::List native_seats_from_tramo(const Rcpp::List& spec, const Rcpp::List& cal
     }
     const auto result = kalos::run_tramo_seats_pipeline(fit, spec["backcast"], spec["forecast"]);
     return Rcpp::List::create(Rcpp::_["status"] = result.extraction.fact("status"),
+        // Effective-horizon echo pair, mirroring the X-13 automatic envelope
+        // (src/rcpp_x13_automatic.cpp:287-288): the converted month counts the
+        // SEATS kernel actually ran; fail-closed 0/0 whenever no extraction ran.
+        Rcpp::_["effective_backcast"] = result.effective_backcast,
+        Rcpp::_["effective_forecast"] = result.effective_forecast,
         Rcpp::_["initial"] = component_table(result.extraction.initial_components()),
         Rcpp::_["final"] = component_table(result.extraction.final_components()),
         Rcpp::_["merged"] = component_table(result.finals));
@@ -125,6 +130,10 @@ Rcpp::List native_tramoseats_rsa0(const std::vector<double>& series, int year, i
         static_cast<double>(fitted.residuals.start_year), fitted.residuals.start_month);
     return Rcpp::List::create(
         Rcpp::_["status"] = decomposition.extraction.fact("status"),
+        // Effective-horizon echo pair (see .native_seats_from_tramo): the
+        // decomposition pipeline's own month counts, fail-closed 0/0.
+        Rcpp::_["effective_backcast"] = decomposition.effective_backcast,
+        Rcpp::_["effective_forecast"] = decomposition.effective_forecast,
         Rcpp::_["residuals"] = residuals,
         Rcpp::_["diagnostics"] = wrap_si_diagnostics(kalos::seats_si_seasonality(
             decomposition.extraction.final_components(), 12, model.log)),
@@ -159,6 +168,11 @@ Rcpp::List wrap_automatic_seats(const kalos::tramo_seats_automatic_result& fit,
     result["series_forecast_stdev_status"] = errors.status;
     result["series_forecast_stdev"] = errors.standard_errors;
     result["status"] = decomposition.extraction.fact("status");
+    // Effective-horizon echo pair (see .native_seats_from_tramo): the
+    // decomposition pipeline's own month counts, fail-closed 0/0; served on
+    // the RSA1/RSA3/RSAfull envelopes from this shared wrapper.
+    result["effective_backcast"] = decomposition.effective_backcast;
+    result["effective_forecast"] = decomposition.effective_forecast;
     result["model_changed"] = decomposition.extraction.model_changed;
     result["initial"] = component_table(decomposition.extraction.initial_components());
     result["final"] = component_table(decomposition.extraction.final_components());

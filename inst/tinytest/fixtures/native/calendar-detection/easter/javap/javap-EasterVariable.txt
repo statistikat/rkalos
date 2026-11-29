@@ -1,0 +1,167 @@
+Compiled from "EasterVariable.java"
+public final class jdplus.toolkit.base.api.timeseries.regression.EasterVariable implements jdplus.toolkit.base.api.timeseries.regression.IEasterVariable,jdplus.toolkit.base.api.timeseries.regression.ISystemVariable {
+  private final int duration;
+
+  private final int endPosition;
+
+  private final jdplus.toolkit.base.api.timeseries.regression.EasterVariable$Correction meanCorrection;
+
+  public static jdplus.toolkit.base.api.timeseries.regression.EasterVariable$Builder builder();
+    Code:
+       0: new           #1                  // class jdplus/toolkit/base/api/timeseries/regression/EasterVariable$Builder
+       3: dup
+       4: invokespecial #3                  // Method jdplus/toolkit/base/api/timeseries/regression/EasterVariable$Builder."<init>":()V
+       7: areturn
+
+  public <D extends jdplus.toolkit.base.api.timeseries.TimeSeriesDomain<?>> java.lang.String description(D);
+    Code:
+       0: new           #7                  // class java/lang/StringBuilder
+       3: dup
+       4: invokespecial #9                  // Method java/lang/StringBuilder."<init>":()V
+       7: astore_2
+       8: aload_2
+       9: ldc           #10                 // String easter
+      11: invokevirtual #12                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      14: ldc           #16                 // String  [
+      16: invokevirtual #12                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      19: aload_0
+      20: getfield      #18                 // Field duration:I
+      23: invokevirtual #24                 // Method java/lang/StringBuilder.append:(I)Ljava/lang/StringBuilder;
+      26: bipush        93
+      28: invokevirtual #27                 // Method java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;
+      31: pop
+      32: aload_2
+      33: invokevirtual #30                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      36: areturn
+
+  public int getDuration();
+    Code:
+       0: aload_0
+       1: getfield      #18                 // Field duration:I
+       4: ireturn
+
+  public int getEndPosition();
+    Code:
+       0: aload_0
+       1: getfield      #34                 // Field endPosition:I
+       4: ireturn
+
+  public jdplus.toolkit.base.api.timeseries.regression.EasterVariable$Correction getMeanCorrection();
+    Code:
+       0: aload_0
+       1: getfield      #37                 // Field meanCorrection:Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+       4: areturn
+
+  public boolean equals(java.lang.Object);
+    Code:
+       0: aload_1
+       1: aload_0
+       2: if_acmpne     7
+       5: iconst_1
+       6: ireturn
+       7: aload_1
+       8: instanceof    #19                 // class jdplus/toolkit/base/api/timeseries/regression/EasterVariable
+      11: ifne          16
+      14: iconst_0
+      15: ireturn
+      16: aload_1
+      17: checkcast     #19                 // class jdplus/toolkit/base/api/timeseries/regression/EasterVariable
+      20: astore_2
+      21: aload_0
+      22: invokevirtual #41                 // Method getDuration:()I
+      25: aload_2
+      26: invokevirtual #41                 // Method getDuration:()I
+      29: if_icmpeq     34
+      32: iconst_0
+      33: ireturn
+      34: aload_0
+      35: invokevirtual #45                 // Method getEndPosition:()I
+      38: aload_2
+      39: invokevirtual #45                 // Method getEndPosition:()I
+      42: if_icmpeq     47
+      45: iconst_0
+      46: ireturn
+      47: aload_0
+      48: invokevirtual #48                 // Method getMeanCorrection:()Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+      51: astore_3
+      52: aload_2
+      53: invokevirtual #48                 // Method getMeanCorrection:()Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+      56: astore        4
+      58: aload_3
+      59: ifnonnull     70
+      62: aload         4
+      64: ifnull        81
+      67: goto          79
+      70: aload_3
+      71: aload         4
+      73: invokevirtual #52                 // Method java/lang/Object.equals:(Ljava/lang/Object;)Z
+      76: ifne          81
+      79: iconst_0
+      80: ireturn
+      81: iconst_1
+      82: ireturn
+
+  public int hashCode();
+    Code:
+       0: bipush        59
+       2: istore_1
+       3: iconst_1
+       4: istore_2
+       5: iload_2
+       6: bipush        59
+       8: imul
+       9: aload_0
+      10: invokevirtual #41                 // Method getDuration:()I
+      13: iadd
+      14: istore_2
+      15: iload_2
+      16: bipush        59
+      18: imul
+      19: aload_0
+      20: invokevirtual #45                 // Method getEndPosition:()I
+      23: iadd
+      24: istore_2
+      25: aload_0
+      26: invokevirtual #48                 // Method getMeanCorrection:()Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+      29: astore_3
+      30: iload_2
+      31: bipush        59
+      33: imul
+      34: aload_3
+      35: ifnonnull     43
+      38: bipush        43
+      40: goto          47
+      43: aload_3
+      44: invokevirtual #58                 // Method java/lang/Object.hashCode:()I
+      47: iadd
+      48: istore_2
+      49: iload_2
+      50: ireturn
+
+  public java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokevirtual #41                 // Method getDuration:()I
+       4: aload_0
+       5: invokevirtual #45                 // Method getEndPosition:()I
+       8: aload_0
+       9: invokevirtual #48                 // Method getMeanCorrection:()Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+      12: invokestatic  #61                 // Method java/lang/String.valueOf:(Ljava/lang/Object;)Ljava/lang/String;
+      15: invokedynamic #67,  0             // InvokeDynamic #0:makeConcatWithConstants:(IILjava/lang/String;)Ljava/lang/String;
+      20: areturn
+
+  private jdplus.toolkit.base.api.timeseries.regression.EasterVariable(int, int, jdplus.toolkit.base.api.timeseries.regression.EasterVariable$Correction);
+    Code:
+       0: aload_0
+       1: invokespecial #71                 // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: iload_1
+       6: putfield      #18                 // Field duration:I
+       9: aload_0
+      10: iload_2
+      11: putfield      #34                 // Field endPosition:I
+      14: aload_0
+      15: aload_3
+      16: putfield      #37                 // Field meanCorrection:Ljdplus/toolkit/base/api/timeseries/regression/EasterVariable$Correction;
+      19: return
+}

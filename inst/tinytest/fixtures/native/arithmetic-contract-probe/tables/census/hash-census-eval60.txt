@@ -1,0 +1,63 @@
+total dgeqrf real calls: 223860
+m= 10 n=  5: calls=60 distinct=1 repeats=59
+            repeat distances (first 10): dist 197: 59
+m= 11 n= 10: calls=600 distinct=10 repeats=590
+            repeat distances (first 10): dist 197: 590
+m= 11 n=  6: calls=60 distinct=1 repeats=59
+            repeat distances (first 10): dist 197: 59
+m= 12 n= 11: calls=600 distinct=10 repeats=590
+            repeat distances (first 10): dist 197: 590
+m= 13 n=  1: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n= 10: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n= 11: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n= 12: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n= 13: calls=600 distinct=1 repeats=599
+            repeat distances (first 10): dist 295: 60, dist 296: 59, dist 301: 359, dist 325: 119, dist 17701: 1, dist 23965: 1
+m= 13 n=  2: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  3: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  4: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  5: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  6: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  7: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  8: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 13 n=  9: calls=600 distinct=3 repeats=597
+            repeat distances (first 10): dist 295: 59, dist 296: 59, dist 301: 358, dist 325: 118, dist 17701: 1, dist 18001: 1, dist 23965: 1
+m= 15 n= 14: calls=143220 distinct=1343 repeats=141877
+            repeat distances (first 10): dist 296: 14809, dist 301: 93177, dist 325: 33630, dist 18001: 261
+m=  2 n=  1: calls=60 distinct=1 repeats=59
+            repeat distances (first 10): dist 290: 59
+m=  2 n=  2: calls=60 distinct=1 repeats=59
+            repeat distances (first 10): dist 290: 59
+m= 27 n= 14: calls=540 distinct=5 repeats=535
+            repeat distances (first 10): dist 296: 59, dist 301: 357, dist 325: 118, dist 18001: 1
+m= 28 n= 27: calls=31260 distinct=415 repeats=30845
+            repeat distances (first 10): dist 295: 16638, dist 296: 1829, dist 301: 9282, dist 325: 3068, dist 18001: 26, dist 152575: 2
+m=  3 n=  2: calls=16980 distinct=283 repeats=16697
+            repeat distances (first 10): dist 290: 16697
+m=  4 n=  2: calls=60 distinct=1 repeats=59
+            repeat distances (first 10): dist 290: 59
+m=  5 n=  1: calls=120 distinct=1 repeats=119
+            repeat distances (first 10): dist 197: 119
+m=  5 n=  2: calls=120 distinct=1 repeats=119
+            repeat distances (first 10): dist 197: 119
+m=  5 n=  3: calls=120 distinct=1 repeats=119
+            repeat distances (first 10): dist 197: 119
+m=  5 n=  4: calls=360 distinct=5 repeats=355
+            repeat distances (first 10): dist 197: 119, dist 290: 236
+m=  5 n=  5: calls=120 distinct=1 repeats=119
+            repeat distances (first 10): dist 197: 119
+m=  6 n=  5: calls=10860 distinct=181 repeats=10679
+            repeat distances (first 10): dist 197: 10679
+m=  7 n=  6: calls=10860 distinct=181 repeats=10679
+            repeat distances (first 10): dist 197: 10679

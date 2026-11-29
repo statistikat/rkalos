@@ -1,0 +1,56 @@
+specinfo rsa5c tdeff n=156
+status available
+chain init r0 curva=3.9065021308021848 pcr=0.94999999999999996 n=156
+chain transformation r0 log_chosen=1 aicc_level=1336.6934622268509 aicc_log=707.51509342681618
+chain atd0 r0 best=1 changed=0 preadjust=1
+chain eas0 r0 best=-1 changed=0 duration=0
+chain meantest0 r0 cval=1.96 tstat=-6.6539957835880807 mean_after=1 changed=1
+chain outliers0 r0 cv=3.9065021308021848 changed=1 n_outliers=3 rounds=3
+chain accept0 r0 plbox0=0.99999999999488109 rvr0=0.0014539614422909505 rtval0=0.24677562348755516 accepted=0 acc[rtval=0.24677562348755516 rvr=0.0014539614422909505 lb_p=5.1189052996392093e-12 accepted=0]
+chain round1.refine r1 p=1 q=2 bp=1 bq=1 d=2 bd=1 mean=1 changed=1 fallback=0
+chain round1.atd r1 best=1 changed=0 preadjust=1
+chain round1.eas r1 best=-1 changed=0 duration=0
+chain round1.outliers r1 cv=3.9065021308021848 changed=0 n_outliers=0 rounds=0
+chain round1.pass2 r1 filter=0 plbox=1 plbox0=1 rvr=0.00097986980963613349 rtval=-0.14790654980246778 pcr_after=0.97499999999999998 loop_after=2 curva_after=3.3484192363957845 continue_round=0 p2[filter=0 plbox=1 plbox0=1 pcr=0.97499999999999998 cont=0]
+chain round2.refine r2 p=1 q=2 bp=1 bq=1 d=1 bd=1 mean=1 changed=1 fallback=0
+chain round2.atd r2 best=1 changed=0 preadjust=1
+chain round2.eas r2 best=-1 changed=0 duration=0
+chain round2.outliers r2 cv=3.3484192363957845 changed=0 n_outliers=0 rounds=0
+chain round2.pass2 r2 filter=0 plbox=0.99999999999999989 plbox0=0.99999999999999989 rvr=0.0013403386133439938 rtval=2.522242949610606 pcr_after=0.98999999999999999 loop_after=3 curva_after=3.9065021308021848 continue_round=0 p2[filter=0 plbox=0.99999999999999989 plbox0=0.99999999999999989 pcr=0.98999999999999999 cont=0]
+chain round3.outliers r3 cv=3.9065021308021848 changed=0 n_outliers=0 rounds=0
+chain round3.accept r3 plbox0=1 rvr0=0.0011752007814399674 rtval0=0.76875113369581649 accepted=0 acc[rtval=0.76875113369581649 rvr=0.0011752007814399674 lb_p=0 accepted=0]
+chain round3.regtest r3 mean_cutoff=1 changed=0 mean_after=1 removed=[0] tstats=[-4.92989,89.9665,164.891,38.0194,208.127,-18.3824,-249.165]
+chain round3.meantest r3 cval=1.6000000000000001 tstat=6.6807843374984754 mean_after=1 changed=0
+chain round3.outliers r3 cv=3.9065021308021848 changed=0 n_outliers=0 rounds=0
+chain round3.accept r3 plbox0=0.99999999999999423 rvr0=0.0010680259340659403 rtval0=0.50309752664077378 accepted=0 acc[rtval=0.50309752664077378 rvr=0.0010680259340659403 lb_p=5.773159728050814e-15 accepted=0]
+chain round3.unitroots r3 regular_count=1 seasonal_count=0 regular_fired=1 seasonal_fired=0 regular_margin=0.04893014425478559 seasonal_margin=nan p_after=2 d_after=2 bp_after=0 bd_after=1
+chain round3.matest r3 scanned=1 abs_theta_at_1=0.34877747756915323 fired=0 q_after=1 d_after=2 mean_set=0
+chain round3.unitroots r3 regular_count=0 seasonal_count=0 regular_fired=0 seasonal_fired=0 regular_margin=nan seasonal_margin=nan p_after=2 d_after=2 bp_after=0 bd_after=1
+chain round3.matest r3 scanned=1 abs_theta_at_1=0.34877747756915323 fired=0 q_after=1 d_after=2 mean_set=0
+chain round3.meanrule r3 rtval0=0.50309752664077378 mean_added=0
+chain round3.cascade r3 status=0
+chain final r0 p=2 q=1 bp=0 bq=1 d=2 bd=1 mean=1 log=1 n_outliers=0 log_likelihood=753.77086129492818 aicc=569.49110286563484
+scan outliers0 pos5 type1 t=4.7576875797821563 beyond=1
+scan outliers0 pos0 type2 t=-4.0764502990712392 beyond=1
+scan outliers0 pos79 type2 t=3.9690092551104423 beyond=1
+scan outliers0 pos13 type1 t=3.21827104617191 beyond=0
+ostop outliers0 below_cv
+scan round1.outliers pos5 type1 t=3.1865049762444722 beyond=0
+ostop round1.outliers below_cv
+scan round2.outliers pos5 type2 t=2.8532536609349526 beyond=0
+ostop round2.outliers below_cv
+scan round3.outliers pos17 type0 t=-2.9877062110706367 beyond=0
+ostop round3.outliers below_cv
+scan round3.outliers pos17 type0 t=-3.119590728506247 beyond=0
+ostop round3.outliers below_cv
+det ATD best=1 names=[no td, td7] ll[0] n=156 eff=143 np=3 ssq=0.37294638937392116 aicc=1627.3301150509885 ll[1] n=156 eff=143 np=9 ssq=0.00053640426572688514 aicc=707.51539272848902
+det EAS best=-1 names=[easter [1], easter [8], easter [15]] ll0 n=156 eff=143 np=9 ssq=0.00053640426572688514 aicc=707.51539272848902 ll[0] n=156 eff=143 np=10 ssq=0.00053643303690986449 aicc=709.82507621642492 ll[1] n=156 eff=143 np=10 ssq=0.00053547530602300001 aicc=709.64944748958771 ll[2] n=156 eff=143 np=10 ssq=0.00053532582456009177 aicc=709.60295113764585
+det ATD best=1 names=[no td, td7] ll[0] n=156 eff=142 np=7 ssq=0.16836607400744141 aicc=1546.083011063507 ll[1] n=156 eff=142 np=13 ssq=0.00014610337930802913 aicc=553.03935273121351
+det EAS best=-1 names=[easter [1], easter [8], easter [15]] ll0 n=156 eff=142 np=13 ssq=0.00014610337930802913 aicc=553.03935273121351 ll[0] n=156 eff=142 np=14 ssq=0.00014590911054246426 aicc=555.29995208511957 ll[1] n=156 eff=142 np=14 ssq=0.00014581555187067292 aicc=555.17387136039326 ll[2] n=156 eff=142 np=14 ssq=0.00014549200169148674 aicc=555.01550938794765
+det ATD best=1 names=[no td, td7] ll[0] n=156 eff=143 np=7 ssq=0.18331371976521413 aicc=1536.0661584614543 ll[1] n=156 eff=143 np=13 ssq=0.00024948464300962863 aicc=610.0253522123628
+det EAS best=-1 names=[easter [1], easter [8], easter [15]] ll0 n=156 eff=143 np=13 ssq=0.00024948464300962863 aicc=610.0253522123628 ll[0] n=156 eff=143 np=14 ssq=0.0002497454387564808 aicc=612.1479440493672 ll[1] n=156 eff=143 np=14 ssq=0.00024887151913134475 aicc=611.66061718786455 ll[2] n=156 eff=143 np=14 ssq=0.00024873790392599489 aicc=611.64223205220787
+fact log=1 mean=1 orders 2 2 1 0 1 1
+fact ll=753.77086129492818 aicc=569.49110286563484 eff=142
+landed mean=1 td td td td td td
+auto_calendar preadjust=1 0.012312797811156311 0.023159410260871451 0.005440491649921891 0.028611125204624169 -0.0025848504060627621 -0.033641291524264809
+fit_status available

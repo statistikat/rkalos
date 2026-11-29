@@ -1,0 +1,49 @@
+specinfo rsa5c td=TD7 lp=LeapYear test=Remove autoAdjust=true automatic=false easterSpec=Easter/Add/8 fn=Auto aicdiff=0.0000000000000000
+coremap rsa5c easter -> TEST_ADD battery candidates [1, 8, 15] (the flag alone maps to the Add battery; the Remove shape's spec-carried column is out of the 21-I stage-2 scope)
+evt 1 push 0 regarimadet -
+evt 2 push 1 automatic model identificationdet -
+evt 3 push 2 log-level testdet -
+evt 4 info 3 -det obj AICC on logs=976.527; AICC on levels=1009.34; (AICC-preference)=-2.00000)
+evt 5 pop 2 -det -
+evt 6 push 2 automatic trading days selectiondet -
+evt 7 info 3 -det ATD names=[no td, td7] best=1 ll[0] n=144 eff=131 np=3 ssq=0.17661270639760457 bic2=-3.6241781744096060 bicc=-6.5345628729614190 aicc=987.38457216768920 ll[1] n=144 eff=131 np=9 ssq=0.14684001938106322 bic2=-3.5852782012504703 bicc=-6.4958869376310880 aicc=976.52791164016100
+evt 8 pop 2 -det -
+evt 9 push 2 automatic easter selectiondet -
+evt 10 info 3 -det EAS names=[easter [1], easter [8], easter [15]] best=0 ll0 n=144 eff=131 np=9 ssq=0.14684001938106322 bic2=-3.5852782012504703 bicc=-6.4958869376310880 aicc=976.52791164016100 ll[0] n=144 eff=131 np=10 ssq=0.14035591120562130 bic2=-3.5961867327358754 bicc=-6.5038339619810900 aicc=972.56942671992010 ll[1] n=144 eff=131 np=10 ssq=0.14156018035065998 bic2=-3.5867832552440335 bicc=-6.4952904520061500 aicc=973.80128227135140 ll[2] n=144 eff=131 np=10 ssq=0.14260199027722530 bic2=-3.5780325948791070 bicc=-6.4879579165592590 aicc=974.94761877915680
+evt 11 pop 2 -det -
+evt 12 push 2 mean correctiondet -
+evt 13 pop 2 -det -
+evt 14 push 2 outliers selectiondet -
+evt 15 info 3 -det obj IOutliersDetectionModule.Info(types=[AO, LS, TC], outliers=[[28, 0]], va=3.8898377639404154)
+evt 16 pop 2 -det -
+evt 17 push 2 automatic arima selectiondet -
+evt 18 info 3 -det obj jdplus.toolkit.base.core.regsarima.regular.IDifferencingModule$Info@411f53a0
+evt 19 info 3 -det obj ArmaModule.CInfo(models=[jdplus.x13.base.core.x13.regarima.ArmaModule$RegArmaBic@557caf28, jdplus.x13.base.core.x13.regarima.ArmaModule$RegArmaBic@408d971b, jdplus.x13.base.core.x13.regarima.ArmaModule$RegArmaBic@6c6cb480, jdplus.x13.base.core.x13.regarima.ArmaModule$RegArmaBic@3c46e67a, jdplus.x13.base.core.x13.regarima.ArmaModule$RegArmaBic@c730b35], selection=(0,0)(0,1))
+evt 20 pop 2 -det -
+evt 21 push 2 automatic trading days selectiondet -
+evt 22 info 3 -det ATD names=[no td, td7] best=1 ll[0] n=144 eff=131 np=4 ssq=0.19146717627607862 bic2=-3.5040684272452330 bicc=-6.4165904712859000 aicc=1000.3722356625286 ll[1] n=144 eff=131 np=10 ssq=0.14423342403719874 bic2=-3.5663823584602530 bicc=-6.4765823940738610 aicc=976.47379975002660
+evt 23 pop 2 -det -
+evt 24 push 2 automatic easter selectiondet -
+evt 25 info 3 -det EAS names=[easter [1], easter [8], easter [15]] best=0 ll0 n=144 eff=131 np=9 ssq=0.15418450074426710 bic2=-3.5316191836899480 bicc=-6.4470806861500890 aicc=983.55724294058950 ll[0] n=144 eff=131 np=10 ssq=0.14423342403719874 bic2=-3.5663823584602530 bicc=-6.4765823940738610 aicc=976.47379975002660 ll[1] n=144 eff=131 np=10 ssq=0.14577089872073670 bic2=-3.5547263946000953 bicc=-6.4659791791044340 aicc=978.00073101570730 ll[2] n=144 eff=131 np=10 ssq=0.14839474761639795 bic2=-3.5341599832034976 bicc=-6.4481394448189280 aicc=980.69493090866160
+evt 26 pop 2 -det -
+evt 27 push 2 outliers selectiondet -
+evt 28 info 3 -det obj IOutliersDetectionModule.Info(types=[AO, LS, TC], outliers=[[28, 0]], va=3.8898377639404154)
+evt 29 pop 2 -det -
+evt 30 push 2 full estimationdet -
+evt 31 info 3 -det obj (0,1,0)(0,1,1)
+evt 32 pop 2 -det -
+evt 33 pop 1 -det -
+evt 34 pop 0 -det -
+evt 35 push 0 x11det -
+evt 36 pop 0 -det -
+timing rsa5c air elapsed_ms=630
+fact rsa5c/air log true lopTransform LeapYear
+fact rsa5c/air serieshead 112.00000000000000 118.00000000000000 132.00000000000000 129.00000000000000 121.00000000000000 135.00000000000000
+fact rsa5c/air variables 3
+var rsa5c/air 0 name=td dim=6 core=GenericTradingDaysVariable
+var rsa5c/air 1 name=easter dim=1 core=EasterVariable
+var rsa5c/air 2 name=AO (1951-05-01) dim=1 core=AdditiveOutlier
+fact rsa5c/air armapars -0.50069144332464320
+fact rsa5c/air orders 0 1 0 0 1 1
+fact rsa5c/air ll 271.47005825324170 adjll -463.82420605025726 aicc 949.48174543384790 ssq 0.11839865896086028 npar 10
+fact rsa5c/air coefs -0.0015268937368370730 -0.0076772223666354690 -0.0011253234353730663 -0.0053500062063202390 0.0046758288747703220 0.0030245520135537080 0.017999329551079368 0.10925782875490965

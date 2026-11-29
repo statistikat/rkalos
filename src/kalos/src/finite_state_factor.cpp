@@ -145,6 +145,51 @@ FiniteObservation FiniteStateFactor::observation(const std::vector<double>& z, d
     return {variance, std::move(pz)};
 }
 
+void FiniteStateFactor::observation_loading_into(const std::vector<double>& z,
+                                                 std::vector<double>& out,
+                                                 const Interrupt& interrupt) const {
+    // vbuf adoption (ruling 2026-11-29, dossier option 1): identical term
+    // order and long-double accumulation to observation_loading,
+    // pointer-local reads, caller-owned buffer. The manual i + m * j index
+    // equals the accessor's own values_.at(row + column * rows_) reading for
+    // this square factor, so every entry bit-matches.
+    const auto m = dimension();
+    if (z.size() != m) throw std::invalid_argument("finite state observation dimensions must agree");
+    for (const auto value : z) if (!std::isfinite(value)) throw std::invalid_argument("finite state observation coefficients must be finite");
+    out.assign(m, 0);
+    const auto& fv = factor_.values();
+    for (std::size_t j = 0; j < m; ++j) {
+        checkpoint(interrupt);
+        long double value = 0;
+        for (std::size_t i = 0; i < m; ++i) value += static_cast<long double>(z[i]) * fv[i + m * j];
+        out[j] = checked(value);
+    }
+}
+
+void FiniteStateFactor::observation_into(const std::vector<double>& z, double h,
+                                         long double& variance, std::vector<double>& pz,
+                                         const Interrupt& interrupt) const {
+    // vbuf adoption (ruling 2026-11-29): observation() writing its loading,
+    // variance and projected loading into caller-owned persistent buffers.
+    // The variance keeps the long-double contract-scratch binding
+    // (accumulate in long double, convert once — range contract rule 5).
+    check_variance(h);
+    observation_loading_into(z, scratch_w_, interrupt);
+    const auto m = dimension();
+    double norm = std::sqrt(h);
+    for (const auto value : scratch_w_) norm = checked(kalos::detail::glibc_hypot(norm, value));
+    variance = checked(static_cast<long double>(norm) * norm);
+    if (norm != 0 && variance == 0) throw std::underflow_error("finite innovation variance underflows");
+    pz.assign(m, 0);
+    const auto& fv = factor_.values();
+    const auto& w = scratch_w_;
+    for (std::size_t i = 0; i < m; ++i) {
+        long double value = 0;
+        for (std::size_t j = 0; j < m; ++j) value += static_cast<long double>(fv[i + m * j]) * w[j];
+        pz[i] = checked(value);
+    }
+}
+
 void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& interrupt) {
     // loading' = Q R, hence loading loading' = R' R. All m rows of R
     // are retained, including zero diagonals: this is not rank truncation.
@@ -166,12 +211,18 @@ void FiniteStateFactor::compress_transpose(std::size_t rows, const Interrupt& in
     lapack::dgeqrf(&nrows, &cols, qr_input_.data(), &nrows, tau.data(), qr_workspace_.data(), &work_size, &info);
     checkpoint(interrupt);
     if (info != 0) throw std::runtime_error("finite state QR compression failed");
-    DenseMatrix result(m, m);
-    auto& result_values = result.values();
+    // vbuf adoption (ruling 2026-11-29): reuse factor_'s storage directly.
+    // The lower triangle of the fresh R depends only on qr_input_ (not on
+    // the old factor_), and the strict upper triangle is zero-filled exactly
+    // as the fresh matrix's default-initialised storage
+    // (DenseMatrix(m, m) is values_(rows * columns, 0.0)), so the resulting
+    // bits are unchanged and the per-compression DenseMatrix acquisition is
+    // elided.
+    auto& result_values = factor_.values();
+    std::fill(result_values.begin(), result_values.end(), 0.0);
     for (std::size_t j = 0; j < m; ++j) {
         for (std::size_t i = j; i < m; ++i) result_values[i + m * j] = checked(qr_input_[j + rows * i]);
     }
-    factor_ = std::move(result);
     ++compression_count_;
 }
 

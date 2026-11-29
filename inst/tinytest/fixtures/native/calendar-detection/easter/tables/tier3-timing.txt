@@ -1,0 +1,45 @@
+# Tier-3 cost/determinism lane - easter battery (2026-11-28)
+
+Same driver (`drivers/ea_replay.cpp`), single thread (OPENBLAS/OMP/
+KALOS_NUM_THREADS=1), nice -n 10, Release -O3 -DNDEBUG -ffp-contract=off.
+ON = the full machine (TD + easter battery with per-round re-fires);
+TD-only = the identical driver with `noeas` (the stage-1 machine). Wall
+seconds with the /proc/loadavg 1-minute bracket at start->end of each run.
+ON is doubled per cell; the determinism gate compares run A to run B
+byte-for-byte (cmp).
+
+| cell | ON run A | ON run B | TD-only (easter off) | ON-A - TD-only |
+|---|---|---|---|---|
+| eonotd-air | 1.4 s (6.50->6.50) | 1.3 s (6.50->6.50) | - | - |
+| eonotd-clean | 5.3 s (6.04->6.12) | 5.2 s (6.12->5.95) | - | - |
+| eonotd-tdeff | 76.1 s (5.95->5.81) | 77.7 s (5.81->6.50) | - | - |
+| rsa4-air | 1.7 s (6.94->6.94) | 1.8 s (6.94->6.94) | 1.5 s (6.94->6.94) | +0.2 s |
+| rsa4-clean | 5.5 s (4.66->4.60) | 5.6 s (4.60->4.47) | 5.4 s (4.47->4.60) | +0.1 s |
+| rsa4-tdeff | 52.7 s (4.60->4.58) | 78.0 s (4.58->7.43) | 54.8 s (7.43->6.94) | -2.1 s |
+| rsa5c-air | 1.8 s (5.96->5.96) | 1.7 s (5.96->5.96) | 1.5 s (5.96->6.04) | +0.3 s |
+| rsa5c-clean | 5.0 s (6.94->7.19) | 5.3 s (7.19->7.01) | 5.3 s (7.01->7.01) | -0.3 s |
+| rsa5c-tdeff | 50.8 s (7.01->7.86) | 52.4 s (7.86->7.17) | 53.7 s (7.17->5.96) | -2.9 s |
+
+Determinism (ON double run, cmp byte-for-byte): 9/9 identical
+- rsa4-clean identical
+- rsa4-tdeff identical
+- rsa4-air identical
+- rsa5c-clean identical
+- rsa5c-tdeff identical
+- rsa5c-air identical
+- eonotd-clean identical
+- eonotd-tdeff identical
+- eonotd-air identical
+
+Marginal battery cost over the stage-1 TD-only machine, measured on the
+same driver (6 cells with a TD-only twin): -2.9 to +0.3 s per full fit, median +0.1 s.
+
+Read-out against the roadmap cost anchor (O(0.1-1 s) per fit): the
+battery is four extra estimations per firing (baseline + three
+candidate durations) at eas0 plus one re-fire per non-stable round, but
+each candidate is the live model with one column appended, so on these
+corpora the ON/OFF delta is within the run-to-run noise of the
+estimation-dominated pipeline (a clean fit ~5 s, a refine-heavy tdeff
+fit ~50-78 s, with or without the battery). The easter leg never moves
+a cell outside measurement noise; the dominant cost remains the 21-F
+refine loop it rides beside.

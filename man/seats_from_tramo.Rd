@@ -51,7 +51,12 @@ decay 0.7, which can also be supplied in \code{tc_rate}.}
 the data. Negative counts denote years. Zero requests no extension.}
 }
 \value{
-A list with \code{status} and the dated \code{initial},
+A list with \code{status}, the integer counts
+  \code{effective_backcast} and \code{effective_forecast} stating the
+  months of backcast and forecast the SEATS kernel actually ran (the
+  names and converted-month semantics match the \code{native_x13_fit}
+  fields; rows for errors and refusals report \code{0}), and the dated
+  \code{initial},
   \code{final}, and \code{merged} component tables. \code{initial} and
   \code{final} include conditional standard deviations. \code{merged}
   contains values, forecasts, and backcasts after restoring the fitted

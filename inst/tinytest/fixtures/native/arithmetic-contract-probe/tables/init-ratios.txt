@@ -1,0 +1,16 @@
+case                          kalos_ms jvm_frozen  ratio_f  jvm_live  ratio_l
+d2-arma12                        0.011      0.126      0.1
+leadgap-airline-x                0.394      0.934      0.4
+nearni-airline                   0.400      0.223      1.8
+nearur-airline                   0.407      0.226      1.8
+real-airline-gaps-x              0.400      0.934      0.4
+real-airline-noreg               0.448      0.237      1.9
+real-airline-redundant-x         0.406
+real-airline-x                   0.413      0.399      1.0
+real-airline-zerocol-x           0.403
+slow-seasonal                    0.401      0.266      1.5
+syn-airline12                    0.396      0.237      1.7
+syn-airline4                     0.114      0.136      0.8
+syn-mixed4                       0.061      0.104      0.6
+syn-stat-arma21                  0.007      0.160      0.0
+syn-stat-sarma11                 0.274      0.405      0.7

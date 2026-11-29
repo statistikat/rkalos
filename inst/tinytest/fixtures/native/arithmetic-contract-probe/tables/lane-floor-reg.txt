@@ -1,0 +1,18 @@
+ROUND 1 attempt 1 spec head load_before 5.07 load_after 5.07
+REP 1 head real-airline-x median_ms=3.688613
+REP 1 head real-airline-gaps-x median_ms=8.466322
+REP 1 head real-airline-redundant-x median_ms=3.567771
+REP 1 head real-airline-zerocol-x median_ms=3.713405
+REP 1 head leadgap-airline-x median_ms=3.811185
+ROUND 2 attempt 1 spec head load_before 5.07 load_after 5.07
+REP 2 head real-airline-x median_ms=3.788609
+REP 2 head real-airline-gaps-x median_ms=8.728691
+REP 2 head real-airline-redundant-x median_ms=3.835513
+REP 2 head real-airline-zerocol-x median_ms=3.787900
+REP 2 head leadgap-airline-x median_ms=3.803344
+ROUND 3 attempt 1 spec head load_before 5.07 load_after 5.14
+REP 3 head real-airline-x median_ms=3.509300
+REP 3 head real-airline-gaps-x median_ms=8.873692
+REP 3 head real-airline-redundant-x median_ms=3.042088
+REP 3 head real-airline-zerocol-x median_ms=3.282676
+REP 3 head leadgap-airline-x median_ms=3.152030

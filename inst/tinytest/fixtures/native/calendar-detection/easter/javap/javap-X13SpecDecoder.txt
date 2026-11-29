@@ -1,0 +1,629 @@
+Compiled from "X13SpecDecoder.java"
+final class jdplus.x13.base.core.x13.regarima.X13SpecDecoder {
+  private final jdplus.x13.base.core.x13.regarima.RegArimaKernel$Builder builder;
+
+  jdplus.x13.base.core.x13.regarima.X13SpecDecoder(jdplus.x13.base.api.regarima.RegArimaSpec, jdplus.toolkit.base.api.timeseries.regression.ModellingContext);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: invokestatic  #7                  // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel.builder:()Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+       8: putfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      11: aload_1
+      12: ifnonnull     25
+      15: new           #18                 // class java/lang/NullPointerException
+      18: dup
+      19: ldc           #20                 // String spec is marked non-null but is null
+      21: invokespecial #22                 // Method java/lang/NullPointerException."<init>":(Ljava/lang/String;)V
+      24: athrow
+      25: aload_2
+      26: ifnonnull     33
+      29: invokestatic  #25                 // Method jdplus/toolkit/base/api/timeseries/regression/ModellingContext.getActiveContext:()Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;
+      32: astore_2
+      33: aload_0
+      34: aload_1
+      35: invokevirtual #31                 // Method readTransformation:(Ljdplus/x13/base/api/regarima/RegArimaSpec;)V
+      38: aload_1
+      39: invokevirtual #35                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.isUsingAutoModel:()Z
+      42: ifeq          50
+      45: aload_0
+      46: aload_1
+      47: invokevirtual #41                 // Method readAutoModel:(Ljdplus/x13/base/api/regarima/RegArimaSpec;)V
+      50: aload_0
+      51: aload_1
+      52: invokevirtual #44                 // Method readOutliers:(Ljdplus/x13/base/api/regarima/RegArimaSpec;)V
+      55: aload_0
+      56: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      59: new           #47                 // class jdplus/x13/base/core/x13/regarima/X13ModelBuilder
+      62: dup
+      63: aload_1
+      64: aload_2
+      65: invokespecial #49                 // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder."<init>":(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)V
+      68: invokevirtual #52                 // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.modelBuilder:(Ljdplus/toolkit/base/core/regsarima/regular/IModelBuilder;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      71: pop
+      72: aload_0
+      73: aload_1
+      74: aload_2
+      75: invokevirtual #58                 // Method readRegression:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)V
+      78: aload_0
+      79: aload_1
+      80: invokevirtual #61                 // Method readAmiOptions:(Ljdplus/x13/base/api/regarima/RegArimaSpec;)V
+      83: return
+
+  jdplus.x13.base.core.x13.regarima.RegArimaKernel buildProcessor();
+    Code:
+       0: aload_0
+       1: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+       4: invokevirtual #64                 // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.build:()Ljdplus/x13/base/core/x13/regarima/RegArimaKernel;
+       7: areturn
+
+  private void readTransformation(jdplus.x13.base.api.regarima.RegArimaSpec);
+    Code:
+       0: aload_1
+       1: invokevirtual #68                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getTransform:()Ljdplus/x13/base/api/regarima/TransformSpec;
+       4: astore_2
+       5: aload_1
+       6: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+       9: invokevirtual #76                 // Method jdplus/x13/base/api/regarima/RegressionSpec.getTradingDays:()Ljdplus/x13/base/api/regarima/TradingDaysSpec;
+      12: astore_3
+      13: aload_2
+      14: invokevirtual #82                 // Method jdplus/x13/base/api/regarima/TransformSpec.getFunction:()Ljdplus/toolkit/base/api/modelling/TransformationType;
+      17: getstatic     #88                 // Field jdplus/toolkit/base/api/modelling/TransformationType.Auto:Ljdplus/toolkit/base/api/modelling/TransformationType;
+      20: if_acmpne     77
+      23: aload_0
+      24: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      27: invokestatic  #94                 // Method jdplus/sa/base/core/regarima/LogLevelModule.builder:()Ljdplus/sa/base/core/regarima/LogLevelModule$Builder;
+      30: aload_2
+      31: invokevirtual #99                 // Method jdplus/x13/base/api/regarima/TransformSpec.getAicDiff:()D
+      34: invokevirtual #103                // Method jdplus/sa/base/core/regarima/LogLevelModule$Builder.aiccLogCorrection:(D)Ljdplus/sa/base/core/regarima/LogLevelModule$Builder;
+      37: ldc2_w        #111                // double 1.0E-7d
+      40: invokevirtual #113                // Method jdplus/sa/base/core/regarima/LogLevelModule$Builder.estimationPrecision:(D)Ljdplus/sa/base/core/regarima/LogLevelModule$Builder;
+      43: aload_3
+      44: invokevirtual #116                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutoAdjust:()Z
+      47: ifeq          57
+      50: aload_3
+      51: invokevirtual #121                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getLengthOfPeriodType:()Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;
+      54: goto          60
+      57: getstatic     #125                // Field jdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType.None:Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;
+      60: invokevirtual #131                // Method jdplus/sa/base/core/regarima/LogLevelModule$Builder.preadjust:(Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;)Ljdplus/sa/base/core/regarima/LogLevelModule$Builder;
+      63: aload_2
+      64: invokevirtual #135                // Method jdplus/x13/base/api/regarima/TransformSpec.isOutliersCorrection:()Z
+      67: invokevirtual #138                // Method jdplus/sa/base/core/regarima/LogLevelModule$Builder.outliersCorrection:(Z)Ljdplus/sa/base/core/regarima/LogLevelModule$Builder;
+      70: invokevirtual #142                // Method jdplus/sa/base/core/regarima/LogLevelModule$Builder.build:()Ljdplus/sa/base/core/regarima/LogLevelModule;
+      73: invokevirtual #145                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.logLevel:(Ljdplus/toolkit/base/core/regsarima/regular/ILogLevelModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      76: pop
+      77: return
+
+  private void readAutoModel(jdplus.x13.base.api.regarima.RegArimaSpec);
+    Code:
+       0: aload_1
+       1: invokevirtual #149                // Method jdplus/x13/base/api/regarima/RegArimaSpec.getAutoModel:()Ljdplus/x13/base/api/regarima/AutoModelSpec;
+       4: astore_2
+       5: invokestatic  #153                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule.builder:()Ljdplus/x13/base/core/x13/regarima/DifferencingModule$Builder;
+       8: aload_2
+       9: invokevirtual #158                // Method jdplus/x13/base/api/regarima/AutoModelSpec.getCancel:()D
+      12: invokevirtual #163                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule$Builder.cancel:(D)Ljdplus/x13/base/core/x13/regarima/DifferencingModule$Builder;
+      15: dconst_1
+      16: aload_2
+      17: invokevirtual #169                // Method jdplus/x13/base/api/regarima/AutoModelSpec.getUb1:()D
+      20: ddiv
+      21: invokevirtual #172                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule$Builder.ub1:(D)Ljdplus/x13/base/core/x13/regarima/DifferencingModule$Builder;
+      24: dconst_1
+      25: aload_2
+      26: invokevirtual #175                // Method jdplus/x13/base/api/regarima/AutoModelSpec.getUb2:()D
+      29: ddiv
+      30: invokevirtual #178                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule$Builder.ub2:(D)Ljdplus/x13/base/core/x13/regarima/DifferencingModule$Builder;
+      33: ldc2_w        #111                // double 1.0E-7d
+      36: invokevirtual #181                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule$Builder.precision:(D)Ljdplus/x13/base/core/x13/regarima/DifferencingModule$Builder;
+      39: invokevirtual #184                // Method jdplus/x13/base/core/x13/regarima/DifferencingModule$Builder.build:()Ljdplus/x13/base/core/x13/regarima/DifferencingModule;
+      42: astore_3
+      43: invokestatic  #187                // Method jdplus/x13/base/core/x13/regarima/ArmaModule.builder:()Ljdplus/x13/base/core/x13/regarima/ArmaModule$Builder;
+      46: aload_2
+      47: invokevirtual #192                // Method jdplus/x13/base/api/regarima/AutoModelSpec.isBalanced:()Z
+      50: invokevirtual #195                // Method jdplus/x13/base/core/x13/regarima/ArmaModule$Builder.balanced:(Z)Ljdplus/x13/base/core/x13/regarima/ArmaModule$Builder;
+      53: aload_2
+      54: invokevirtual #201                // Method jdplus/x13/base/api/regarima/AutoModelSpec.isMixed:()Z
+      57: invokevirtual #204                // Method jdplus/x13/base/core/x13/regarima/ArmaModule$Builder.mixed:(Z)Ljdplus/x13/base/core/x13/regarima/ArmaModule$Builder;
+      60: ldc2_w        #111                // double 1.0E-7d
+      63: invokevirtual #207                // Method jdplus/x13/base/core/x13/regarima/ArmaModule$Builder.estimationPrecision:(D)Ljdplus/x13/base/core/x13/regarima/ArmaModule$Builder;
+      66: invokevirtual #210                // Method jdplus/x13/base/core/x13/regarima/ArmaModule$Builder.build:()Ljdplus/x13/base/core/x13/regarima/ArmaModule;
+      69: astore        4
+      71: aload_0
+      72: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      75: new           #213                // class jdplus/x13/base/core/x13/regarima/AutoModellingModule
+      78: dup
+      79: aload_3
+      80: aload         4
+      82: invokespecial #215                // Method jdplus/x13/base/core/x13/regarima/AutoModellingModule."<init>":(Ljdplus/x13/base/core/x13/regarima/DifferencingModule;Ljdplus/x13/base/core/x13/regarima/ArmaModule;)V
+      85: invokevirtual #218                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.autoModelling:(Ljdplus/toolkit/base/core/regsarima/regular/IAutoModellingModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      88: pop
+      89: return
+
+  private void readOutliers(jdplus.x13.base.api.regarima.RegArimaSpec);
+    Code:
+       0: aload_1
+       1: invokevirtual #222                // Method jdplus/x13/base/api/regarima/RegArimaSpec.getOutliers:()Ljdplus/x13/base/api/regarima/OutlierSpec;
+       4: astore_2
+       5: aload_2
+       6: invokevirtual #226                // Method jdplus/x13/base/api/regarima/OutlierSpec.isUsed:()Z
+       9: ifne          13
+      12: return
+      13: invokestatic  #231                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule.builder:()Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+      16: astore_3
+      17: aload_2
+      18: invokevirtual #236                // Method jdplus/x13/base/api/regarima/OutlierSpec.getTypes:()Ljava/util/List;
+      21: astore        4
+      23: iconst_0
+      24: istore        5
+      26: iload         5
+      28: aload         4
+      30: invokeinterface #240,  1          // InterfaceMethod java/util/List.size:()I
+      35: if_icmpge     239
+      38: aload         4
+      40: iload         5
+      42: invokeinterface #246,  2          // InterfaceMethod java/util/List.get:(I)Ljava/lang/Object;
+      47: checkcast     #250                // class jdplus/x13/base/api/regarima/SingleOutlierSpec
+      50: invokevirtual #252                // Method jdplus/x13/base/api/regarima/SingleOutlierSpec.getType:()Ljava/lang/String;
+      53: astore        6
+      55: iconst_m1
+      56: istore        7
+      58: aload         6
+      60: invokevirtual #256                // Method java/lang/String.hashCode:()I
+      63: lookupswitch  { // 4
+                  2094: 104
+                  2439: 121
+                  2652: 155
+                  2671: 138
+               default: 169
+          }
+     104: aload         6
+     106: ldc_w         #261                // String AO
+     109: invokevirtual #263                // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+     112: ifeq          169
+     115: iconst_0
+     116: istore        7
+     118: goto          169
+     121: aload         6
+     123: ldc_w         #267                // String LS
+     126: invokevirtual #263                // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+     129: ifeq          169
+     132: iconst_1
+     133: istore        7
+     135: goto          169
+     138: aload         6
+     140: ldc_w         #269                // String TC
+     143: invokevirtual #263                // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+     146: ifeq          169
+     149: iconst_2
+     150: istore        7
+     152: goto          169
+     155: aload         6
+     157: ldc_w         #271                // String SO
+     160: invokevirtual #263                // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+     163: ifeq          169
+     166: iconst_3
+     167: istore        7
+     169: iload         7
+     171: tableswitch   { // 0 to 3
+                     0: 200
+                     1: 209
+                     2: 218
+                     3: 227
+               default: 233
+          }
+     200: aload_3
+     201: iconst_1
+     202: invokevirtual #273                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.ao:(Z)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     205: pop
+     206: goto          233
+     209: aload_3
+     210: iconst_1
+     211: invokevirtual #279                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.ls:(Z)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     214: pop
+     215: goto          233
+     218: aload_3
+     219: iconst_1
+     220: invokevirtual #282                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.tc:(Z)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     223: pop
+     224: goto          233
+     227: aload_3
+     228: iconst_1
+     229: invokevirtual #285                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.so:(Z)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     232: pop
+     233: iinc          5, 1
+     236: goto          26
+     239: aload_0
+     240: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     243: aload_3
+     244: aload_2
+     245: invokevirtual #288                // Method jdplus/x13/base/api/regarima/OutlierSpec.getSpan:()Ljdplus/toolkit/base/api/timeseries/TimeSelector;
+     248: invokevirtual #292                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.span:(Ljdplus/toolkit/base/api/timeseries/TimeSelector;)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     251: aload_2
+     252: invokevirtual #296                // Method jdplus/x13/base/api/regarima/OutlierSpec.getMaxIter:()I
+     255: invokevirtual #299                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.maxRound:(I)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     258: aload_2
+     259: invokevirtual #303                // Method jdplus/x13/base/api/regarima/OutlierSpec.getMonthlyTCRate:()D
+     262: invokevirtual #306                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.tcrate:(D)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     265: ldc2_w        #111                // double 1.0E-7d
+     268: invokevirtual #310                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.precision:(D)Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder;
+     271: invokevirtual #312                // Method jdplus/x13/base/core/x13/regarima/OutliersDetectionModule$Builder.build:()Ljdplus/x13/base/core/x13/regarima/OutliersDetectionModule;
+     274: invokevirtual #315                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.outliers:(Ljdplus/toolkit/base/core/regsarima/regular/IOutliersDetectionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     277: pop
+     278: return
+
+  private jdplus.toolkit.base.api.timeseries.regression.ITradingDaysVariable[] nestedtd(jdplus.x13.base.api.regarima.RegArimaSpec, jdplus.toolkit.base.api.timeseries.regression.ModellingContext);
+    Code:
+       0: iconst_4
+       1: anewarray     #319                // class jdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable
+       4: dup
+       5: iconst_0
+       6: aload_1
+       7: getstatic     #321                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD2:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      10: aload_2
+      11: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      14: aastore
+      15: dup
+      16: iconst_1
+      17: aload_1
+      18: getstatic     #331                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD3:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      21: aload_2
+      22: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      25: aastore
+      26: dup
+      27: iconst_2
+      28: aload_1
+      29: getstatic     #334                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD4:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      32: aload_2
+      33: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      36: aastore
+      37: dup
+      38: iconst_3
+      39: aload_1
+      40: getstatic     #337                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD7:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      43: aload_2
+      44: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      47: aastore
+      48: areturn
+
+  private jdplus.toolkit.base.api.timeseries.regression.ITradingDaysVariable[] alltd(jdplus.x13.base.api.regarima.RegArimaSpec, jdplus.toolkit.base.api.timeseries.regression.ModellingContext);
+    Code:
+       0: bipush        6
+       2: anewarray     #319                // class jdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable
+       5: dup
+       6: iconst_0
+       7: aload_1
+       8: getstatic     #340                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD2c:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      11: aload_2
+      12: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      15: aastore
+      16: dup
+      17: iconst_1
+      18: aload_1
+      19: getstatic     #321                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD2:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      22: aload_2
+      23: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      26: aastore
+      27: dup
+      28: iconst_2
+      29: aload_1
+      30: getstatic     #331                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD3:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      33: aload_2
+      34: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      37: aastore
+      38: dup
+      39: iconst_3
+      40: aload_1
+      41: getstatic     #343                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD3c:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      44: aload_2
+      45: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      48: aastore
+      49: dup
+      50: iconst_4
+      51: aload_1
+      52: getstatic     #334                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD4:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      55: aload_2
+      56: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      59: aastore
+      60: dup
+      61: iconst_5
+      62: aload_1
+      63: getstatic     #337                // Field jdplus/toolkit/base/api/timeseries/calendars/DayClustering.TD7:Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;
+      66: aload_2
+      67: invokestatic  #327                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.td:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/calendars/DayClustering;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      70: aastore
+      71: areturn
+
+  private void readRegression(jdplus.x13.base.api.regarima.RegArimaSpec, jdplus.toolkit.base.api.timeseries.regression.ModellingContext);
+    Code:
+       0: aload_1
+       1: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+       4: invokevirtual #76                 // Method jdplus/x13/base/api/regarima/RegressionSpec.getTradingDays:()Ljdplus/x13/base/api/regarima/TradingDaysSpec;
+       7: astore_3
+       8: new           #346                // class jdplus/toolkit/base/core/regarima/AICcComparator
+      11: dup
+      12: aload_1
+      13: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+      16: invokevirtual #348                // Method jdplus/x13/base/api/regarima/RegressionSpec.getAicDiff:()D
+      19: invokespecial #349                // Method jdplus/toolkit/base/core/regarima/AICcComparator."<init>":(D)V
+      22: astore        4
+      24: aload_3
+      25: invokevirtual #352                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutomatic:()Z
+      28: ifeq          208
+      31: getstatic     #355                // Field jdplus/x13/base/core/x13/regarima/X13SpecDecoder$1.$SwitchMap$jdplus$x13$base$api$regarima$TradingDaysSpec$AutoMethod:[I
+      34: aload_3
+      35: invokevirtual #361                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getAutomaticMethod:()Ljdplus/x13/base/api/regarima/TradingDaysSpec$AutoMethod;
+      38: invokevirtual #365                // Method jdplus/x13/base/api/regarima/TradingDaysSpec$AutoMethod.ordinal:()I
+      41: iaload
+      42: tableswitch   { // 1 to 3
+                     1: 68
+                     2: 111
+                     3: 154
+               default: 205
+          }
+      68: aload_0
+      69: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      72: invokestatic  #370                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest.builder:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+      75: aload_3
+      76: invokestatic  #375                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.leapYear:(Ljdplus/x13/base/api/regarima/TradingDaysSpec;)Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;
+      79: invokevirtual #379                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.leapYear:(Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+      82: aload_0
+      83: aload_1
+      84: aload_2
+      85: invokevirtual #384                // Method alltd:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)[Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+      88: invokevirtual #388                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.tradingDays:([Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+      91: aload_3
+      92: invokevirtual #116                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutoAdjust:()Z
+      95: invokevirtual #392                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.adjust:(Z)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+      98: invokevirtual #396                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.aic:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     101: invokevirtual #399                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.build:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest;
+     104: invokevirtual #402                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.calendarTest:(Ljdplus/toolkit/base/core/regsarima/regular/IRegressionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     107: pop
+     108: goto          205
+     111: aload_0
+     112: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     115: invokestatic  #370                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest.builder:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     118: aload_3
+     119: invokestatic  #375                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.leapYear:(Ljdplus/x13/base/api/regarima/TradingDaysSpec;)Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;
+     122: invokevirtual #379                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.leapYear:(Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     125: aload_0
+     126: aload_1
+     127: aload_2
+     128: invokevirtual #384                // Method alltd:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)[Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+     131: invokevirtual #388                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.tradingDays:([Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     134: aload_3
+     135: invokevirtual #116                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutoAdjust:()Z
+     138: invokevirtual #392                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.adjust:(Z)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     141: invokevirtual #406                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.bic:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder;
+     144: invokevirtual #399                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest$Builder.build:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysRegressionTest;
+     147: invokevirtual #402                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.calendarTest:(Ljdplus/toolkit/base/core/regsarima/regular/IRegressionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     150: pop
+     151: goto          205
+     154: aload_0
+     155: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     158: invokestatic  #409                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest.builder:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     161: aload_3
+     162: invokestatic  #375                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.leapYear:(Ljdplus/x13/base/api/regarima/TradingDaysSpec;)Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;
+     165: invokevirtual #414                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.leapYear:(Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     168: aload_0
+     169: aload_1
+     170: aload_2
+     171: invokevirtual #419                // Method nestedtd:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)[Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+     174: invokevirtual #422                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.tradingDays:([Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     177: aload_3
+     178: invokevirtual #116                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutoAdjust:()Z
+     181: invokevirtual #425                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.adjust:(Z)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     184: aload_3
+     185: invokevirtual #428                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getAutoPvalue1:()D
+     188: invokevirtual #431                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.pmodel:(D)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     191: aload_3
+     192: invokevirtual #435                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getAutoPvalue2:()D
+     195: invokevirtual #438                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.pconstraint:(D)Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder;
+     198: invokevirtual #441                // Method jdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest$Builder.build:()Ljdplus/sa/base/core/regarima/AutomaticTradingDaysWaldTest;
+     201: invokevirtual #402                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.calendarTest:(Ljdplus/toolkit/base/core/regsarima/regular/IRegressionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     204: pop
+     205: goto          276
+     208: aload_3
+     209: invokevirtual #444                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getRegressionTestType:()Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     212: getstatic     #448                // Field jdplus/x13/base/api/regarima/RegressionTestSpec.None:Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     215: if_acmpeq     276
+     218: invokestatic  #453                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule.builder:()Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder;
+     221: aload_1
+     222: aload_2
+     223: invokestatic  #458                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.tradingDays:(Ljdplus/x13/base/api/regarima/RegArimaSpec;Ljdplus/toolkit/base/api/timeseries/regression/ModellingContext;)Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;
+     226: invokevirtual #461                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder.tradingDays:(Ljdplus/toolkit/base/api/timeseries/regression/ITradingDaysVariable;)Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder;
+     229: aload_3
+     230: invokestatic  #375                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.leapYear:(Ljdplus/x13/base/api/regarima/TradingDaysSpec;)Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;
+     233: invokevirtual #466                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder.leapYear:(Ljdplus/toolkit/base/api/timeseries/regression/ILengthOfPeriodVariable;)Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder;
+     236: aload_3
+     237: invokevirtual #116                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.isAutoAdjust:()Z
+     240: ifeq          250
+     243: aload_3
+     244: invokevirtual #121                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getLengthOfPeriodType:()Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;
+     247: goto          253
+     250: getstatic     #125                // Field jdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType.None:Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;
+     253: invokevirtual #469                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder.adjust:(Ljdplus/toolkit/base/api/timeseries/calendars/LengthOfPeriodType;)Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder;
+     256: aload         4
+     258: invokevirtual #472                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder.modelComparator:(Ljdplus/toolkit/base/core/regsarima/regular/IModelComparator;)Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder;
+     261: invokevirtual #476                // Method jdplus/sa/base/core/regarima/CalendarEffectsDetectionModule$Builder.build:()Ljdplus/sa/base/core/regarima/CalendarEffectsDetectionModule;
+     264: astore        5
+     266: aload_0
+     267: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     270: aload         5
+     272: invokevirtual #402                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.calendarTest:(Ljdplus/toolkit/base/core/regsarima/regular/IRegressionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     275: pop
+     276: aload_1
+     277: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+     280: invokevirtual #479                // Method jdplus/x13/base/api/regarima/RegressionSpec.getEaster:()Ljdplus/x13/base/api/regarima/EasterSpec;
+     283: astore        5
+     285: aload         5
+     287: invokevirtual #483                // Method jdplus/x13/base/api/regarima/EasterSpec.getType:()Ljdplus/x13/base/api/regarima/EasterSpec$Type;
+     290: getstatic     #488                // Field jdplus/x13/base/api/regarima/EasterSpec$Type.Unused:Ljdplus/x13/base/api/regarima/EasterSpec$Type;
+     293: if_acmpeq     424
+     296: aload         5
+     298: invokevirtual #494                // Method jdplus/x13/base/api/regarima/EasterSpec.getTest:()Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     301: getstatic     #448                // Field jdplus/x13/base/api/regarima/RegressionTestSpec.None:Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     304: if_acmpeq     424
+     307: aload         5
+     309: invokevirtual #494                // Method jdplus/x13/base/api/regarima/EasterSpec.getTest:()Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     312: getstatic     #497                // Field jdplus/x13/base/api/regarima/RegressionTestSpec.Remove:Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     315: if_acmpne     334
+     318: iconst_1
+     319: newarray       int
+     321: dup
+     322: iconst_0
+     323: aload         5
+     325: invokevirtual #500                // Method jdplus/x13/base/api/regarima/EasterSpec.getDuration:()I
+     328: iastore
+     329: astore        6
+     331: goto          353
+     334: iconst_3
+     335: newarray       int
+     337: dup
+     338: iconst_0
+     339: iconst_1
+     340: iastore
+     341: dup
+     342: iconst_1
+     343: bipush        8
+     345: iastore
+     346: dup
+     347: iconst_2
+     348: bipush        15
+     350: iastore
+     351: astore        6
+     353: aload         6
+     355: arraylength
+     356: anewarray     #503                // class jdplus/toolkit/base/api/timeseries/regression/IEasterVariable
+     359: astore        7
+     361: iconst_0
+     362: istore        8
+     364: iload         8
+     366: aload         7
+     368: arraylength
+     369: if_icmpge     396
+     372: aload         7
+     374: iload         8
+     376: aload         5
+     378: invokevirtual #483                // Method jdplus/x13/base/api/regarima/EasterSpec.getType:()Ljdplus/x13/base/api/regarima/EasterSpec$Type;
+     381: aload         6
+     383: iload         8
+     385: iaload
+     386: invokestatic  #505                // Method jdplus/x13/base/core/x13/regarima/X13ModelBuilder.easter:(Ljdplus/x13/base/api/regarima/EasterSpec$Type;I)Ljdplus/toolkit/base/api/timeseries/regression/IEasterVariable;
+     389: aastore
+     390: iinc          8, 1
+     393: goto          364
+     396: invokestatic  #509                // Method jdplus/sa/base/core/regarima/EasterDetectionModule.builder:()Ljdplus/sa/base/core/regarima/EasterDetectionModule$Builder;
+     399: aload         7
+     401: invokevirtual #514                // Method jdplus/sa/base/core/regarima/EasterDetectionModule$Builder.easters:([Ljdplus/toolkit/base/api/timeseries/regression/IEasterVariable;)Ljdplus/sa/base/core/regarima/EasterDetectionModule$Builder;
+     404: aload         4
+     406: invokevirtual #520                // Method jdplus/sa/base/core/regarima/EasterDetectionModule$Builder.modelComparator:(Ljdplus/toolkit/base/core/regsarima/regular/IModelComparator;)Ljdplus/sa/base/core/regarima/EasterDetectionModule$Builder;
+     409: invokevirtual #523                // Method jdplus/sa/base/core/regarima/EasterDetectionModule$Builder.build:()Ljdplus/sa/base/core/regarima/EasterDetectionModule;
+     412: astore        8
+     414: aload_0
+     415: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     418: aload         8
+     420: invokevirtual #526                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.easterTest:(Ljdplus/toolkit/base/core/regsarima/regular/IRegressionModule;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     423: pop
+     424: invokestatic  #529                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest.builder:()Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder;
+     427: astore        6
+     429: aload_3
+     430: invokevirtual #444                // Method jdplus/x13/base/api/regarima/TradingDaysSpec.getRegressionTestType:()Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     433: getstatic     #448                // Field jdplus/x13/base/api/regarima/RegressionTestSpec.None:Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     436: if_acmpeq     449
+     439: aload         6
+     441: ldc2_w        #534                // double 1.96d
+     444: iconst_1
+     445: invokevirtual #536                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.tdTest:(DZ)Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder;
+     448: pop
+     449: aload         5
+     451: invokevirtual #483                // Method jdplus/x13/base/api/regarima/EasterSpec.getType:()Ljdplus/x13/base/api/regarima/EasterSpec$Type;
+     454: getstatic     #488                // Field jdplus/x13/base/api/regarima/EasterSpec$Type.Unused:Ljdplus/x13/base/api/regarima/EasterSpec$Type;
+     457: if_acmpeq     480
+     460: aload         5
+     462: invokevirtual #494                // Method jdplus/x13/base/api/regarima/EasterSpec.getTest:()Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     465: getstatic     #448                // Field jdplus/x13/base/api/regarima/RegressionTestSpec.None:Ljdplus/x13/base/api/regarima/RegressionTestSpec;
+     468: if_acmpeq     480
+     471: aload         6
+     473: ldc2_w        #534                // double 1.96d
+     476: invokevirtual #542                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.movingHolidaysTest:(D)Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder;
+     479: pop
+     480: aload_1
+     481: invokevirtual #35                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.isUsingAutoModel:()Z
+     484: ifne          500
+     487: aload_1
+     488: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+     491: invokevirtual #546                // Method jdplus/x13/base/api/regarima/RegressionSpec.getMean:()Ljdplus/x13/base/api/regarima/MeanSpec;
+     494: invokevirtual #550                // Method jdplus/x13/base/api/regarima/MeanSpec.isTest:()Z
+     497: ifeq          509
+     500: aload         6
+     502: ldc2_w        #534                // double 1.96d
+     505: invokevirtual #555                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.meanTest:(D)Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder;
+     508: pop
+     509: aload_0
+     510: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     513: aload         6
+     515: invokevirtual #558                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.build:()Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest;
+     518: invokevirtual #561                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.initialRegressionTest:(Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     521: pop
+     522: aload_1
+     523: invokevirtual #35                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.isUsingAutoModel:()Z
+     526: ifne          542
+     529: aload_1
+     530: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+     533: invokevirtual #546                // Method jdplus/x13/base/api/regarima/RegressionSpec.getMean:()Ljdplus/x13/base/api/regarima/MeanSpec;
+     536: invokevirtual #550                // Method jdplus/x13/base/api/regarima/MeanSpec.isTest:()Z
+     539: ifeq          549
+     542: aload         6
+     544: dconst_1
+     545: invokevirtual #555                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.meanTest:(D)Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder;
+     548: pop
+     549: aload_0
+     550: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     553: aload         6
+     555: invokevirtual #558                // Method jdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest$Builder.build:()Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest;
+     558: invokevirtual #565                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.finalRegressionTest:(Ljdplus/toolkit/base/core/regsarima/regular/RegressionVariablesTest;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+     561: pop
+     562: return
+
+  private void readAmiOptions(jdplus.x13.base.api.regarima.RegArimaSpec);
+    Code:
+       0: aload_1
+       1: invokevirtual #149                // Method jdplus/x13/base/api/regarima/RegArimaSpec.getAutoModel:()Ljdplus/x13/base/api/regarima/AutoModelSpec;
+       4: astore_2
+       5: aload_0
+       6: getfield      #13                 // Field builder:Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+       9: invokestatic  #568                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions.builder:()Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      12: aload_1
+      13: invokevirtual #571                // Method jdplus/x13/base/api/regarima/RegArimaSpec.getEstimate:()Ljdplus/x13/base/api/regarima/EstimateSpec;
+      16: invokevirtual #575                // Method jdplus/x13/base/api/regarima/EstimateSpec.getTol:()D
+      19: invokevirtual #580                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.precision:(D)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      22: aload_1
+      23: invokevirtual #222                // Method jdplus/x13/base/api/regarima/RegArimaSpec.getOutliers:()Ljdplus/x13/base/api/regarima/OutlierSpec;
+      26: invokevirtual #585                // Method jdplus/x13/base/api/regarima/OutlierSpec.getDefaultCriticalValue:()D
+      29: invokevirtual #588                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.va:(D)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      32: aload_2
+      33: invokevirtual #591                // Method jdplus/x13/base/api/regarima/AutoModelSpec.getPredcv:()D
+      36: invokevirtual #594                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.reduceVa:(D)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      39: aload_2
+      40: invokevirtual #597                // Method jdplus/x13/base/api/regarima/AutoModelSpec.getLjungBoxLimit:()D
+      43: invokevirtual #600                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.ljungBoxLimit:(D)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      46: aload_1
+      47: invokevirtual #35                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.isUsingAutoModel:()Z
+      50: ifne          66
+      53: aload_1
+      54: invokevirtual #72                 // Method jdplus/x13/base/api/regarima/RegArimaSpec.getRegression:()Ljdplus/x13/base/api/regarima/RegressionSpec;
+      57: invokevirtual #546                // Method jdplus/x13/base/api/regarima/RegressionSpec.getMean:()Ljdplus/x13/base/api/regarima/MeanSpec;
+      60: invokevirtual #550                // Method jdplus/x13/base/api/regarima/MeanSpec.isTest:()Z
+      63: ifeq          70
+      66: iconst_1
+      67: goto          71
+      70: iconst_0
+      71: invokevirtual #603                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.checkMu:(Z)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      74: aload_2
+      75: invokevirtual #201                // Method jdplus/x13/base/api/regarima/AutoModelSpec.isMixed:()Z
+      78: invokevirtual #607                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.mixedModel:(Z)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder;
+      81: invokevirtual #610                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions$AmiBuilder.build:()Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions;
+      84: invokevirtual #613                // Method jdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder.options:(Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$AmiOptions;)Ljdplus/x13/base/core/x13/regarima/RegArimaKernel$Builder;
+      87: pop
+      88: return
+}

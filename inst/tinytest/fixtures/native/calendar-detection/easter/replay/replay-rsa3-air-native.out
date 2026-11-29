@@ -1,0 +1,25 @@
+specinfo rsa3 air n=144
+status available
+chain init r0 curva=3.8898377639404154 pcr=0.94999999999999996 n=144
+chain transformation r0 log_chosen=1 aicc_level=1021.1919449029933 aicc_log=987.38453131922938
+chain meantest0 r0 cval=1.96 tstat=-0.16716314856136721 mean_after=0 changed=0
+chain outliers0 r0 cv=3.8898377639404154 changed=0 n_outliers=0 rounds=0
+chain regtest0 r0 mean_cutoff=1.96 changed=0 mean_after=0 removed=[] tstats=[]
+chain accept0 r0 plbox0=0.68300985949705206 rvr0=0.036716467624465871 rtval0=0.1326009794701592 accepted=1 acc[rtval=0.1326009794701592 rvr=0.036716467624465871 lb_p=0.31699014050294794 accepted=1]
+chain round1.refine r1 p=0 q=1 bp=0 bq=1 d=1 bd=1 mean=0 changed=0 fallback=0
+chain round1.outliers r1 cv=3.8898377639404154 changed=0 n_outliers=0 rounds=0
+chain round1.pass2 r1 filter=0 plbox=0.68300985949705206 plbox0=0.68300985949705206 rvr=0.036716467624465871 rtval=0.1326009794701592 pcr_after=0.97499999999999998 loop_after=2 curva_after=3.8898377639404154 continue_round=1 p2[filter=0 plbox=0.68300985949705206 plbox0=0.68300985949705206 pcr=0.97499999999999998 cont=1]
+chain round1.regtest r1 mean_cutoff=1 changed=0 mean_after=0 removed=[] tstats=[]
+chain round1.unitroots r1 regular_count=0 seasonal_count=0 regular_fired=0 seasonal_fired=0 regular_margin=nan seasonal_margin=nan p_after=0 d_after=1 bp_after=0 bd_after=1
+chain round1.matest r1 scanned=1 abs_theta_at_1=0.59817687189471469 fired=0 q_after=1 d_after=1 mean_set=0
+chain round1.meanrule r1 rtval0=0.1326009794701592 mean_added=0
+chain round1.cascade r1 status=0
+chain final r0 p=0 q=1 bp=0 bq=1 d=1 bd=1 mean=0 log=1 n_outliers=0 log_likelihood=244.69648645086414 aicc=987.38453208322335
+scan outliers0 pos134 type0 t=-3.4793927206867372 beyond=0
+ostop outliers0 below_cv
+scan round1.outliers pos134 type0 t=-3.4793927206867372 beyond=0
+ostop round1.outliers below_cv
+fact log=1 mean=0 orders 0 1 1 0 1 1
+fact ll=244.69648645086414 aicc=987.38453208322335 eff=131
+landed mean=0
+fit_status available

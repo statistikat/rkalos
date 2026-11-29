@@ -1,0 +1,2 @@
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  transition is not certified stationary: the Lyapunov stability certificate is not positive definite

@@ -1,0 +1,210 @@
+ROUND 1 attempt 1 spec head load_before 4.99 load_after 4.99
+REP 1 head real-airline-noreg median_ms=4.200900
+REP 1 head real-airline-x median_ms=3.270336
+REP 1 head syn-airline12 median_ms=3.420460
+REP 1 head syn-stat-sarma11 median_ms=1.602063
+REP 1 head syn-airline4 median_ms=0.586071
+REP 1 head syn-mixed4 median_ms=0.415608
+REP 1 head nearur-airline median_ms=3.280848
+REP 1 head nearni-airline median_ms=3.342707
+REP 1 head slow-seasonal median_ms=3.460002
+ROUND 1 attempt 1 spec vfast load_before 4.99 load_after 4.99
+REP 1 vfast real-airline-noreg median_ms=3.339918
+REP 1 vfast real-airline-x median_ms=3.390442
+REP 1 vfast syn-airline12 median_ms=3.473359
+REP 1 vfast syn-stat-sarma11 median_ms=1.499891
+REP 1 vfast syn-airline4 median_ms=0.557706
+REP 1 vfast syn-mixed4 median_ms=0.440002
+REP 1 vfast nearur-airline median_ms=3.493995
+REP 1 vfast nearni-airline median_ms=3.230442
+REP 1 vfast slow-seasonal median_ms=3.468348
+ROUND 1 attempt 1 spec vdbl load_before 4.99 load_after 4.99
+REP 1 vdbl real-airline-noreg median_ms=2.669868
+REP 1 vdbl real-airline-x median_ms=2.523394
+REP 1 vdbl syn-airline12 median_ms=2.760693
+REP 1 vdbl syn-stat-sarma11 median_ms=1.490978
+REP 1 vdbl syn-airline4 median_ms=0.475782
+REP 1 vdbl syn-mixed4 median_ms=0.355232
+REP 1 vdbl nearur-airline median_ms=2.716372
+REP 1 vdbl nearni-airline median_ms=2.566230
+REP 1 vdbl slow-seasonal median_ms=2.715660
+ROUND 1 attempt 1 spec vkahan load_before 4.99 load_after 4.99
+REP 1 vkahan real-airline-noreg median_ms=3.723022
+REP 1 vkahan real-airline-x median_ms=3.624564
+REP 1 vkahan syn-airline12 median_ms=3.834653
+REP 1 vkahan syn-stat-sarma11 median_ms=1.526240
+REP 1 vkahan syn-airline4 median_ms=0.597539
+REP 1 vkahan syn-mixed4 median_ms=0.451625
+REP 1 vkahan nearur-airline median_ms=3.791700
+REP 1 vkahan nearni-airline median_ms=3.792537
+REP 1 vkahan slow-seasonal median_ms=3.809726
+ROUND 1 attempt 1 spec vnb1min load_before 4.99 load_after 4.99
+REP 1 vnb1min real-airline-noreg median_ms=3.395397
+REP 1 vnb1min real-airline-x median_ms=3.387664
+REP 1 vnb1min syn-airline12 median_ms=3.469245
+REP 1 vnb1min syn-stat-sarma11 median_ms=1.558909
+REP 1 vnb1min syn-airline4 median_ms=0.580374
+REP 1 vnb1min syn-mixed4 median_ms=0.435539
+REP 1 vnb1min nearur-airline median_ms=3.563096
+REP 1 vnb1min nearni-airline median_ms=3.393702
+REP 1 vnb1min slow-seasonal median_ms=3.572838
+ROUND 1 attempt 1 spec vnb1big load_before 4.99 load_after 4.99
+REP 1 vnb1big real-airline-noreg median_ms=3.764606
+REP 1 vnb1big real-airline-x median_ms=3.432956
+REP 1 vnb1big syn-airline12 median_ms=3.829528
+REP 1 vnb1big syn-stat-sarma11 median_ms=1.507574
+REP 1 vnb1big syn-airline4 median_ms=0.561031
+REP 1 vnb1big syn-mixed4 median_ms=0.467175
+REP 1 vnb1big nearur-airline median_ms=3.369089
+REP 1 vnb1big nearni-airline median_ms=3.382737
+REP 1 vnb1big slow-seasonal median_ms=3.604127
+ROUND 1 attempt 1 spec vbuf load_before 4.99 load_after 4.99
+REP 1 vbuf real-airline-noreg median_ms=2.861751
+REP 1 vbuf real-airline-x median_ms=2.801396
+REP 1 vbuf syn-airline12 median_ms=4.295244
+REP 1 vbuf syn-stat-sarma11 median_ms=1.680461
+REP 1 vbuf syn-airline4 median_ms=0.490613
+REP 1 vbuf syn-mixed4 median_ms=0.379832
+REP 1 vbuf nearur-airline median_ms=2.791595
+REP 1 vbuf nearni-airline median_ms=3.018845
+REP 1 vbuf slow-seasonal median_ms=2.922225
+ROUND 2 attempt 1 spec vfast load_before 4.99 load_after 4.99
+REP 2 vfast real-airline-noreg median_ms=3.865696
+REP 2 vfast real-airline-x median_ms=3.344299
+REP 2 vfast syn-airline12 median_ms=3.504089
+REP 2 vfast syn-stat-sarma11 median_ms=1.528482
+REP 2 vfast syn-airline4 median_ms=0.583194
+REP 2 vfast syn-mixed4 median_ms=0.426653
+REP 2 vfast nearur-airline median_ms=3.407645
+REP 2 vfast nearni-airline median_ms=3.222255
+REP 2 vfast slow-seasonal median_ms=3.473302
+ROUND 2 attempt 1 spec vdbl load_before 4.99 load_after 4.99
+REP 2 vdbl real-airline-noreg median_ms=2.660708
+REP 2 vdbl real-airline-x median_ms=2.589501
+REP 2 vdbl syn-airline12 median_ms=2.677454
+REP 2 vdbl syn-stat-sarma11 median_ms=1.526659
+REP 2 vdbl syn-airline4 median_ms=0.473894
+REP 2 vdbl syn-mixed4 median_ms=0.363784
+REP 2 vdbl nearur-airline median_ms=2.503778
+REP 2 vdbl nearni-airline median_ms=2.635475
+REP 2 vdbl slow-seasonal median_ms=2.668025
+ROUND 2 attempt 1 spec vkahan load_before 4.99 load_after 4.99
+REP 2 vkahan real-airline-noreg median_ms=3.706056
+REP 2 vkahan real-airline-x median_ms=3.705255
+REP 2 vkahan syn-airline12 median_ms=3.868501
+REP 2 vkahan syn-stat-sarma11 median_ms=1.519229
+REP 2 vkahan syn-airline4 median_ms=0.608217
+REP 2 vkahan syn-mixed4 median_ms=0.451575
+REP 2 vkahan nearur-airline median_ms=3.734489
+REP 2 vkahan nearni-airline median_ms=3.550511
+REP 2 vkahan slow-seasonal median_ms=3.829955
+ROUND 2 attempt 1 spec vnb1min load_before 4.99 load_after 4.99
+REP 2 vnb1min real-airline-noreg median_ms=5.153015
+REP 2 vnb1min real-airline-x median_ms=3.286399
+REP 2 vnb1min syn-airline12 median_ms=3.452991
+REP 2 vnb1min syn-stat-sarma11 median_ms=1.424619
+REP 2 vnb1min syn-airline4 median_ms=0.551443
+REP 2 vnb1min syn-mixed4 median_ms=0.423339
+REP 2 vnb1min nearur-airline median_ms=3.435836
+REP 2 vnb1min nearni-airline median_ms=3.364945
+REP 2 vnb1min slow-seasonal median_ms=3.511800
+ROUND 2 attempt 1 spec vnb1big load_before 4.99 load_after 4.99
+REP 2 vnb1big real-airline-noreg median_ms=3.491698
+REP 2 vnb1big real-airline-x median_ms=3.437704
+REP 2 vnb1big syn-airline12 median_ms=3.548447
+REP 2 vnb1big syn-stat-sarma11 median_ms=1.514637
+REP 2 vnb1big syn-airline4 median_ms=0.581812
+REP 2 vnb1big syn-mixed4 median_ms=0.438502
+REP 2 vnb1big nearur-airline median_ms=3.455594
+REP 2 vnb1big nearni-airline median_ms=3.384934
+REP 2 vnb1big slow-seasonal median_ms=3.529695
+ROUND 2 attempt 1 spec vbuf load_before 4.99 load_after 4.99
+REP 2 vbuf real-airline-noreg median_ms=2.850242
+REP 2 vbuf real-airline-x median_ms=2.830061
+REP 2 vbuf syn-airline12 median_ms=2.848933
+REP 2 vbuf syn-stat-sarma11 median_ms=1.469069
+REP 2 vbuf syn-airline4 median_ms=0.515276
+REP 2 vbuf syn-mixed4 median_ms=0.393357
+REP 2 vbuf nearur-airline median_ms=2.746218
+REP 2 vbuf nearni-airline median_ms=2.902348
+REP 2 vbuf slow-seasonal median_ms=3.097117
+ROUND 2 attempt 1 spec head load_before 4.99 load_after 4.99
+REP 2 head real-airline-noreg median_ms=3.333786
+REP 2 head real-airline-x median_ms=3.404334
+REP 2 head syn-airline12 median_ms=3.503560
+REP 2 head syn-stat-sarma11 median_ms=1.504375
+REP 2 head syn-airline4 median_ms=0.599962
+REP 2 head syn-mixed4 median_ms=0.428991
+REP 2 head nearur-airline median_ms=3.529484
+REP 2 head nearni-airline median_ms=3.426050
+REP 2 head slow-seasonal median_ms=3.451703
+ROUND 3 attempt 1 spec vdbl load_before 4.99 load_after 4.99
+REP 3 vdbl real-airline-noreg median_ms=2.688021
+REP 3 vdbl real-airline-x median_ms=2.653874
+REP 3 vdbl syn-airline12 median_ms=2.799696
+REP 3 vdbl syn-stat-sarma11 median_ms=1.537349
+REP 3 vdbl syn-airline4 median_ms=0.518437
+REP 3 vdbl syn-mixed4 median_ms=0.371738
+REP 3 vdbl nearur-airline median_ms=2.684476
+REP 3 vdbl nearni-airline median_ms=2.708091
+REP 3 vdbl slow-seasonal median_ms=2.808962
+ROUND 3 attempt 1 spec vkahan load_before 4.99 load_after 4.99
+REP 3 vkahan real-airline-noreg median_ms=3.749521
+REP 3 vkahan real-airline-x median_ms=3.807338
+REP 3 vkahan syn-airline12 median_ms=3.999036
+REP 3 vkahan syn-stat-sarma11 median_ms=1.519139
+REP 3 vkahan syn-airline4 median_ms=1.990231
+REP 3 vkahan syn-mixed4 median_ms=1.057647
+REP 3 vkahan nearur-airline median_ms=3.787193
+REP 3 vkahan nearni-airline median_ms=3.648105
+REP 3 vkahan slow-seasonal median_ms=3.789465
+ROUND 3 attempt 1 spec vnb1min load_before 4.99 load_after 4.99
+REP 3 vnb1min real-airline-noreg median_ms=4.802418
+REP 3 vnb1min real-airline-x median_ms=3.442406
+REP 3 vnb1min syn-airline12 median_ms=3.721118
+REP 3 vnb1min syn-stat-sarma11 median_ms=1.439261
+REP 3 vnb1min syn-airline4 median_ms=0.587467
+REP 3 vnb1min syn-mixed4 median_ms=0.451184
+REP 3 vnb1min nearur-airline median_ms=3.523501
+REP 3 vnb1min nearni-airline median_ms=3.537766
+REP 3 vnb1min slow-seasonal median_ms=3.623457
+ROUND 3 attempt 1 spec vnb1big load_before 4.99 load_after 4.99
+REP 3 vnb1big real-airline-noreg median_ms=3.508638
+REP 3 vnb1big real-airline-x median_ms=3.276591
+REP 3 vnb1big syn-airline12 median_ms=3.529424
+REP 3 vnb1big syn-stat-sarma11 median_ms=1.627637
+REP 3 vnb1big syn-airline4 median_ms=0.551157
+REP 3 vnb1big syn-mixed4 median_ms=0.419924
+REP 3 vnb1big nearur-airline median_ms=3.435480
+REP 3 vnb1big nearni-airline median_ms=3.389177
+REP 3 vnb1big slow-seasonal median_ms=3.687950
+ROUND 3 attempt 1 spec vbuf load_before 4.99 load_after 4.99
+REP 3 vbuf real-airline-noreg median_ms=3.301358
+REP 3 vbuf real-airline-x median_ms=2.927425
+REP 3 vbuf syn-airline12 median_ms=3.026366
+REP 3 vbuf syn-stat-sarma11 median_ms=1.545575
+REP 3 vbuf syn-airline4 median_ms=0.678234
+REP 3 vbuf syn-mixed4 median_ms=0.404100
+REP 3 vbuf nearur-airline median_ms=2.921797
+REP 3 vbuf nearni-airline median_ms=2.930185
+REP 3 vbuf slow-seasonal median_ms=3.009305
+ROUND 3 attempt 1 spec head load_before 4.99 load_after 4.99
+REP 3 head real-airline-noreg median_ms=3.299923
+REP 3 head real-airline-x median_ms=3.299740
+REP 3 head syn-airline12 median_ms=3.536023
+REP 3 head syn-stat-sarma11 median_ms=1.534720
+REP 3 head syn-airline4 median_ms=0.568347
+REP 3 head syn-mixed4 median_ms=0.422077
+REP 3 head nearur-airline median_ms=3.307147
+REP 3 head nearni-airline median_ms=3.249059
+REP 3 head slow-seasonal median_ms=3.516716
+ROUND 3 attempt 1 spec vfast load_before 4.99 load_after 4.99
+REP 3 vfast real-airline-noreg median_ms=3.447349
+REP 3 vfast real-airline-x median_ms=3.303197
+REP 3 vfast syn-airline12 median_ms=3.472876
+REP 3 vfast syn-stat-sarma11 median_ms=1.532638
+REP 3 vfast syn-airline4 median_ms=0.583636
+REP 3 vfast syn-mixed4 median_ms=0.434865
+REP 3 vfast nearur-airline median_ms=4.476432
+REP 3 vfast nearni-airline median_ms=3.266470
+REP 3 vfast slow-seasonal median_ms=3.488825

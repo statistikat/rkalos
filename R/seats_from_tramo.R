@@ -27,7 +27,12 @@
 #' deterministic terms are fitted outliers and mean correction. Calendar
 #' effects, user regressors, and length-of-period adjustments are outside
 #' the supplied-model specification.
-#' @return A list with \code{status} and the dated \code{initial},
+#' @return A list with \code{status}, the integer counts
+#'   \code{effective_backcast} and \code{effective_forecast} stating the
+#'   months of backcast and forecast the SEATS kernel actually ran (the
+#'   names and converted-month semantics match the \code{native_x13_fit}
+#'   fields; rows for errors and refusals report \code{0}), and the dated
+#'   \code{initial},
 #'   \code{final}, and \code{merged} component tables. \code{initial} and
 #'   \code{final} include conditional standard deviations. \code{merged}
 #'   contains values, forecasts, and backcasts after restoring the fitted

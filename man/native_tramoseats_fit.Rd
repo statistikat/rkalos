@@ -31,7 +31,12 @@ An object of class \code{native_tramoseats_fit}. A successful
 
   \code{model} and \code{likelihood} describe the fitted model.
   \code{model_changed}, when returned, indicates whether SEATS adjusted
-  the model before decomposition. \code{residuals} contains dated
+  the model before decomposition. \code{effective_backcast} and
+  \code{effective_forecast} state, as integer month counts, what the
+  SEATS kernel actually ran (the names and converted-month semantics
+  match the \code{native_x13_fit} fields; a negative request horizon is
+  already converted, and rows for errors and refusals report
+  \code{0}). \code{residuals} contains dated
   innovations (\code{tsres}), their standard error (\code{ser}), the
   24-lag Ljung–Box test (\code{lb}), and the Doornik–Hansen normality
   test (\code{doornikhansen}). The tests report \code{value},

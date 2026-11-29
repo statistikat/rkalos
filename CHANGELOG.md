@@ -2,6 +2,12 @@
 
 ## Development version
 
+Version 0.1.0.9040 re-pins the Kalos core to 3d49bcd and reports the numbers
+of backcast and forecast months the SEATS kernel actually ran as
+effective_backcast and effective_forecast on every TRAMO/SEATS fit and
+fitted-model decomposition, matching the names and converted-month semantics
+of the X-13 fit fields.
+
 Version 0.1.0.9019 adds original-series forecast standard errors for the
 selected monthly TR3 model on the level and log scales.
 

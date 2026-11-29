@@ -1,0 +1,54 @@
+P31-LAPACK-CENSUS
+SYM LAPACKE_dgeqrf_work calls=11412 total_ns=78754258
+SYM LAPACKE_dsyev_work calls=72 total_ns=1360407
+SYM LAPACKE_dgelsy_work calls=2736 total_ns=10982690
+SYM LAPACKE_dgeev_work calls=0 total_ns=0
+SYM LAPACKE_dgesvd_work calls=0 total_ns=0
+SYM LAPACKE_dpocon_work calls=36 total_ns=198336
+SYM LAPACKE_dpotrf_work calls=36 total_ns=104520
+SYM LAPACKE_dpotrs_work calls=0 total_ns=0
+SYM LAPACKE_dlarfg_work calls=432 total_ns=80908
+SYM cblas_dgemm calls=1368 total_ns=280635
+HASH inserts=12240 repeats=11046 collisions=9
+DIM dgelsy m=13 n=13 calls=36 total_ns=512886 input_repeats=35
+DIM dgeqrf m=13 n=13 calls=36 total_ns=165693 input_repeats=36
+DIM dgelsy m=27 n=13 calls=36 total_ns=412204 input_repeats=35
+DIM dgeqrf m=28 n=27 calls=936 total_ns=19477295 input_repeats=832
+DIM dgelsy m=27 n=12 calls=72 total_ns=899102 input_repeats=70
+DIM dgelsy m=13 n=12 calls=36 total_ns=316543 input_repeats=35
+DIM dgeqrf m=13 n=12 calls=36 total_ns=173912 input_repeats=36
+DIM dgelsy m=27 n=11 calls=72 total_ns=795059 input_repeats=70
+DIM dgelsy m=13 n=11 calls=36 total_ns=305885 input_repeats=35
+DIM dgeqrf m=13 n=11 calls=36 total_ns=166591 input_repeats=36
+DIM dgelsy m=27 n=10 calls=72 total_ns=953658 input_repeats=70
+DIM dgelsy m=13 n=10 calls=36 total_ns=300505 input_repeats=35
+DIM dgeqrf m=13 n=10 calls=36 total_ns=138163 input_repeats=36
+DIM dgelsy m=27 n=9 calls=72 total_ns=893019 input_repeats=70
+DIM dgelsy m=13 n=9 calls=36 total_ns=273790 input_repeats=35
+DIM dgeqrf m=13 n=9 calls=36 total_ns=120543 input_repeats=36
+DIM dgelsy m=27 n=8 calls=72 total_ns=720487 input_repeats=70
+DIM dgelsy m=13 n=8 calls=36 total_ns=269022 input_repeats=35
+DIM dgeqrf m=13 n=8 calls=36 total_ns=160726 input_repeats=36
+DIM dgelsy m=27 n=7 calls=72 total_ns=649144 input_repeats=70
+DIM dgelsy m=13 n=7 calls=36 total_ns=187107 input_repeats=35
+DIM dgeqrf m=13 n=7 calls=36 total_ns=74121 input_repeats=36
+DIM dgelsy m=27 n=6 calls=72 total_ns=472395 input_repeats=70
+DIM dgelsy m=13 n=6 calls=36 total_ns=190204 input_repeats=35
+DIM dgeqrf m=13 n=6 calls=36 total_ns=67396 input_repeats=36
+DIM dgelsy m=27 n=5 calls=72 total_ns=385169 input_repeats=70
+DIM dgelsy m=13 n=5 calls=36 total_ns=142182 input_repeats=35
+DIM dgeqrf m=13 n=5 calls=36 total_ns=52084 input_repeats=36
+DIM dgelsy m=27 n=4 calls=72 total_ns=317864 input_repeats=70
+DIM dgelsy m=13 n=4 calls=36 total_ns=149562 input_repeats=35
+DIM dgeqrf m=13 n=4 calls=36 total_ns=119087 input_repeats=36
+DIM dgelsy m=27 n=3 calls=72 total_ns=285409 input_repeats=70
+DIM dgelsy m=13 n=3 calls=36 total_ns=153188 input_repeats=35
+DIM dgeqrf m=13 n=3 calls=36 total_ns=76568 input_repeats=36
+DIM dgelsy m=27 n=2 calls=72 total_ns=292253 input_repeats=70
+DIM dgelsy m=13 n=2 calls=36 total_ns=114928 input_repeats=35
+DIM dgeqrf m=13 n=2 calls=36 total_ns=59909 input_repeats=36
+DIM dgelsy m=27 n=1 calls=72 total_ns=153982 input_repeats=70
+DIM dgelsy m=13 n=1 calls=36 total_ns=57036 input_repeats=35
+DIM dgeqrf m=13 n=1 calls=36 total_ns=19621 input_repeats=36
+DIM dgeqrf m=27 n=14 calls=36 total_ns=81676 input_repeats=32
+DIM dgeqrf m=15 n=14 calls=9396 total_ns=57489054 input_repeats=8352

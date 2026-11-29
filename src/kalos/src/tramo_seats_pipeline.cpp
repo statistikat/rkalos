@@ -128,6 +128,8 @@ tramo_seats_pipeline_result extract_and_merge(const std::vector<double>& origina
         const tramo_seats_model_request& model) {
     tramo_seats_pipeline_result result;
     result.extraction = seats_extract_wk(model);
+    result.effective_backcast = result.extraction.effective_backcast;
+    result.effective_forecast = result.extraction.effective_forecast;
     if (result.extraction.fact("status") == "ok")
         result.finals = merge(original, variables, calendar, model, result.extraction.final_components());
     return result;

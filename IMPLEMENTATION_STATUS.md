@@ -4,6 +4,118 @@ Updated **2026-11-29**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## The batched 3d49bcd re-pin: the TRAMO effective-horizon echo pair exposed at the R bridge, the vbuf diffuse core adopted at byte-identity — every pre-existing route measured at zero movement (2026-11-29)
+
+Version `0.1.0.9040` re-pins the vendored core `27db83f5399bad73b2c756ccec7459ed769bae3a` →
+`3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c` (lock schema 2; verified 222 core,
+112 fixture and 777 evidence files; the kalos manifest at the pin counts
+223/112/777, its core section one above the lock through the two license texts
+the R-kind export excludes). The vendored churn is exactly the merged core
+units — `include/kalos/finite_state_factor.hpp` (+14),
+`src/finite_state_factor.cpp` (+54/−3), `src/diffuse_state_space.cpp` (+40/−11),
+`include/kalos/seats_extract_wk.hpp` (+9), `src/seats_extract_wk.cpp` (+4/−1),
+`include/kalos/tramo_seats_pipeline.hpp` (+11) and
+`src/tramo_seats_pipeline.cpp` (+2) — the generated `revision.hpp` and the two
+lock files; NO new translation unit, `src/kalos/CMakeLists.txt` UNCHANGED, the
+fixture section UNMOVED at 112. The evidence section moves 624 → 777: the new
+`native/arithmetic-contract-probe/` dossier panel (81 files) plus the two
+panels the 9039 entry disclosed as shipped-without-dossier —
+`native/calendar-detection/easter/` (58) and
+`native/x13-automatic-ef-calendar/` (14) — are ALL manifest-listed at the pin,
+RETIRING that disclosure (the machine now ships with its dossiers). The CI
+provider fetch pins `ref: 3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c`.
+
+WHAT THE CORE LANDS (consumer-side restatement of the kalos entries of
+2026-11-29): (1) kalos `9830ba3` gives `tramo_seats_pipeline_result` the
+effective-horizon echo pair `effective_backcast`/`effective_forecast` — the
+kernel's own converted month counts (taken from `seats_extract_wk_result`
+after the `extrap()` year-to-month conversion), 0/0 whenever no extraction
+ran: the echo states what RAN, never what was requested; (2) `5ee1a78` and
+`e9152f5` land the arithmetic-contract probe dossier with its evidence corpus
+(evidence-only for this lane); (3) `248b470` lands the vbuf adoption —
+persistent buffers and pointer-local accumulation in the diffuse evaluation
+path, whose upstream ACCEPTANCE WAS BYTE-IDENTITY (every oracle replayed
+bit-for-bit at 0.79–0.87x eval on the QR-dominated shapes). For this consumer
+the vbuf slice must move ZERO output digits; the fit-matrix verdict below is
+the third downstream byte-identity witness of that pattern (after the k0
+dense-step restructure at the ec3f3a6 pin and the certified post-pivot filter
+at the 6fee68c pin).
+
+BRIDGE EXPOSURE (the feature half of this round): every TRAMO-path result list
+now carries the pair under the SAME names and integer converted-month
+semantics, at the SAME position, as the X-13 automatic envelope — the template
+is `src/rcpp_x13_automatic.cpp:287-288` (`out["effective_backcast"] = …`
+first after `status`). Live construction sites (all in `src/rcpp_seats.cpp`):
+`.native_seats_from_tramo` (the supplied-model pipeline route),
+`.native_tramoseats_rsa0`, and the shared `wrap_automatic_seats` wrapper that
+builds the RSA1/RSA3/RSAfull envelopes — the complete set of entry points
+returning a `tramo_seats_pipeline_result` (core `run_tramo_seats_pipeline`,
+`_rsa0`, `_rsa1`, `_rsa3`, `_rsafull`); the raw-kernel primitive
+`.native_seats_extract_wk` is not a tramo fit envelope and stays as
+delivered. R-side: `@return` roxygen and regenerated Rd for
+`native_tramoseats_fit` and `seats_from_tramo`. The capabilities natural-slot
+check DECLINED a note: the X-13 echo pair never had a capabilities surface to
+mirror, and this round's capabilities gate is diff-ZERO — an inserted line
+would move it (recorded, not invented).
+
+TEST PINS (`inst/tinytest/test-native-tramo-horizon-echo.R`, 35 checks; every
+value captured LIVE on the candidate (`out/echo-9040-serial.txt`); the same
+file on the baseline lane fails 17/35 — the pins exercise the new exposure
+instead of passing vacuously):
+
+| pin | request (backcast/forecast) | echo | routes |
+| --- | --- | --- | --- |
+| defaults | 0 / −2 (→ 24 months) | 0L/24L | RSA0, RSA1, RSA3, RSAfull |
+| override | 3 / −1 (→ 12 months) | 3L/12L | RSA0, RSA1, RSA3, RSAfull |
+| zero horizon | 0 / 0 | 0L/0L | RSA0 |
+| positive pass-through | 6 / 12 | 6L/12L | RSA0 |
+| bridge battery | fixture headers `0/−2` ×5, `3/6` ×1 | converted months, 6/6 | `seats_from_tramo` |
+| error row (unit-root `bphi`) | 0 / −2 | status `error:java.lang.RuntimeException`, echo **0L/0L**, no merged rows | `seats_from_tramo` |
+| refusals (non-integer horizon; constant-series RSA0 "no likelihood point") | throw — no envelope, hence no echo row | — | `native_tramoseats_fit` |
+
+BASELINE PROVENANCE (disclosed): the byte-identity baseline was REBUILT
+IN-LANE from the 9039 pin `f12159e` exactly as the m13/m14/m15 recipe
+prescribes (fresh clone → tarball → TRANSPLANT-IDENTICAL fail=0 over all 14
+paths → serial and OpenMP lane installs; the candidate tree ran the same
+gate, fail=0/14). Baseline lanes probe `0.1.0.9039` on core `27db83f5…`,
+candidate lanes `0.1.0.9040` on core `3d49bcdf…`, all four with the pinned
+provider `OpenBLAS 0.3.34 DYNAMIC_ARCH NO_AFFINITY USE_LOCKING SkylakeX
+SINGLE_THREADED` and `slicot_stationary_initialization = TRUE`;
+`-fopenmp` 0 (serial) versus 135 (OpenMP) per mode, 142 compile/link streams
+per lane, identical counts baseline-vs-candidate. All builds and measurements
+`nice -n 10`, `-j6`, load-bracketed (`out/loadavg-*.log`).
+
+ZERO-MOVEMENT GATES vs the in-lane-rebuilt 9039 baseline (baseline measured
+FIRST; the suite movement was PRE-REGISTERED numerically before any candidate
+run (`out/PRE-REGISTRATION.txt`): exactly the one new 35-check file, every
+pre-existing row byte-identical, TOTAL +35 in both modes — the m21/m22
+attribution pattern):
+
+| gate | baseline 9039 | candidate 9040 | verdict |
+| --- | --- | --- | --- |
+| suite serial (72→73 files) | `TOTAL (310541,310541,0)` | `TOTAL (310576,310576,0)` | all 72 shared rows BYTE-IDENTICAL; sole added row `test-native-tramo-horizon-echo.R (35,35,0)` — EXACTLY the pre-registered delta, nothing to attribute |
+| suite OpenMP (72→73 files) | `TOTAL (310545,310545,0)` | `TOTAL (310580,310580,0)` | same verdict |
+| `verify-nojava --native` | PASS both modes | PASS both modes | transcripts BYTE-IDENTICAL baseline-vs-candidate, both modes |
+| `capabilities()` | — | — | diff ZERO vs 9039 (serial + OMP candidate lanes; trailer line of the probe log excluded) |
+| FIT MATRIX (harness re-exported from `3d49bcd`; all six harness-relevant files hash-IDENTICAL vs the m24 `27db83f` export) | `checks 1517 failures 0`; maxima `4.87286502e-07 / 8.96039670e-09 / 1.10276233e-11 / 9.89075488e-12` | same 1517/0, maxima DIGIT-FOR-DIGIT | all four transcripts (baseline/candidate × serial/OMP) mutually BYTE-IDENTICAL — the vbuf zero-movement consumer witness |
+
+TRAMO FIT FIELD DIFF (`out/fields-diff.txt`, live on both lanes): per-field
+serialization digests of the RSA0 default and `3/−1` override fits, the RSA1
+override fit and one bridge case; the before/after diff is EXACTLY the two
+added names `effective_backcast`/`effective_forecast` (four names lines and
+eight added digest lines) — every pre-existing field's digest byte-identical.
+The baseline-vs-candidate ECHO-section diff (`out/echo-diff.txt`) moves only
+in the ABSENT→value columns (22 line pairs) — no status, request or
+determinism line moved.
+
+DOWNSTREAM POINTER: the persephone3 TRAMO-echo mirror retires the
+'TRAMO-SEATS echoes nothing' line — the `effective_horizon()` comment
+(`R/result_schema.R:31-39`), the `expect_null` TRAMO arm of the echo pin
+(`inst/tinytest/test-backend.R:123-133`) and the ledger sentence
+(`IMPLEMENTATION_STATUS.md`, M12 entry; echoed in `NEWS.md`): with rkalos
+9040 the TRAMO lane states what ran under the same name pair, so the mirror
+can read the fit's own echo instead of reconstructing it from the request.
+
 ## The batched 27db83f re-pin: the y_ef attach lands on the landed automatic calendar — the 9038-disclosed invariant retired, every frozen route measured at zero movement (2026-11-29)
 
 Version `0.1.0.9039` re-pins the vendored core `f038e0e5d2307fa0b9182bc634c1e46c7f3ad5b3` →

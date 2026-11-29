@@ -63,6 +63,15 @@ struct seats_component_series {
 
 struct seats_extract_wk_result {
   bool model_changed = false;  // successful SEATS model validation or approximation changed the model
+  // The effective horizons the kernel actually ran, in months (2026-11-29
+  // echo extension). The request counts follow the SEATS sign convention
+  // (a negative count is |h| annual frequencies); the kernel's extrap()
+  // conversion applies the same rule the X-13 driver documents for the
+  // X13FitResult.backcast/forecast echo (a negative value means |h|
+  // annual frequencies, item 21-H.4). Results that ran no extraction
+  // (error status rows, the null-decomposition outcome) keep 0/0: the
+  // echo states what ran, never what was requested.
+  int effective_backcast = 0, effective_forecast = 0;
   // JVM-faithful fact lines in probe order: "status ..." first, then
   // "dom actual|backcast|forecast n N start <year> <annualPosition>"
   // (only on status ok), then the init rows and finally the final rows,

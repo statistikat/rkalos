@@ -1,0 +1,10 @@
+id,freq,d,seasonal_d,ar,ma,sar,sma,series,x,missing,xcols
+real-airline-noreg,12,1,1,,-0.45,,-0.55,series/real-airline-y.csv,,,
+real-airline-x,12,1,1,,-0.45,,-0.55,series/real-airline-y.csv,x/real-x.csv,,1
+syn-airline12,12,1,1,,-0.45,,-0.55,series/syn-airline12.csv,,,
+syn-stat-sarma11,12,0,0,0.5,-0.3,0.25,-0.2,series/syn-stat-sarma.csv,,,
+syn-airline4,4,1,1,,-0.35,,-0.6,series/syn-airline4.csv,,,
+syn-mixed4,4,1,1,,,0.3,-0.5,series/syn-mixed4.csv,,,
+nearur-airline,12,1,1,0.995,-0.4,,-0.55,series/real-airline-y.csv,,,
+nearni-airline,12,1,1,,0.98,,0.95,series/real-airline-y.csv,,,
+slow-seasonal,12,1,1,,-0.2,,0.999,series/syn-slowseasonal.csv,,,

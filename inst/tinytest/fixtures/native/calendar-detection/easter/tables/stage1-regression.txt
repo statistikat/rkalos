@@ -1,0 +1,21 @@
+# Stage-1 (TD-only) zero-movement regression — 2026-11-28
+
+The stage-1 corpus's frozen native replays (`../replay/replay-*-native.out`,
+produced by `../drivers/td1_replay.cpp` before the stage-2 easter work) were
+re-run with `td1_replay.cpp` rebuilt — byte-for-byte unchanged driver — against
+the stage-2 library (`build-rel/libkalos.a` with the EasterDetectionModule
+battery wired in), single-thread and niced (load bracket 47, start/end).
+
+    td2noe/clean    BYTE-IDENTICAL   td7noe/clean    BYTE-IDENTICAL
+    td2noe/tdeff    BYTE-IDENTICAL   td7noe/tdeff    BYTE-IDENTICAL
+    td2noe/air      BYTE-IDENTICAL   td7noe/air      BYTE-IDENTICAL
+    td2noadj/clean  BYTE-IDENTICAL   td2noadj/tdeff  BYTE-IDENTICAL
+    td2noadj/air    BYTE-IDENTICAL   rsa3/clean      BYTE-IDENTICAL
+    rsa3/air        BYTE-IDENTICAL
+
+11/11 frozen stage-1 replays byte-identical (`rsa3/tdeff` has no frozen stage-1
+replay — n/a). With `use_easter_detection=false` (all stage-1 drivers) the
+easter state stays untouched: no column is ever built, the ATD arms and the
+chain are bit-for-bit the stage-1 machine. The stage-2 change is zero-movement
+for the TD-only pipeline. (The frozen JVM captures are untouched by
+construction; the easter battery's own captures live under `captures/`.)

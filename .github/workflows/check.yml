@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: statistikat/kalos
-          ref: 27db83f5399bad73b2c756ccec7459ed769bae3a
+          ref: 3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c
           path: .kalos-provider
       - name: Build the pinned LP64 provider
         if: runner.os != 'Windows'

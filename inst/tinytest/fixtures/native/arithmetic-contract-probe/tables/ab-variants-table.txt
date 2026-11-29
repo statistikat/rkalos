@@ -1,0 +1,11 @@
+case                                   head          vfast           vdbl         vkahan        vnb1min        vnb1big           vbuf
+RATIO-BASE                             head          vfast           vdbl         vkahan        vnb1min        vnb1big           vbuf
+nearni-airline                      3.342707         0.966x         0.788x         1.091x         1.015x         1.013x         0.877x
+nearur-airline                      3.307147         1.056x         0.812x         1.145x         1.065x         1.039x         0.844x
+real-airline-noreg                  3.333786         1.034x         0.801x         1.117x         1.441x         1.052x         0.858x
+real-airline-x                      3.299740         1.014x         0.785x         1.123x         1.027x         1.040x         0.858x
+slow-seasonal                       3.460002         1.004x         0.785x         1.101x         1.033x         1.042x         0.870x
+syn-airline12                       3.503560         0.991x         0.788x         1.104x         0.990x         1.013x         0.864x
+syn-airline4                        0.586071         0.995x         0.812x         1.038x         0.990x         0.957x         0.879x
+syn-mixed4                          0.422077         1.030x         0.862x         1.070x         1.032x         1.039x         0.932x
+syn-stat-sarma11                    1.534720         0.996x         0.995x         0.990x         0.938x         0.987x         1.007x

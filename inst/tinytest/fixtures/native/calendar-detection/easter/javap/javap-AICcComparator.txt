@@ -1,0 +1,101 @@
+Compiled from "AICcComparator.java"
+public class jdplus.toolkit.base.core.regarima.AICcComparator implements jdplus.toolkit.base.core.regsarima.regular.IModelComparator {
+  private final double aicDiff;
+
+  public jdplus.toolkit.base.core.regarima.AICcComparator(double);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: dload_1
+       6: putfield      #7                  // Field aicDiff:D
+       9: return
+
+  public <M extends jdplus.toolkit.base.core.arima.IArimaModel> int compare(jdplus.toolkit.base.core.regarima.RegArimaEstimation<M>, jdplus.toolkit.base.core.regarima.RegArimaEstimation<M>[]);
+    Code:
+       0: iconst_m1
+       1: istore_3
+       2: dconst_0
+       3: dstore        4
+       5: iconst_0
+       6: istore        6
+       8: iload         6
+      10: aload_2
+      11: arraylength
+      12: if_icmpge     59
+      15: aload_2
+      16: iload         6
+      18: aaload
+      19: ifnull        53
+      22: aload_2
+      23: iload         6
+      25: aaload
+      26: invokevirtual #13                 // Method jdplus/toolkit/base/core/regarima/RegArimaEstimation.statistics:()Ljdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics;
+      29: invokevirtual #19                 // Method jdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics.getAICC:()D
+      32: dstore        7
+      34: iload_3
+      35: iflt          46
+      38: dload         7
+      40: dload         4
+      42: dcmpg
+      43: ifge          53
+      46: dload         7
+      48: dstore        4
+      50: iload         6
+      52: istore_3
+      53: iinc          6, 1
+      56: goto          8
+      59: iload_3
+      60: ifge          65
+      63: iconst_m1
+      64: ireturn
+      65: aload_1
+      66: ifnonnull     71
+      69: iload_3
+      70: ireturn
+      71: aload_1
+      72: invokevirtual #13                 // Method jdplus/toolkit/base/core/regarima/RegArimaEstimation.statistics:()Ljdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics;
+      75: invokevirtual #19                 // Method jdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics.getAICC:()D
+      78: dstore        6
+      80: dload         4
+      82: dload         6
+      84: aload_0
+      85: getfield      #7                  // Field aicDiff:D
+      88: dsub
+      89: dcmpg
+      90: ifge          97
+      93: iload_3
+      94: goto          98
+      97: iconst_m1
+      98: ireturn
+
+  public <M extends jdplus.toolkit.base.core.arima.IArimaModel> int compare(jdplus.toolkit.base.core.regarima.RegArimaEstimation<M>, jdplus.toolkit.base.core.regarima.RegArimaEstimation<M>);
+    Code:
+       0: aload_1
+       1: ifnonnull     6
+       4: iconst_0
+       5: ireturn
+       6: aload_2
+       7: ifnonnull     12
+      10: iconst_m1
+      11: ireturn
+      12: aload_1
+      13: invokevirtual #13                 // Method jdplus/toolkit/base/core/regarima/RegArimaEstimation.statistics:()Ljdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics;
+      16: invokevirtual #19                 // Method jdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics.getAICC:()D
+      19: dstore_3
+      20: aload_2
+      21: invokevirtual #13                 // Method jdplus/toolkit/base/core/regarima/RegArimaEstimation.statistics:()Ljdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics;
+      24: invokevirtual #19                 // Method jdplus/toolkit/base/core/stats/likelihood/LikelihoodStatistics.getAICC:()D
+      27: dstore        5
+      29: dload         5
+      31: dload_3
+      32: aload_0
+      33: getfield      #7                  // Field aicDiff:D
+      36: dsub
+      37: dcmpg
+      38: ifge          45
+      41: iconst_0
+      42: goto          46
+      45: iconst_m1
+      46: ireturn
+}

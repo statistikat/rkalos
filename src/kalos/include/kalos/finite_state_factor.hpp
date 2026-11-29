@@ -56,6 +56,17 @@ public:
     void compress_to_stationary_block(std::size_t stationary_rows,
                                       const Interrupt& interrupt = {});
     std::size_t post_pivot_rebuild_count() const { return post_pivot_rebuild_count_; }
+    // vbuf adoption (maintainer ruling 2026-11-29, arithmetic-contract probe
+    // dossier tmp_opencode/m26-perf/ARITHMETIC-CONTRACT-PROBE-2026-11-29.md
+    // option 1): buffer-reuse siblings of observation/observation_loading.
+    // Same operations, same term order and accumulation widths, caller-owned
+    // persistent outputs; no per-call allocation. The time recursion is
+    // serial (OpenMP contract) and these buffers are per-factor-instance,
+    // not global.
+    void observation_loading_into(const std::vector<double>& z, std::vector<double>& out,
+                                  const Interrupt& interrupt) const;
+    void observation_into(const std::vector<double>& z, double h, long double& variance,
+                          std::vector<double>& pz, const Interrupt& interrupt) const;
     double post_pivot_rebuild_residual() const { return post_pivot_rebuild_residual_; }
 
 private:
@@ -68,6 +79,9 @@ private:
     double post_pivot_rebuild_residual_ = 0;
     // QR uses the transposed loading directly. Both buffers belong to this filter.
     std::vector<double> qr_input_;
+    // vbuf adoption (ruling 2026-11-29): persistent observation-loading
+    // buffer of this factor (reassigned in full on every use).
+    mutable std::vector<double> scratch_w_;
     std::vector<double> qr_workspace_;
     std::size_t qr_workspace_rows_ = 0;
     std::size_t compression_count_ = 0;

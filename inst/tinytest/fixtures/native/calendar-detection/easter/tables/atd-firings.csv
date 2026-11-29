@@ -1,0 +1,13 @@
+template,corpus,ordinal,jvm_evt,native_stage,jvm_best,native_best,ssq_max_ulp,aicc_max_ulp,best_match,names_match,pair_status,stream_status
+rsa4,clean,1,evt7,atd0,0,0,69,0,yes,yes,paired,bits
+rsa4,tdeff,1,evt7,atd0,1,1,4,0,yes,yes,paired,ulp
+rsa4,tdeff,2,evt23,round1.atd,1,1,,,yes,yes,paired,state-divergent
+rsa4,tdeff,3,evt37,round2.atd,1,1,608873662998,3894765479,yes,yes,paired,bits
+rsa4,air,1,evt7,atd0,1,1,4,0,yes,yes,paired,ulp
+rsa4,air,2,evt22,round1.atd,1,1,7,0,yes,yes,paired,ulp
+rsa5c,clean,1,evt7,atd0,0,0,88,0,yes,yes,paired,bits
+rsa5c,tdeff,1,evt7,atd0,1,1,7,14,yes,yes,paired,ulp
+rsa5c,tdeff,2,evt23,round1.atd,1,1,957109254683109,205055522499044,yes,yes,paired,bits
+rsa5c,tdeff,3,evt37,round2.atd,1,1,3579072939385033,696952767757614,yes,yes,paired,bits
+rsa5c,air,1,evt7,atd0,1,1,4,0,yes,yes,paired,ulp
+rsa5c,air,2,evt22,round1.atd,1,1,7,0,yes,yes,paired,ulp

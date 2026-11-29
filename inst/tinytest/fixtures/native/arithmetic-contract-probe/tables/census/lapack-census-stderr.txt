@@ -1,0 +1,76 @@
+P31-LAPACK-CENSUS
+SYM LAPACKE_dgeqrf_work calls=234600 total_ns=917657000
+SYM LAPACKE_dsyev_work calls=1560 total_ns=26691951
+SYM LAPACKE_dgelsy_work calls=50880 total_ns=195311234
+SYM LAPACKE_dgeev_work calls=0 total_ns=0
+SYM LAPACKE_dgesvd_work calls=0 total_ns=0
+SYM LAPACKE_dpocon_work calls=900 total_ns=3834716
+SYM LAPACKE_dpotrf_work calls=900 total_ns=1608030
+SYM LAPACKE_dpotrs_work calls=0 total_ns=0
+SYM LAPACKE_dlarfg_work calls=7740 total_ns=1438326
+SYM cblas_dgemm calls=25440 total_ns=4641425
+HASH inserts=250080 repeats=241178 collisions=652920
+DIM dgelsy m=13 n=13 calls=600 total_ns=7233839 input_repeats=599
+DIM dgeqrf m=13 n=13 calls=600 total_ns=2554984 input_repeats=600
+DIM dgelsy m=27 n=13 calls=1020 total_ns=11992016 input_repeats=1014
+DIM dgeqrf m=28 n=27 calls=31260 total_ns=370688303 input_repeats=30845
+DIM dgelsy m=27 n=12 calls=1200 total_ns=15095491 input_repeats=1194
+DIM dgelsy m=13 n=12 calls=600 total_ns=5434162 input_repeats=597
+DIM dgeqrf m=13 n=12 calls=600 total_ns=2626494 input_repeats=600
+DIM dgelsy m=27 n=11 calls=1200 total_ns=13946643 input_repeats=1194
+DIM dgelsy m=13 n=11 calls=600 total_ns=4819833 input_repeats=597
+DIM dgeqrf m=13 n=11 calls=600 total_ns=2426349 input_repeats=600
+DIM dgelsy m=27 n=10 calls=1200 total_ns=14680742 input_repeats=1194
+DIM dgelsy m=13 n=10 calls=600 total_ns=4957480 input_repeats=597
+DIM dgeqrf m=13 n=10 calls=600 total_ns=2430010 input_repeats=600
+DIM dgelsy m=27 n=9 calls=1200 total_ns=13451178 input_repeats=1194
+DIM dgelsy m=13 n=9 calls=600 total_ns=4592368 input_repeats=597
+DIM dgeqrf m=13 n=9 calls=600 total_ns=2234847 input_repeats=600
+DIM dgelsy m=27 n=8 calls=1200 total_ns=10798695 input_repeats=1194
+DIM dgelsy m=13 n=8 calls=600 total_ns=3968834 input_repeats=597
+DIM dgeqrf m=13 n=8 calls=600 total_ns=2038084 input_repeats=600
+DIM dgelsy m=27 n=7 calls=1200 total_ns=9240842 input_repeats=1194
+DIM dgelsy m=13 n=7 calls=600 total_ns=3555142 input_repeats=597
+DIM dgeqrf m=13 n=7 calls=600 total_ns=1523444 input_repeats=600
+DIM dgelsy m=27 n=6 calls=1200 total_ns=7171625 input_repeats=1194
+DIM dgelsy m=13 n=6 calls=600 total_ns=2692240 input_repeats=597
+DIM dgeqrf m=13 n=6 calls=600 total_ns=1216686 input_repeats=600
+DIM dgelsy m=27 n=5 calls=1200 total_ns=5933993 input_repeats=1194
+DIM dgelsy m=13 n=5 calls=600 total_ns=2534540 input_repeats=597
+DIM dgeqrf m=13 n=5 calls=600 total_ns=1131287 input_repeats=600
+DIM dgelsy m=27 n=4 calls=1200 total_ns=5035321 input_repeats=1194
+DIM dgelsy m=13 n=4 calls=600 total_ns=2139927 input_repeats=597
+DIM dgeqrf m=13 n=4 calls=600 total_ns=1108467 input_repeats=600
+DIM dgelsy m=27 n=3 calls=1200 total_ns=4106264 input_repeats=1194
+DIM dgelsy m=13 n=3 calls=600 total_ns=1911214 input_repeats=597
+DIM dgeqrf m=13 n=3 calls=600 total_ns=761814 input_repeats=600
+DIM dgelsy m=27 n=2 calls=1200 total_ns=3266767 input_repeats=1194
+DIM dgelsy m=13 n=2 calls=600 total_ns=1403492 input_repeats=597
+DIM dgeqrf m=13 n=2 calls=600 total_ns=786751 input_repeats=600
+DIM dgelsy m=27 n=1 calls=1200 total_ns=2265292 input_repeats=1194
+DIM dgelsy m=13 n=1 calls=600 total_ns=970234 input_repeats=597
+DIM dgeqrf m=13 n=1 calls=600 total_ns=480153 input_repeats=600
+DIM dgeqrf m=27 n=14 calls=540 total_ns=1134189 input_repeats=535
+DIM dgeqrf m=15 n=14 calls=143220 total_ns=476281267 input_repeats=141877
+DIM dgelsy m=4 n=4 calls=120 total_ns=355895 input_repeats=118
+DIM dgelsy m=36 n=36 calls=60 total_ns=3872986 input_repeats=59
+DIM dgelsy m=5 n=5 calls=120 total_ns=378363 input_repeats=119
+DIM dgeqrf m=5 n=5 calls=120 total_ns=141959 input_repeats=120
+DIM dgelsy m=11 n=5 calls=60 total_ns=190394 input_repeats=59
+DIM dgeqrf m=12 n=11 calls=600 total_ns=2659328 input_repeats=590
+DIM dgelsy m=11 n=4 calls=120 total_ns=399235 input_repeats=118
+DIM dgelsy m=5 n=4 calls=120 total_ns=286763 input_repeats=119
+DIM dgeqrf m=5 n=4 calls=360 total_ns=433341 input_repeats=356
+DIM dgelsy m=11 n=3 calls=120 total_ns=316670 input_repeats=118
+DIM dgelsy m=5 n=3 calls=120 total_ns=265023 input_repeats=119
+DIM dgeqrf m=5 n=3 calls=120 total_ns=108989 input_repeats=120
+DIM dgelsy m=11 n=2 calls=120 total_ns=266963 input_repeats=118
+DIM dgelsy m=5 n=2 calls=120 total_ns=218789 input_repeats=119
+DIM dgeqrf m=5 n=2 calls=120 total_ns=99743 input_repeats=120
+DIM dgelsy m=11 n=1 calls=120 total_ns=169128 input_repeats=118
+DIM dgelsy m=5 n=1 calls=120 total_ns=145679 input_repeats=119
+DIM dgeqrf m=5 n=1 calls=120 total_ns=80551 input_repeats=120
+DIM dgeqrf m=11 n=6 calls=60 total_ns=43011 input_repeats=59
+DIM dgeqrf m=7 n=6 calls=10860 total_ns=15074696 input_repeats=10679
+DIM dgelsy m=25 n=25 calls=60 total_ns=1440561 input_repeats=59
+DIM dgelsy m=10 n=5 calls=60 total_ns=157380 input_repeats=59

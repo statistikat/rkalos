@@ -1,0 +1,11 @@
+CASE jvm-airline4 n=91 nx=0 nmissing=0 orders=(0,1,1)(0,1,1) arma=AR = 1.00000; MA = 1.00000 - 0.350000 B - 0.600000 B^4 + 0.210000 B^5; var =1.0 innovvar=1.0000000000000000
+TIMING acf-build-ns=6489274 acf-values-ns=31062 acf-dim=6
+TIMING eval=0 prepare-ns=34464 apply-ns=408435 apply-calls=1 det-ns=1549 other-ns=1765190 total-ns=2209638
+TIMING eval=1 prepare-ns=17588 apply-ns=105986 apply-calls=1 det-ns=504 other-ns=40107 total-ns=164185
+TIMING eval=2 prepare-ns=7312 apply-ns=101261 apply-calls=1 det-ns=414 other-ns=28528 total-ns=137515
+TIMING eval=3 prepare-ns=6544 apply-ns=89508 apply-calls=1 det-ns=278 other-ns=26039 total-ns=122369
+TIMING eval=4 prepare-ns=6639 apply-ns=97636 apply-calls=1 det-ns=296 other-ns=21173 total-ns=125744
+MACHINE dim=6 steadyPos=90 n=91 h0=1.5266000000000000 C0=-0.47600000000000000 0.0000000000000000 0.21000000000000000 -0.67350000000000000 0.21000000000000000 0.0000000000000000 
+LL ssq=83.387427267258630 ldet=1.9339157914556182 loglik=-126.1153952052
+TIMING eval=5 prepare-ns=8040 apply-ns=82954 apply-calls=1 det-ns=281 other-ns=21893 total-ns=113168
+FULLCOMPUTER ll=-126.1153952052 ssq=83.387427267258630 nobs=91

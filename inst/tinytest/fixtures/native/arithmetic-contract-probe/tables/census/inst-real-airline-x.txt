@@ -1,0 +1,14 @@
+WALL real-airline-x reps=99 per_eval_ms=3.486336
+INSTRWALL per-eval basis: sections below are sums over 99 evaluations
+SECTION pre_loop ns=1776344 calls=99
+SECTION unused_loop ns=0 calls=0
+SECTION obs_branch ns=59745026 calls=14256
+SECTION upd_call ns=55714434 calls=14256
+SECTION pred_call ns=73335416 calls=12870
+SECTION hist_scratch ns=18195104 calls=28413
+SECTION step_tail ns=139994278 calls=14256
+SECTION basis_scratch ns=12848756 calls=1188
+SECTION fsf_upd_asm ns=20868932 calls=14256
+SECTION fsf_pred_asm ns=88894866 calls=14157
+SECTION fsf_cmp_lapack ns=83022412 calls=28413
+SECTION fsf_extract ns=7931556 calls=28413

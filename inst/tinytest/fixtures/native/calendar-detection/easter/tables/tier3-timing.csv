@@ -1,0 +1,34 @@
+cell|args|load|wall
+rsa4-clean|rsa4 clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 4.66->4.60|5.5s
+rsa4-clean|rsa4 clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 4.60->4.47|5.6s
+rsa4-clean.noeas|rsa4 clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 4.47->4.60|5.4s
+rsa4-tdeff|rsa4 tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 4.60->4.58|52.7s
+rsa4-tdeff|rsa4 tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 4.58->7.43|78.0s
+rsa4-tdeff.noeas|rsa4 tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 7.43->6.94|54.8s
+rsa4-air|rsa4 air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.94->6.94|1.7s
+rsa4-air|rsa4 air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.94->6.94|1.8s
+rsa4-air.noeas|rsa4 air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 6.94->6.94|1.5s
+rsa5c-clean|rsa5c clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.94->7.19|5.0s
+rsa5c-clean|rsa5c clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 7.19->7.01|5.3s
+rsa5c-clean.noeas|rsa5c clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 7.01->7.01|5.3s
+rsa5c-tdeff|rsa5c tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 7.01->7.86|50.8s
+rsa5c-tdeff|rsa5c tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 7.86->7.17|52.4s
+rsa5c-tdeff.noeas|rsa5c tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 7.17->5.96|53.7s
+rsa5c-air|rsa5c air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 5.96->5.96|1.8s
+rsa5c-air|rsa5c air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 5.96->5.96|1.7s
+rsa5c-air.noeas|rsa5c air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt noeas|load 5.96->6.04|1.5s
+eonotd-clean|eonotd clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.04->6.12|5.3s
+eonotd-clean|eonotd clean /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.12->5.95|5.2s
+eonotd-tdeff|eonotd tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 5.95->5.81|76.1s
+eonotd-tdeff|eonotd tdeff /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 5.81->6.50|77.7s
+eonotd-air|eonotd air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.50->6.50|1.4s
+eonotd-air|eonotd air /data/home/kowa/seasonaladjustment/kalos/validation/evidence/native/calendar-detection/drivers/td1-corpora.txt|load 6.50->6.50|1.3s
+DETERMINISM rsa4-clean identical
+DETERMINISM rsa4-tdeff identical
+DETERMINISM rsa4-air identical
+DETERMINISM rsa5c-clean identical
+DETERMINISM rsa5c-tdeff identical
+DETERMINISM rsa5c-air identical
+DETERMINISM eonotd-clean identical
+DETERMINISM eonotd-tdeff identical
+DETERMINISM eonotd-air identical

@@ -1,0 +1,27 @@
+Note: Item29FilterProbe.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+BEGIN jvm-airline-x pass=pass1 load_before=4.99 8.57 7.57 7/5581 4094980
+END   jvm-airline-x pass=pass1 load_after=4.99 8.57 7.57 5/5581 4094996
+BEGIN jvm-airline-noreg pass=pass1 load_before=4.99 8.57 7.57 9/5581 4094999
+END   jvm-airline-noreg pass=pass1 load_after=4.99 8.57 7.57 4/5581 4095015
+BEGIN jvm-stat-sarma11 pass=pass1 load_before=4.99 8.57 7.57 4/5581 4095018
+END   jvm-stat-sarma11 pass=pass1 load_after=4.99 8.57 7.57 8/5581 4095034
+BEGIN jvm-nearur pass=pass1 load_before=4.99 8.57 7.57 4/5581 4095037
+END   jvm-nearur pass=pass1 load_after=4.99 8.57 7.57 7/5581 4095053
+BEGIN jvm-airline4 pass=pass1 load_before=4.99 8.57 7.57 8/5581 4095056
+END   jvm-airline4 pass=pass1 load_after=4.99 8.57 7.57 7/5581 4095072
+BEGIN jvm-mixed4 pass=pass1 load_before=4.99 8.57 7.57 6/5581 4095075
+END   jvm-mixed4 pass=pass1 load_after=4.99 8.57 7.57 5/5574 4095091
+BEGIN jvm-airline-x pass=pass2 load_before=4.99 8.57 7.57 7/5574 4095094
+END   jvm-airline-x pass=pass2 load_after=4.99 8.57 7.57 5/5574 4095110
+BEGIN jvm-airline-noreg pass=pass2 load_before=4.99 8.57 7.57 4/5574 4095113
+END   jvm-airline-noreg pass=pass2 load_after=4.99 8.57 7.57 6/5574 4095129
+BEGIN jvm-stat-sarma11 pass=pass2 load_before=4.99 8.57 7.57 4/5574 4095132
+END   jvm-stat-sarma11 pass=pass2 load_after=4.99 8.57 7.57 6/5577 4095153
+BEGIN jvm-nearur pass=pass2 load_before=4.99 8.57 7.57 7/5577 4095156
+END   jvm-nearur pass=pass2 load_after=4.99 8.57 7.57 5/5575 4095172
+BEGIN jvm-airline4 pass=pass2 load_before=4.99 8.57 7.57 5/5575 4095175
+END   jvm-airline4 pass=pass2 load_after=4.99 8.57 7.57 9/5574 4095190
+BEGIN jvm-mixed4 pass=pass2 load_before=4.99 8.57 7.57 7/5575 4095194
+END   jvm-mixed4 pass=pass2 load_after=4.99 8.57 7.57 5/5576 4095211
+JVM-LIVE-DONE

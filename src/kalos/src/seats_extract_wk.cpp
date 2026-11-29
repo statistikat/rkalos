@@ -779,7 +779,10 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   dump_domain(out, "dom forecast", cx.init.get(kAdjusted, kForecast));
   auto initial_rows = collect_decomposition(out, "init", cx.init);
   auto final_rows = collect_decomposition(out, "final", final);
-  return {std::move(out), std::move(initial_rows), std::move(final_rows)};
+  seats_extract_wk_result result{std::move(out), std::move(initial_rows), std::move(final_rows)};
+  result.effective_backcast = nbc;
+  result.effective_forecast = nfc;
+  return result;
 }
 
 std::string abort_status(const std::exception_ptr& e) {

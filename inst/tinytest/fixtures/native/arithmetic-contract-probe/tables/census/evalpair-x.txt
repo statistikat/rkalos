@@ -1,0 +1,5 @@
+EVALPAIRBEGIN real-airline-x reps=9
+EVALPAIRMID real-airline-x
+EVALPAIRLEG real-airline-x delta=1e-06
+EVALPAIRLEG real-airline-x delta=0.0001
+EVALPAIRLEG real-airline-x delta=0.01

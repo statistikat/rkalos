@@ -1,0 +1,7 @@
+case                                   head
+RATIO-BASE                             head
+leadgap-airline-x                   3.803344
+real-airline-gaps-x                 8.728691
+real-airline-redundant-x            3.567771
+real-airline-x                      3.688613
+real-airline-zerocol-x              3.713405

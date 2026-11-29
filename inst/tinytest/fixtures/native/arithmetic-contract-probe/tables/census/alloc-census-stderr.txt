@@ -1,0 +1,4 @@
+P31-ALLOC-CENSUS
+ALLOC operator_new calls=1458166 bytes=841332690 hist=72062,140298,201758,471919,226698,25938,32812,205896,27740,52805,180,60,0,0,0,0,
+ALLOC operator_new_array calls=21 bytes=172032 hist=0,0,0,0,0,0,0,0,0,0,21,0,0,0,0,0,
+ALLOC malloc calls=0 bytes=0 hist=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
