@@ -538,7 +538,7 @@ local({
     expect_error(raw0(span=c(3L, 2L)), "span")
     expect_error(raw0(forecast=-.Machine$integer.max), "extended series")
     expect_error(raw0(span=c(1,2,3)),'length-2',info='span shape throws')
-    expect_error(raw0(start_period=13L),'1-based month index',info='start_period throws')
+    expect_error(raw0(start_period=13L),'between 1 and frequency',info='start_period throws')
     expect_error(raw0(values=m$y[1:13]),'too short',info='short series throws')
     expect_error(raw0(values=numeric(0)),'non-empty',info='empty series throws')
   })
