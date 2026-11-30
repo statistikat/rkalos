@@ -632,7 +632,7 @@ int extrap(int n, int period) {
 
 // DefaultModelEstimator fits the transformed series after removing the
 // preprocessing regressors. Compute variance before validation clips roots.
-bool refit_approximation(tramo_seats_model_request& model, bool previously_supported) {
+bool refit_approximation(tramo_seats_model_request& model) {
   SarimaEstimationRequest fit{};
   fit.period = model.period;
   fit.spec_d = model.d;
@@ -657,15 +657,10 @@ bool refit_approximation(tramo_seats_model_request& model, bool previously_suppo
     fit.blocks[b].initial.resize(sizes[b]);
     fit.blocks[b].fixed.resize(sizes[b]);
   }
-  // Starting from Hannan-Rissanen also keeps the ARMA(1,2) seasonal-MA
-  // trial on the approximation path that removes the last AR term.
-  const bool reduced_arma = model.d == 1 && model.bd == 1 &&
-      sizes[0] == 1 && sizes[1] == 2 && sizes[2] == 0 && sizes[3] == 1;
-  fit.control = EstimationControl{previously_supported ? 1e-7 : 1e-9,
-      1e-4, true, false, true, true,
-      previously_supported || reduced_arma ? EstimationStartingPoint::HannanRissanen :
-                                            EstimationStartingPoint::Multiple,
-      EstimationSolver::PinnedLevenbergMarquardt};
+  // SeatsToolkit's RegSarimaComputer uses a Hannan-Rissanen start and 1e-7
+  // precision for each approximation refit.
+  fit.control = EstimationControl{1e-7, 1e-4, true, false, true, true,
+      EstimationStartingPoint::HannanRissanen, EstimationSolver::PinnedLevenbergMarquardt};
   auto estimated = estimate_sarima_fixed(fit);
   if (!std::isfinite(estimated.log_likelihood)) return false;
 
@@ -774,10 +769,7 @@ bool approximate_model(tramo_seats_model_request& model, const tramo_seats_model
   } else {
     model.btheta.clear();
   }
-  const bool previously_supported = dec.orders_d == 1 && !model.mean_correction &&
-      ((dec.orders_p == 2 && dec.orders_q == 0 && dec.orders_bp == 1 && dec.orders_bq <= 1) ||
-       (dec.orders_p == 0 && dec.orders_bp == 0 && dec.orders_q > 1 && dec.orders_bq == 1));
-  return refit_approximation(model, previously_supported);
+  return refit_approximation(model);
 }
 
 seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,

@@ -150,8 +150,10 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
 
     // Canonical ARMA block on the differenced response plus the exactly
     // diffuse differencing history (the reference build_ss state).
-    const std::size_t m1 = std::fmax(a0.size() - 1, cc.size() - 1);
-    if (m1 < 1) return std::nullopt;  // fully diffuse models are outside the surface
+    // A model with no AR or MA terms still needs a state for the white-noise
+    // innovation. With padded, zero lag coefficients the companion transition
+    // simply replaces that state with the newest innovation each step.
+    const std::size_t m1 = std::max({std::size_t{1}, a0.size() - 1, cc.size() - 1});
     const std::size_t mm = 2 * m1, k = dd.size() - 1, nn = mm + k;
     if (nn > 64) return std::nullopt;
     std::vector<double> t(nn * nn, 0.), loading(nn * nn, 0.), z(nn, 0.);

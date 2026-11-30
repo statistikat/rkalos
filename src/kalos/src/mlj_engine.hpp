@@ -382,21 +382,27 @@ private:
 
 // ---- Triangular solvers and symmetric Cholesky (pinned leaves) -------------------
 
-// SymmetricMatrix.lcholesky via the provider (lapack.Cholesky, tol 0):
-// lower triangle in place; diag <= -tol throws m_err_chol, |diag| < tol sets
-// 0 (impossible at tol 0 unless exactly 0, which the first branch catches).
+// SymmetricMatrix.lcholesky (tol 0): eliminate into each lower column,
+// then multiply the off-diagonal entries by a single reciprocal. Direct
+// division can change the last bit of the residual scale used for outliers.
 inline void symmetric_lcholesky(std::vector<double>& a, std::size_t n) {
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j <= i; ++j) {
-            double s = a[j * n + i];
-            for (std::size_t k = 0; k < j; ++k) s -= a[k * n + i] * a[k * n + j];
-            if (i == j) {
-                if (dcmpg(s, 0.0) <= 0) throw std::runtime_error("m_err_chol");
-                a[j * n + i] = std::sqrt(s);
-            } else {
-                a[j * n + i] = s / a[j * n + j];
-            }
+    for (std::size_t j = 0; j < n; ++j) {
+        double* const column = a.data() + j * n;
+        double diagonal = column[j];
+        for (std::size_t k = 0; k < j; ++k) {
+            const double value = a[k * n + j];
+            diagonal -= value * value;
         }
+        if (dcmpg(diagonal, 0.0) <= 0) throw std::runtime_error("m_err_chol");
+        column[j] = std::sqrt(diagonal);
+        for (std::size_t k = 0; k < j; ++k) {
+            const double* const previous = a.data() + k * n;
+            const double value = previous[j];
+            if (dcmpl(value, 0.0) == 0) continue;
+            for (std::size_t i = j + 1; i < n; ++i) column[i] -= value * previous[i];
+        }
+        const double scale = 1.0 / column[j];
+        for (std::size_t i = j + 1; i < n; ++i) column[i] *= scale;
     }
 }
 
