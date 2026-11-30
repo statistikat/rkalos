@@ -245,7 +245,7 @@ public:
             // vector the machine runs on; a rejected evaluation mirrors the
             // pinned Evaluation constructor throwing, which the pinned
             // iterateQR catch feeds to the damping tail.
-            const auto point = machine_multi_
+            auto point = machine_multi_
                 ? detail::pinned_deviances_evaluate_multi(
                       machine_y_, p, bp, q, bq, request_.period, machine_cols_, x)
                 : detail::pinned_deviances_evaluate(
@@ -255,7 +255,7 @@ public:
                 return std::nullopt;
             }
             detail::SsqPoint ssq;
-            ssq.e = point->e;
+            ssq.e = std::move(point->e);
             ssq.ssq_e = point->ssq_e;
             return ssq;
         }

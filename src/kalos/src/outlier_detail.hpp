@@ -19,7 +19,8 @@ namespace outlier_detail {
 using ScanFunction = std::function<OutlierScanResult(const OutlierScanRequest&, const Interrupt&)>;
 OutlierScoringResult detect_outliers_with_scan(const OutlierScoringRequest& request,
     const OutlierEstimateFunction& estimate, const OutlierOptimizeFunction& optimize,
-    const ScanFunction& scan_candidates, const Interrupt& interrupt = {});
+    const ScanFunction& scan_candidates, const Interrupt& interrupt = {},
+    const std::vector<OutlierDecision>& seeded = {});
 
 // JVM double comparisons with explicit NaN ordering, per the class-file
 // semantics (jvmse 6.5): dcmpl pushes -1 when either operand is NaN, dcmpg

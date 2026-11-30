@@ -367,34 +367,6 @@ struct det_term {
     }
 };
 
-// Pinned DataPointer.norm2 (LAPACK dnrm2 scaling, order-sensitive), used by
-// Reflector.larfg; the dcmpg-guarded scale comparison treats NaN specially.
-double data_norm2(const double* p, std::size_t n) {
-    if (n < 1) {
-        return 0.0;
-    }
-    if (n == 1) {
-        return std::abs(p[0]);
-    }
-    double scale = 0.0, ssq = 1.0;
-    for (std::size_t t = 0; t < n; ++t) {
-        const double xi = p[t];
-        if (xi == 0.0) {
-            continue;
-        }
-        const double a = std::abs(xi);
-        if (std::isnan(scale) || scale < a) { // pinned dcmpg: NaN falls through
-            const double r = scale / a;
-            ssq = 1.0 + ssq * r * r;
-            scale = a;
-        } else {
-            const double r = a / scale;
-            ssq += r * r;
-        }
-    }
-    return scale * std::sqrt(ssq);
-}
-
 // internal KalmanFilter over the pinned stationary model. prepare() runs tx
 // and, for the multi-use (design present) machine, calcC; sfilter runs the
 // design-free machine and re-derives the state pair like the JVM.
@@ -610,35 +582,32 @@ struct kalman {
                  std::vector<double>& out) const {
         w.assign(dim, 0.0);
         out.resize(n);
-        bool nonzero_seen = false;
+        // Before the first nonzero value, the state remains zero. Every
+        // innovation variance is finite and positive after calc_c succeeds,
+        // so copying those zeros preserves their sign and skips division.
+        std::size_t i = 0;
+        for (; i < n && y[i] == 0.0; ++i) out[i] = y[i];
+
         const std::size_t kmax = dim - 1;
-        std::size_t crow = 0;
-        for (std::size_t i = 0; i < n; ++i) {
-            const double yi = y[i];
-            if (yi != 0.0) { // dcmpl ifeq: NaN counts as non-zero
-                nonzero_seen = true;
-            }
+        std::size_t crow = std::min(i, steady_pos) * dim;
+        for (; i < n; ++i) {
             const double si = s[i];
-            const double r = (yi - w[0]) / si;
+            const double r = (y[i] - w[0]) / si;
             out[i] = r;
-            if (nonzero_seen) {
-                const double tl = tlast(w.data());
-                if (r != 0.0) { // dcmpl ifeq: a NaN r updates
-                    const double k = r / si;
-                    for (std::size_t j = 0; j < kmax; ++j) {
-                        w[j] = w[j + 1] + C[crow + j] * k;
-                    }
-                    w[kmax] = tl + C[crow + kmax] * k;
-                } else {
-                    for (std::size_t j = 0; j < kmax; ++j) {
-                        w[j] = w[j + 1];
-                    }
-                    w[kmax] = tl;
+            const double tl = tlast(w.data());
+            if (r != 0.0) {
+                const double k = r / si;
+                for (std::size_t j = 0; j < kmax; ++j) {
+                    w[j] = w[j + 1] + C[crow + j] * k;
                 }
+                w[kmax] = tl + C[crow + kmax] * k;
+            } else {
+                for (std::size_t j = 0; j < kmax; ++j) {
+                    w[j] = w[j + 1];
+                }
+                w[kmax] = tl;
             }
-            if (i < steady_pos) {
-                crow += dim;
-            }
+            if (i < steady_pos) crow += dim;
         }
     }
 };
@@ -656,7 +625,7 @@ struct hwp_1col {
         const std::size_t m = v.size();
         const double s0 = kSafeMin / kEpsilon;
         double alpha = v[0];
-        double norm = data_norm2(v.data(), m);
+        double norm = pinned_data_norm2(v.data(), m);
         int count = 0;
         if (norm != 0.0 && std::isless(norm, s0)) { // dcmpg ifge: NaN skips
             while (true) {
@@ -667,12 +636,12 @@ struct hwp_1col {
                 alpha *= sc;
                 norm *= sc;
                 if (!std::isless(norm, s0)) { // dcmpg ifge: NaN recomputes
-                    norm = data_norm2(v.data(), m);
+                    norm = pinned_data_norm2(v.data(), m);
                     break;
                 }
                 ++count;
                 if (count >= 4) {
-                    norm = data_norm2(v.data(), m);
+                    norm = pinned_data_norm2(v.data(), m);
                     break;
                 }
             }
@@ -776,7 +745,7 @@ struct hwp_n {
     double larfg(std::size_t xstart, std::size_t len) {
         double x0 = qr[xstart];
         const double s0 = kSafeMin / kEpsilon;
-        double norm = data_norm2(qr.data() + xstart, len);
+        double norm = pinned_data_norm2(qr.data() + xstart, len);
         int count = 0;
         if (norm != 0.0 && std::isless(norm, s0)) { // dcmpg ifge: NaN skips
             while (true) {
@@ -787,12 +756,12 @@ struct hwp_n {
                 x0 *= sc;
                 norm *= sc;
                 if (!std::isless(norm, s0)) { // dcmpg ifge: NaN recomputes
-                    norm = data_norm2(qr.data() + xstart, len);
+                    norm = pinned_data_norm2(qr.data() + xstart, len);
                     break;
                 }
                 ++count;
                 if (count >= 4) {
-                    norm = data_norm2(qr.data() + xstart, len);
+                    norm = pinned_data_norm2(qr.data() + xstart, len);
                     break;
                 }
             }
@@ -1570,7 +1539,7 @@ std::optional<PinnedOlsFit> pinned_ols_fit(const std::vector<double>& y,
     // QRLeastSquaresSolver.robustLeastSquares (nfixed = 0, rcond 1e-9) and a
     // MatrixException from the solve maps onto the null result the driver
     // turns into "Ols failed".
-    if (std::isless(data_norm2(y.data(), y.size()), kEpsilon)) {
+    if (std::isless(pinned_data_norm2(y.data(), y.size()), kEpsilon)) {
         return std::nullopt;
     }
     for (const auto& col : xcols) {

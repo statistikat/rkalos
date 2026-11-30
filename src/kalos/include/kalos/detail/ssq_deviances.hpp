@@ -24,11 +24,40 @@
 // stored by SarimaModel, the negation from the Kalos convention happening in
 // the caller).
 
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <vector>
 
 namespace kalos::detail {
+
+// Pinned DataPointer.norm2 (LAPACK dnrm2 scaling, order-sensitive), used by
+// Reflector.larfg; the dcmpg-guarded scale comparison treats NaN specially.
+inline double pinned_data_norm2(const double* p, std::size_t n) {
+    if (n < 1) {
+        return 0.0;
+    }
+    if (n == 1) {
+        return std::abs(p[0]);
+    }
+    double scale = 0.0, ssq = 1.0;
+    for (std::size_t t = 0; t < n; ++t) {
+        const double xi = p[t];
+        if (xi == 0.0) {
+            continue;
+        }
+        const double a = std::abs(xi);
+        if (std::isnan(scale) || scale < a) { // pinned dcmpg: NaN falls through
+            const double r = scale / a;
+            ssq = 1.0 + ssq * r * r;
+            scale = a;
+        } else {
+            const double r = a / scale;
+            ssq += r * r;
+        }
+    }
+    return scale * std::sqrt(ssq);
+}
 
 // (1 - B)^d (1 - B^period)^bd as an ascending-coefficient polynomial (the
 // pinned UnitRoots.D product).

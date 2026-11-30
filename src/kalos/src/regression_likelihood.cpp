@@ -46,10 +46,10 @@ double scaled_covariance(double value, long double scale) {
 }
 
 void validate_design(const RegressionDesign& design, std::size_t rows,
-                     const Interrupt& interrupt, bool augmented = false) {
-    if ((!augmented && design.columns > 32) || design.coefficients.size() != design.columns ||
+                     const Interrupt& interrupt) {
+    if (design.coefficients.size() != design.columns ||
         design.fixed.size() != design.columns) {
-        throw std::invalid_argument("regression coefficients must match at most 32 design columns");
+        throw std::invalid_argument("regression coefficients and states must match the design columns");
     }
     const auto limit = static_cast<std::size_t>(std::numeric_limits<int>::max());
     if (rows > limit || (design.columns != 0 && rows > limit / design.columns) ||
@@ -539,9 +539,7 @@ CompleteResiduals sarima_complete_residuals(const MaskedSeries& series,
         for(std::size_t j=0;j<design.columns;++j) augmented.values[i+rows*j]=design.values[first+i+size*j];
     }
     for(std::size_t j=0;j<missing;++j) augmented.values[out.missing_rows[j]-first+rows*(design.columns+j)]=1;
-    // Original input has already passed the public 32-regressor bound. Only
-    // the internal missing-coordinate integration columns exceed that bound.
-    validate_design(augmented,rows,interrupt,true);
+    validate_design(augmented,rows,interrupt);
     std::size_t differenced=0;
     if(options.difference_first) {
         const auto polynomial=difference_polynomial(d,seasonal_d,period,interrupt);

@@ -630,52 +630,151 @@ int extrap(int n, int period) {
   return static_cast<int>(months);
 }
 
-// DefaultModelApproximator.app_seas changes the seasonal orders, then
-// DefaultModelEstimator fits the transformed SEATS input, which already
-// excludes deterministic effects. Its variance uses the fit before cutoff.
-tramo_seats_model_request refit_approximation(const tramo_seats_model_request& request,
-                                           const tramo_seats_model_result& dec, int regular_ma) {
+// DefaultModelEstimator fits the transformed series after removing the
+// preprocessing regressors. Compute variance before validation clips roots.
+bool refit_approximation(tramo_seats_model_request& model, bool previously_supported) {
   SarimaEstimationRequest fit{};
-  fit.period = dec.period;
-  fit.d = dec.orders_d;
-  fit.seasonal_d = dec.orders_bd;
-  fit.series.values = request.series;
-  if (request.log)
+  fit.period = model.period;
+  fit.spec_d = model.d;
+  fit.spec_bd = model.bd;
+  fit.series.values = model.series;
+  if (model.log)
     for (auto& value : fit.series.values) value = detail::fdlibm_log(value);
-  fit.series.missing.resize(fit.series.values.size());
-  fit.blocks[0].initial.resize(dec.phi.size());
-  fit.blocks[0].fixed.resize(dec.phi.size());
-  fit.blocks[1].initial.resize(regular_ma);
-  fit.blocks[1].fixed.resize(regular_ma);
-  fit.blocks[3].initial.resize(1);
-  fit.blocks[3].fixed.resize(1);
-  fit.control = EstimationControl{1e-7, 1e-4, true, false, true, true,
-      EstimationStartingPoint::HannanRissanen, EstimationSolver::PinnedLevenbergMarquardt};
-  const auto estimated = estimate_sarima_fixed(fit);
-  if (!std::isfinite(estimated.log_likelihood))
-    throw std::invalid_argument("seats_extract_wk: seasonal MA refit failed");
+  fit.series.values = detail::pinned_backfilter_apply(
+      detail::pinned_differencing_polynomial(model.period, model.d, model.bd),
+      fit.series.values);
+  const auto n = fit.series.values.size();
+  if (n == 0) return false;
+  fit.series.missing.resize(n);
+  std::vector<double> mean;
+  if (model.mean_correction) {
+    mean.assign(n, 1.);
+    fit.design = {1, mean, {0.}, {0}};
+  }
+  const std::array<std::size_t, 4> sizes{
+      model.phi.size(), model.theta.size(), model.bphi.size(), model.btheta.size()};
+  for (std::size_t b = 0; b < sizes.size(); ++b) {
+    fit.blocks[b].initial.resize(sizes[b]);
+    fit.blocks[b].fixed.resize(sizes[b]);
+  }
+  // Keep the established fit policy for the two supported refits.
+  fit.control = EstimationControl{previously_supported ? 1e-7 : 1e-9,
+      1e-4, true, false, true, true,
+      previously_supported ? EstimationStartingPoint::HannanRissanen :
+                             EstimationStartingPoint::Multiple,
+      EstimationSolver::PinnedLevenbergMarquardt};
+  auto estimated = estimate_sarima_fixed(fit);
+  if (!std::isfinite(estimated.log_likelihood)) return false;
 
-  auto replacement = request;
-  replacement.d = fit.d;
-  replacement.bd = fit.seasonal_d;
-  replacement.theta = estimated.coefficients[1];
-  replacement.phi = estimated.coefficients[0];
-  for (auto& coefficient : replacement.phi) coefficient = -coefficient;
-  replacement.bphi.clear();
-  replacement.btheta = estimated.coefficients[3];
-  auto parameters = replacement.phi;
-  parameters.insert(parameters.end(), replacement.theta.begin(), replacement.theta.end());
-  parameters.insert(parameters.end(), replacement.btheta.begin(), replacement.btheta.end());
-  const auto differenced = detail::pinned_backfilter_apply(
-      detail::pinned_differencing_polynomial(fit.period, fit.d, fit.seasonal_d), fit.series.values);
-  const auto likelihood = detail::pinned_deviances_evaluate(differenced, replacement.phi.size(),
-      0, regular_ma, 1, fit.period, {}, parameters);
-  // LikelihoodStatistics counts the fitted SARIMA parameters and the innovation variance.
-  const int df = static_cast<int>(differenced.size()) - static_cast<int>(parameters.size()) - 1;
-  if (!likelihood || df <= 0)
-    throw std::invalid_argument("seats_extract_wk: unavailable seasonal MA refit variance");
-  replacement.innovation_variance = likelihood->ssq_err / df;
-  return replacement;
+  model.phi = std::move(estimated.coefficients[0]);
+  model.theta = std::move(estimated.coefficients[1]);
+  model.bphi = std::move(estimated.coefficients[2]);
+  model.btheta = std::move(estimated.coefficients[3]);
+  for (auto& coefficient : model.phi) coefficient = -coefficient;
+  for (auto& coefficient : model.bphi) coefficient = -coefficient;
+  auto parameters = model.phi;
+  for (const auto* block : {&model.bphi, &model.theta, &model.btheta})
+    parameters.insert(parameters.end(), block->begin(), block->end());
+  const auto likelihood = detail::pinned_deviances_evaluate(fit.series.values, sizes[0],
+      sizes[2], sizes[1], sizes[3], fit.period, mean, parameters);
+  const auto estimated_parameters = parameters.size() + model.mean_correction + 1;
+  if (!likelihood || n <= estimated_parameters) return false;
+  model.innovation_variance = likelihood->ssq_err / static_cast<double>(n - estimated_parameters);
+  return true;
+}
+
+double airline_approximation_sma(double theta, int period) {
+  // DefaultModelApproximator.app_011011 uses the opposite MA sign.
+  if (period == 12) return theta > 0.36 && theta < 0.7 ? -0.2 : -0.1;
+  if (theta >= 0. && theta < 0.2) return 0.3;
+  if (theta > -0.2 && theta < 0.) return 0.24;
+  return std::abs(theta) > 0.4 ? 0.1 : 0.2;
+}
+
+bool approximate_model(tramo_seats_model_request& model, const tramo_seats_model_result& dec) {
+  // Start with the validator's parameter cutoffs. Select the next
+  // approximation in the Java order for a seasonally integrated model.
+  model.d = dec.orders_d;
+  model.bd = dec.orders_bd;
+  model.phi = dec.phi;
+  model.bphi = dec.bphi;
+  model.theta = dec.theta;
+  model.btheta = dec.btheta;
+  if (model.bd != 1) return false;
+
+  // app_known: the low-order MA family needs no new likelihood fit.
+  if (model.phi.empty() && model.bphi.empty() && model.theta.size() <= 1) {
+    if (model.d == 0) {
+      model.btheta.clear();
+      return true;
+    }
+    const double theta = model.theta.empty() ? 0. : -model.theta.front();
+    if (model.d == 1) {
+      model.btheta = {airline_approximation_sma(theta, model.period)};
+      if (theta == 0.) model.theta.clear();
+      return true;
+    }
+    if (model.d == 2) {
+      double regular = theta;
+      double seasonal = model.btheta.empty() ? 0. : -model.btheta.front();
+      if (model.period == 12) {
+        if (regular < -0.4) {
+          regular = -0.5;
+          seasonal = 0.9;
+        } else if (regular < 0.25) {
+          seasonal = (4.95 - 4. * regular) / 7.;
+        } else if (regular < 0.55) {
+          if (seasonal >= -0.3) {
+            seasonal = -3.2 * regular + 1.55;
+          } else {
+            regular = 0.55;
+            seasonal = -0.3;
+          }
+        } else {
+          seasonal = (regular - 1.15) / 2.;
+        }
+      } else if (regular >= -0.4) {
+        seasonal = -0.3;
+      } else if (seasonal < -0.3) {
+        regular = -0.4;
+        seasonal = -0.3;
+      } else {
+        regular = -0.45 * seasonal - 0.535;
+      }
+      model.theta = std::abs(regular) > 1e-10 ? vd{-regular} : vd{};
+      model.btheta = std::abs(seasonal) > 1e-10 ? vd{-seasonal} : vd{};
+      return true;
+    }
+  }
+
+  if (model.bphi.size() == 1) {
+    // app_seas replaces seasonal AR with seasonal MA.
+    model.bphi.clear();
+    model.btheta.resize(1);
+  } else if (!model.phi.empty()) {
+    // app_redp can exchange a persistent real AR root for another difference.
+    const auto roots = detail::p_roots(detail::p_value_of(1., model.phi), "SEATS approximation");
+    for (const auto& root : roots) {
+      if (root.im == 0. && root.re > 0. && 1. / root.re > 0.5) {
+        if (model.d < 2) {
+          ++model.d;
+          model.mean_correction = false;
+        }
+        break;
+      }
+    }
+    model.phi.pop_back();
+    model.theta.resize(std::min({model.theta.size() + 1, model.phi.size() + model.d,
+        std::size_t{3}}));
+  } else if (model.theta.size() != 1) {
+    model.theta.resize(model.theta.empty() ? 1 : model.theta.size() - 1);
+  } else {
+    model.btheta.clear();
+  }
+  const bool previously_supported = dec.orders_d == 1 && !model.mean_correction &&
+      ((dec.orders_p == 2 && dec.orders_q == 0 && dec.orders_bp == 1 && dec.orders_bq <= 1) ||
+       (dec.orders_p == 0 && dec.orders_bp == 0 && dec.orders_q > 1 && dec.orders_bq == 1));
+  return refit_approximation(model, previously_supported);
 }
 
 seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
@@ -690,13 +789,6 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   m1.bphi = dec.bphi;
   m1.theta = dec.theta;
   m1.btheta = dec.btheta;
-  if (dec.approximation_required) {
-    // DefaultModelApproximator.app_011011 retains the ordinary MA and replaces
-    // the seasonal MA. Each subsequent retry selects this same model.
-    const double negated_theta = m1.theta.empty() ? 0.0 : -m1.theta.front();
-    if (negated_theta == 0.0) m1.theta.clear();
-    m1.btheta = {negated_theta > 0.36 && negated_theta < 0.7 ? -0.2 : -0.1};
-  }
   detail::EngineFacts ef;
   try {
     ef = detail::decompose(m1, request.rmod, request.epsphi, request.smod,
@@ -842,38 +934,26 @@ seats_extract_wk_result seats_extract_wk(
     throw std::invalid_argument(
         "seats_extract_wk: Noisy approximation mode is outside the D6 "
         "envelope");
-  const bool monthly_airline = dec.orders_d == 1 && dec.orders_bd == 1 &&
-      dec.phi.empty() && dec.bphi.empty() && dec.theta.size() <= 1;
-  // DefaultModelApproximator.app_seas removes the seasonal AR and refits
-  // with a seasonal MA. app_redq reduces the ordinary MA one order per retry.
-  const bool remove_seasonal_ar = dec.orders_p == 2 && dec.orders_q == 0 &&
-      dec.orders_bp == 1 && dec.orders_bq <= 1;
-  const bool reduce_regular_ma = dec.orders_p == 0 && dec.orders_bp == 0 &&
-      dec.orders_q > 1 && dec.orders_bq == 1;
-  if (dec.approximation_required && dec.orders_d == 1 && dec.orders_bd == 1 &&
-      !request.mean_correction && (remove_seasonal_ar || reduce_regular_ma)) {
-    auto result = seats_extract_wk(refit_approximation(request, dec,
-        reduce_regular_ma ? dec.orders_q - 1 : dec.orders_q));
-    result.model_changed = result.fact("status") == "ok";
-    return result;
+  std::optional<tramo_seats_model_request> approximation;
+  if (dec.approximation_required) {
+    approximation = request;
+    // SeatsKernel makes at most ten decomposition attempts, including the
+    // original validated model.
+    for (int attempt = 1; attempt < 10 && dec.approximation_required; ++attempt) {
+      if (!approximate_model(*approximation, dec)) break;
+      dec = validate_tramo_seats_model(*approximation);
+    }
   }
-  if (dec.approximation_required && !monthly_airline)
-    throw std::invalid_argument(
-        "seats_extract_wk: approximation_required decision is outside the "
-        "qualified monthly retry envelope");
 
   std::vector<std::string> facts;
-  if (dec.seats_exception) {
-    // The JVM kernel throws SeatsException before estimation whenever the
-    // decomposition came back null under mode None (the approximation loop
-    // is not available); no dom/init/final rows follow.
+  if (dec.seats_exception || dec.approximation_required) {
     facts.push_back("status error:jdplus.tramoseats.base.api.seats."
                     "SeatsException:Invalid decomposition");
     return seats_extract_wk_result(std::move(facts));
   }
   try {
-    auto result = run_extraction(request, dec);
-    result.model_changed = result.fact("status") == "ok" && (dec.model_changed || dec.approximation_required);
+    auto result = run_extraction(approximation ? *approximation : request, dec);
+    result.model_changed = result.fact("status") == "ok" && (dec.model_changed || approximation.has_value());
     return result;
   } catch (const std::invalid_argument&) {
     throw;  // envelope violation, never swallowed

@@ -126,8 +126,8 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     if(trend_length!=0 && n<static_cast<std::size_t>(trend_length))
         throw std::invalid_argument("selection pass requires at least the trend filter length");
     if(n<3*t+f) throw std::invalid_argument("selection pass requires three annual radii plus one cycle");
-    if(static_cast<std::int64_t>(n)-backcast-forecast<static_cast<std::int64_t>(4*f))
-        throw std::invalid_argument("selection pass requires four cycles of original calendar");
+    if(static_cast<std::int64_t>(n)-backcast-forecast<static_cast<std::int64_t>(3*f))
+        throw std::invalid_argument("selection pass requires three cycles of original calendar");
     checkpoint(interrupt);
     X11SelectionPass pass;
     // The qualified item 22b.3d plans resolve every pinned stage. Their

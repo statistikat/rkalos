@@ -12,7 +12,7 @@ namespace kalos {
 
 // Design values are column-major, with the response's full calendar domain.
 // Unlike response values, regressors must be finite even at missing responses.
-// Zero columns are supported; at most 32 coefficients are accepted in this pilot.
+// Zero columns are supported. Design dimensions must fit the LAPACK integer range.
 struct RegressionDesign {
     std::size_t columns = 0;
     std::vector<double> values;

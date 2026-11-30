@@ -6,6 +6,7 @@
 // jdplus 3.9.0 bytecode qualified in docs/contracts/outlier-scoring-contract.md.
 // The engine never allocates across scans and uses no BLAS/LAPACK.
 
+#include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/outlier_scoring.hpp"
 
 #include "outlier_detail.hpp"
@@ -234,21 +235,6 @@ double fast_norm2(const double* p, std::size_t n) {
     return std::sqrt(ssq(p, n));
 }
 
-// Safe dnrm2-style norm (scaling by max |x|); the pinned DataPointer.norm2.
-double safe_norm2(const double* p, std::size_t n) {
-    double scale = 0.0;
-    for (std::size_t i = 0; i < n; ++i) scale = std::max(scale, std::fabs(p[i]));
-    if (std::isnan(scale)) return std::nan("");
-    if (scale == 0.0) return 0.0;
-    if (scale == std::numeric_limits<double>::infinity()) return scale;
-    double s = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const double t = p[i] / scale;
-        s += t * t;
-    }
-    return scale * std::sqrt(s);
-}
-
 struct Reflector {
     double beta = 0.0;
     double alpha = 0.0;
@@ -265,7 +251,7 @@ Reflector larfg(std::vector<double>& storage, std::size_t ptr, std::size_t len) 
     double x0 = storage[ptr];
     double* v = storage.data() + ptr + 1;
     const std::size_t vn = len - 1;
-    double norm = safe_norm2(storage.data() + ptr, len);
+    double norm = detail::pinned_data_norm2(storage.data() + ptr, len);
     const double safmin = std::numeric_limits<double>::min();
     const double underlim = safmin / kEpsilon;
     int scales = 0;
@@ -278,7 +264,7 @@ Reflector larfg(std::vector<double>& storage, std::size_t ptr, std::size_t len) 
             if (dcmpg(norm, underlim) >= 0) break;
             if (++scales >= 4) break;
         }
-        norm = safe_norm2(storage.data() + ptr, len); // Pinned recompute at both exits.
+        norm = detail::pinned_data_norm2(storage.data() + ptr, len); // Pinned recompute at both exits.
     }
     if (!(dcmpg(x0, 0.0) >= 0)) norm = -norm;
     for (int i = 0; i < scales; ++i) norm *= underlim;
@@ -493,14 +479,20 @@ OutlierScanResult scan_outlier_candidates(
     std::vector<double> ma_full{1.0};
     mlj::expand_sarima_polynomials(request.arma[0], request.arma[1], request.arma[2],
         request.arma[3], request.period, ar_full, ma_full);
-    const std::vector<double> ns =
-        differencing_filter(request.period, request.d, request.seasonal_d);
+    auto ns = differencing_filter(request.period, request.d, request.seasonal_d);
+    // BackFilter applies ascending polynomial coefficients in reverse time.
+    // Keep the data, design and candidate columns on the same convention.
+    std::reverse(ns.begin(), ns.end());
     const std::size_t w = ns.size() - 1;
     if (rows <= w) {
         result.status = "too_short"; // Pinned "Not enough observations" -> calc false.
         return result;
     }
     const std::size_t m = rows - w;
+    if (nx > m) {
+        result.status = "rank_deficient";
+        return result;
+    }
 
     try {
         Acvf acvf(ma_full, ar_full);

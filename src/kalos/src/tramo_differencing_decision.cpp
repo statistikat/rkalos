@@ -80,24 +80,6 @@ void stabilize_model(SarModel& m) {
 
 // Pinned 1 + c(1) ... value of a coefficient block summed at B = 1 / B = -1
 // (the tryUrpCancelling / tryUrmCancelling gate polynomials).
-double block_at_one(const std::vector<double>& block) {
-    double s = 1.0;
-    for (const double v : block) {
-        s += v;
-    }
-    return s;
-}
-
-double block_at_minus_one(const std::vector<double>& block) {
-    double s = 1.0;
-    bool minus = false;
-    for (const double v : block) {
-        s += minus ? -v : v;
-        minus = !minus;
-    }
-    return s;
-}
-
 double data_block_average(const std::vector<double>& x) {
     double s = 0.0;
     for (const double v : x) {
@@ -120,9 +102,8 @@ struct TramoLadderError {
 // Warm maximum-likelihood re-estimation of initstep:
 // TramoUtility.processor(true, eps).optimize(regarima, null), i.e. the
 // GlsSarimaComputer ML pass from the stabilized landing over the raw
-// response with the meanCorrection constant column. The qualified seam is
-// the 23-B warm Levenberg-Marquardt machine; a landing that reaches the
-// private optimize tail's unit-root-cancellation restarts fails closed.
+// response with the meanCorrection constant column. This GLS computer
+// performs a single minimization.
 void optimize_landing(const Orders& o, const SarModel& in, const std::vector<double>& y,
     double eps, SarModel& out) {
     SarimaEstimationRequest warm;
@@ -141,6 +122,7 @@ void optimize_landing(const Orders& o, const SarModel& in, const std::vector<dou
     warm.blocks[3].initial.assign(static_cast<std::size_t>(o.bq), 0.0);
     warm.blocks[3].fixed.assign(static_cast<std::size_t>(o.bq), 0);
     warm.period = o.period;
+    warm.gls_sarima_mapping = true;
     warm.d = o.d;
     warm.seasonal_d = o.bd;
     warm.control = EstimationControl{eps, 1e-4, true, false, true, true,
@@ -184,24 +166,6 @@ void optimize_landing(const Orders& o, const SarModel& in, const std::vector<dou
                 throw TramoLadderError{"Non convergence in ESPDIF"};
             }
         }
-    }
-
-    // Fail-closed seam guard: the private optimize tail runs finalProcessing
-    // (tryUrpCancelling, then tryUrmCancelling) on this landing. Their gates
-    // (orders and the |1 + phi(B)|, |1 + theta(B)| threshold 0.1) are not
-    // part of the qualified warm machine; a reachable gate throws instead of
-    // silently skipping the pinned restart attempts. The JVM reads the
-    // SarimaModel parameters, so the AR blocks enter sign-flipped.
-    const bool urp = o.p > 0 && o.q > 0 && o.d > 0
-        && std::fabs(block_at_one(result.phi)) <= 0.1
-        && std::fabs(block_at_one(result.th)) <= 0.1;
-    const bool urm = o.bp > 0 && o.bq > 0 && o.bd > 0
-        && std::fabs(block_at_minus_one(result.bphi)) <= 0.1
-        && std::fabs(block_at_minus_one(result.bth)) <= 0.1;
-    if (urp || urm) {
-        throw std::runtime_error("decide_tramo_differencing: the maximum-likelihood "
-                                 "landing reaches the unit-root cancellation restarts, "
-                                 "outside the qualified warm seam");
     }
 
     // est.getModel().arima().stationaryTransformation().getStationaryModel():

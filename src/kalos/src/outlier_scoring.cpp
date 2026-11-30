@@ -346,7 +346,8 @@ OutlierScoringResult detect_outliers(const OutlierScoringRequest& request,
 
 OutlierScoringResult outlier_detail::detect_outliers_with_scan(const OutlierScoringRequest& request,
     const OutlierEstimateFunction& estimate, const OutlierOptimizeFunction& optimize,
-    const ScanFunction& scan_candidates, const Interrupt& interrupt) {
+    const ScanFunction& scan_candidates, const Interrupt& interrupt,
+    const std::vector<OutlierDecision>& seeded) {
     if (request.types.empty()) {
         throw std::invalid_argument("outlier detection requires at least one candidate type");
     }
@@ -411,6 +412,22 @@ OutlierScoringResult outlier_detail::detect_outliers_with_scan(const OutlierScor
         outliers.erase(outliers.begin() + static_cast<std::ptrdiff_t>(index));
         result.changed = true;
     };
+
+    // The seeded columns are already the tail of the incoming design. Track
+    // and exclude them without appending a second copy.
+    if (seeded.size() > design.columns) {
+        throw std::invalid_argument("seeded outliers must belong to the incoming design");
+    }
+    result.outliers = seeded;
+    for (const auto& prior : seeded) {
+        const auto factory = std::find(request.types.begin(), request.types.end(), prior.type);
+        if (prior.position >= rows || factory == request.types.end()) {
+            throw std::invalid_argument("seeded outlier does not match the scan domain");
+        }
+        const auto type = static_cast<std::size_t>(factory - request.types.begin());
+        outliers.push_back({prior.position, prior.type});
+        excluded[prior.position + rows * type] = 1;
+    }
 
     // process(): the opening estimateModel(map, true) whose result is
     // discarded; a failure keeps the incoming model, exactly pinned.
@@ -499,7 +516,8 @@ OutlierScoringResult outlier_detail::detect_outliers_with_scan(const OutlierScor
     while (!outliers.empty()) {
         const std::size_t off = design.columns - outliers.size();
         if (tstats.size() < design.columns) {
-            throw std::logic_error("the driver lost track of the estimation t statistics");
+            result.stop_reason = "estimate_failed";
+            break;
         }
         std::size_t best = 0;
         for (std::size_t i = 1; i < outliers.size(); ++i) {

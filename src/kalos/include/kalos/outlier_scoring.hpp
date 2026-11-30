@@ -197,8 +197,8 @@ struct OutlierScoringRequest {
 struct OutlierDecision {
     std::size_t position; // Estimation-domain index of the kept column.
     OutlierType type;
-    double t_statistic;   // Signed selection T.
-    double coefficient;   // LS coefficient at selection.
+    double t_statistic;   // Signed selection T, NaN for an incoming outlier.
+    double coefficient;   // LS coefficient at selection, NaN for an incoming outlier.
 };
 
 struct OutlierRejection {
