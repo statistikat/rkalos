@@ -60,9 +60,10 @@ for (lines in cases("merge-x86_64.txt")) {
   accepted <- accepted + 1L
 }
 expect_identical(c(accepted, rows, points), c(6L, 189L, 11343L))
-# The seasonal AR-to-MA refit is qualified only without a mean term.
-expect_error(do.call(rkalos::seats_from_tramo, within(fitted$fit_multi, mean_correction <- TRUE)),
-             "outside the qualified monthly retry envelope")
+# The seasonal AR-to-MA refit also accepts a mean term.
+with_mean <- do.call(rkalos::seats_from_tramo, within(fitted$fit_multi, mean_correction <- TRUE))
+expect_identical(with_mean$status, "ok")
+expect_true(all(vapply(with_mean$merged$values, function(x) all(is.finite(x)), logical(1))))
 x <- fitted[[1L]]
 expect_error(do.call(rkalos::seats_from_tramo, within(x, effective <- estimated)), "likelihood")
 expect_error(do.call(rkalos::seats_from_tramo, within(x, ssq <- 0)), "likelihood")
