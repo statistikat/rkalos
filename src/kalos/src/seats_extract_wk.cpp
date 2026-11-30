@@ -657,11 +657,14 @@ bool refit_approximation(tramo_seats_model_request& model, bool previously_suppo
     fit.blocks[b].initial.resize(sizes[b]);
     fit.blocks[b].fixed.resize(sizes[b]);
   }
-  // Keep the established fit policy for the two supported refits.
+  // Starting from Hannan-Rissanen also keeps the ARMA(1,2) seasonal-MA
+  // trial on the approximation path that removes the last AR term.
+  const bool reduced_arma = model.d == 1 && model.bd == 1 &&
+      sizes[0] == 1 && sizes[1] == 2 && sizes[2] == 0 && sizes[3] == 1;
   fit.control = EstimationControl{previously_supported ? 1e-7 : 1e-9,
       1e-4, true, false, true, true,
-      previously_supported ? EstimationStartingPoint::HannanRissanen :
-                             EstimationStartingPoint::Multiple,
+      previously_supported || reduced_arma ? EstimationStartingPoint::HannanRissanen :
+                                            EstimationStartingPoint::Multiple,
       EstimationSolver::PinnedLevenbergMarquardt};
   auto estimated = estimate_sarima_fixed(fit);
   if (!std::isfinite(estimated.log_likelihood)) return false;

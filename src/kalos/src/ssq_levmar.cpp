@@ -2,6 +2,7 @@
 #include "kalos/detail/filter_utility.hpp"
 #include "kalos/detail/hostlineage.hpp"
 #include "kalos/detail/ssq_levmar.hpp"
+#include "kalos/detail/ucarima_engine.hpp"
 
 #include "kalos/linear_algebra.hpp" // polynomial_roots
 
@@ -233,29 +234,22 @@ bool stabilize_block(double* c, std::size_t length, double limit) {
     std::vector<double> polynomial(k + 1, 0.0);
     polynomial[0] = 1.0;
     for (std::size_t i = 0; i < k; ++i) polynomial[i + 1] = c[i];
-    const auto found = polynomial_roots(polynomial);
-    std::vector<std::complex<double>> roots;
-    roots.reserve(found.size());
-    for (const auto& root : found) roots.emplace_back(root.real, root.imag);
     bool changed = false;
-    for (auto& root : roots) {
-        const double modulus = std::abs(root);
-        if (!(modulus < 1.0 / limit)) continue;
-        if (modulus < 1.0) root = pinned_inverse(root);
-        if (modulus > limit) root = root / (limit - 1e-9);
-        changed = true;
+    try {
+        auto roots = p_roots(p_raw(std::move(polynomial)), "SARIMA mapping");
+        for (auto& root : roots) {
+            const double modulus = c_abs(root.re, root.im);
+            if (!(modulus < 1.0 / limit)) continue;
+            if (modulus < 1.0) root = c_inv(root);
+            if (modulus > limit) root = c_div_d(root, limit - 1e-9);
+            changed = true;
+        }
+        if (!changed) return false;
+        const auto stable = p_from_roots(roots);
+        std::copy_n(stable.c.begin() + 1, k, c);
+    } catch (const jvm_decompose_abort& error) {
+        throw std::runtime_error(error.reason);
     }
-    if (!changed) return false;
-    // Pinned Polynomial.fromComplexRoots (the z-roots recurrence); the caller
-    // reads the non-constant coefficients through the constant-term view.
-    std::vector<std::complex<double>> z(roots.size() + 1, {0.0, 0.0});
-    z[0] = {1.0, 0.0};
-    for (std::size_t i = 0; i < roots.size(); ++i) {
-        z[i + 1] = z[i];
-        for (std::size_t j = i; j >= 1; --j) z[j] = z[j - 1] - z[j] * roots[i];
-        z[0] = z[0] * (-roots[i]);
-    }
-    for (std::size_t i = 0; i < k; ++i) c[i] = z[i + 1].real() / z[0].real();
     return true;
 }
 

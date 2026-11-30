@@ -321,7 +321,7 @@ public:
             }
         }
         for (std::size_t c = 0; c < p_; ++c) {
-            for (std::size_t r = 0; r < c; ++r) l_[c * p_ + r] = l_[r * p_ + c]; // fromUpper
+            for (std::size_t r = 0; r < c; ++r) l_[r * p_ + c] = l_[c * p_ + r]; // fromUpper
         }
         symmetric_lcholesky(l_, p_);
     }

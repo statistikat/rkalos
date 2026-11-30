@@ -87,9 +87,10 @@ public:
         }
         // W = extract(0, q+1, p, n-p): rows 0..q, cols p..n-1 get the
         // MA-convolution weight of the row (overwrite; the block was zero).
+        // SymmetricFilter.convolutionOf reads BackFilter weights from -q to 0.
         for (std::size_t r = 0; r <= q_ && r < mm_; ++r) {
             double w = 0.0;
-            for (std::size_t i = 0; i + r <= q_; ++i) w += ma_[i] * ma_[i + r];
+            for (std::size_t i = q_ + 1; i-- > r;) w += ma_[i] * ma_[i - r];
             if (var_ != 1.0) w *= var_; // dcmpl(var, 1) != 0; var == 1 skips.
             if (dcmpl(w, 0.0) == 0) continue;
             for (std::size_t c = p_; c < n_; ++c) l_[c * mm_ + r] = w;
