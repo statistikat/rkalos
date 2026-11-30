@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "https://github.com/statistikat/kalos",
-  "commit": "b4c01f006594a404c50225d425c9442ac9e842f6",
+  "commit": "5c928de90ff2abd638bbfcf2df856abd249c4c97",
   "version": "0.1.0",
   "source_manifest_sha256": "37f65004ae4e9af0c72761b04f6df6224d4a3596e8ebcc4ef7e4ba6ab567a76c",
   "generated_files": [
@@ -74,7 +74,7 @@
         "include/kalos/regression_likelihood.hpp": "70d602b0d7eefae7edfddcfaa404d2a38e29d94ca88dab24b6204a7a3f61ad55",
         "include/kalos/regression_variable_tests.hpp": "a816f8ec79a8183c899703c0b61e5e1955149271be38599d63ca15a6daecf63b",
         "include/kalos/residual_trading_days_tests.hpp": "ec016d750ea9a44c5fac96d20e94e12f7b35117cc8a2c0d6deb9c8cd65df3229",
-        "include/kalos/revision.hpp": "9fbf6db54bd79f9b8086812279f103af13c03b337f687c8013b2607a711a7c81",
+        "include/kalos/revision.hpp": "db92b2b941b006aa852621c9cf15a69b0d276ddcd1b634996a74bce28db719f3",
         "include/kalos/seats_extract_wk.hpp": "8256e8731bc264b6c2a28e6f8a7e4aedfd6aed49499e1b8a578b19b3cf6d2355",
         "include/kalos/sparse_history.hpp": "4a0a34d5f653e6d314fbf2bf72a323c3d72297c18ea39cc3c6f73c98bab13e79",
         "include/kalos/state_space.hpp": "13aa70201814f68da74e82b8b75db8102d51d61ce076b87dd8aa6c1323cd3a5a",
@@ -218,7 +218,7 @@
         "src/x11_sigma.cpp": "e0250fdd3d3458833bd5a523478eefc53ce65ead1144a14e4270c0c3de93d753",
         "src/x11_trend_selection.cpp": "e5177347e427acb15afabd3d59cc4665fc9b1126c572163cb5944b437251f64f",
         "src/x13_allocation.cpp": "921c0ee303254b936dbf304091452de773dbe4af9275a9b1b1001ccbc2920266",
-        "src/x13_automatic.cpp": "dc9867c2358b0b4337d8d8bcee9dbdf4f2482529b64fb32362d6eeb2aa6bc135",
+        "src/x13_automatic.cpp": "44b7032487674dff0a3a26094a7df9df9868103b8690faaeeb8c97c4f882a06b",
         "src/x13_estimated_calendar.cpp": "273c8ce759c84920c7eaaca8c534a10d680a271cf04f4ef7503ef369a8ad18df",
         "src/x13_fit.cpp": "fd40d984883a158f79f46f350e5535ae71188a9ad7c0b804a6d4180e82860376",
         "tools/gen_hostlineage_tables.py": "50039a42e0c15d964fb2ec41fb9f54b9999864cd2299e8db2230e874513e239a",

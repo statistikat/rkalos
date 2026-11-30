@@ -642,8 +642,8 @@ class AutomaticPipeline {
   // (bytecode 328-342/421-435: isMean() writes iterator.next().set(1.0)
   // ahead of the BackFilter.apply of every X column). The Kalos estimation
   // and profile units take this surface as the pre-differenced mode (d = 0,
-  // spec_d/spec_bd carry the spec differencing); the raw-domain mean column
-  // would difference to zero and the G2 whitening reports it rank-deficient.
+  // spec_d/spec_bd carry the spec differencing); a constant on the raw
+  // domain would difference to zero for an integrated model.
   std::vector<double> yd_;   // the differenced response (n - d - 12*bd rows)
   std::vector<double> yd_filter_;  // (1 - B)^d (1 - B^12)^bd, ascending
 
@@ -698,10 +698,7 @@ class AutomaticPipeline {
     return design;
   }
 
-  // The raw-domain design of the 21-C sweep-qualified surface (contract
-  // delta): the detection base NEVER carries the mean column - the JVM mean
-  // lives as raw ones in the differenced domain and cannot be represented on
-  // this surface (a raw constant annihilates; 21-D ruled a drift column out).
+  // Calendar and outlier regressors on the original series domain.
   RegressionDesign build_raw_design(
       const std::vector<OutlierVariable>* variables = nullptr) const {
     const std::vector<OutlierVariable>* set =
@@ -1080,11 +1077,8 @@ class AutomaticPipeline {
     if (!request_.outliers_used) {
       return false;
     }
-    // The base design carries no outlier columns (the 21-C unit appends the
-    // candidates itself) and never the mean (contract delta: the JVM mean is
-    // a differenced-domain Griffies column, inexpressible on this surface;
-    // the sweep-qualified base is the mean-free raw design).
-    RegressionDesign base_design = build_raw_design(&empty_variables_);
+    // The detector appends its own outlier columns.
+    const RegressionDesign base_design = build_raw_design(&empty_variables_);
     OutlierScoringRequest scoring;
     scoring.base = raw_request(request_.precision,
                                EstimationStartingPoint::Multiple, true,
@@ -1099,6 +1093,27 @@ class AutomaticPipeline {
         orders.bp == 0 && orders.q <= 1 && orders.bq <= 1 &&
         detail::stationary_differences_resolved(y_, request_.frequency, orders.d, orders.bd);
     scoring.base.use_stationary_profile = !calendar || calendar_ma;
+    if (orders.mean && scoring.base.use_stationary_profile) {
+      // RegArmaModel.of prepends a column of ones after differencing.
+      // Invert that difference so the scan and its stationary refits see
+      // the same Griffies column. The diffuse calendar path keeps its
+      // existing design because its raw-domain refits need separate parity
+      // qualification before adding the mean.
+      const auto difference = detail::pinned_differencing_polynomial(
+          request_.frequency, orders.d, orders.bd);
+      auto& design = scoring.base.design;
+      design.values.insert(design.values.begin(), y_.size(), 0.);
+      for (std::size_t t = difference.size() - 1; t < y_.size(); ++t) {
+        double value = 1.;
+        for (std::size_t lag = 1; lag < difference.size(); ++lag) {
+          value -= difference[lag] * design.values[t - lag];
+        }
+        design.values[t] = value;
+      }
+      design.coefficients.insert(design.coefficients.begin(), 0.);
+      design.fixed.insert(design.fixed.begin(), 0);
+      ++design.columns;
+    }
     if (calendar)
       scoring.base.exact_profile_cache = &outlier_likelihoods_;
     // The pinned ODM chain estimates first when the model holds no
