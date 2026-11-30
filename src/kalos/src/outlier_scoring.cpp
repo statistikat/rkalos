@@ -340,6 +340,13 @@ struct ActiveOutlier {
 OutlierScoringResult detect_outliers(const OutlierScoringRequest& request,
     const OutlierEstimateFunction& estimate, const OutlierOptimizeFunction& optimize,
     const Interrupt& interrupt) {
+    return outlier_detail::detect_outliers_with_scan(request, estimate, optimize,
+        scan_outlier_candidates, interrupt);
+}
+
+OutlierScoringResult outlier_detail::detect_outliers_with_scan(const OutlierScoringRequest& request,
+    const OutlierEstimateFunction& estimate, const OutlierOptimizeFunction& optimize,
+    const ScanFunction& scan_candidates, const Interrupt& interrupt) {
     if (request.types.empty()) {
         throw std::invalid_argument("outlier detection requires at least one candidate type");
     }
@@ -427,7 +434,7 @@ OutlierScoringResult detect_outliers(const OutlierScoringRequest& request,
         scan.types = request.types;
         scan.transitory_rate = request.transitory_rate;
         scan.excluded = excluded;
-        const auto found = scan_outlier_candidates(scan, interrupt);
+        const auto found = scan_candidates(scan, interrupt);
         if (!found.available) {
             result.stop_reason = "scan_failed";
             break;

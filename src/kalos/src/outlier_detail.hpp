@@ -1,10 +1,9 @@
 #ifndef KALOS_OUTLIER_DETAIL_HPP
 #define KALOS_OUTLIER_DETAIL_HPP
 
-// Internal helpers shared by the two outlier-scoring translation units.
-// Everything here is a literal transcription of the pinned jdplus 3.9.0
-// bytecode qualified in docs/contracts/outlier-scoring-contract.md; the
-// semantics notes name the pinned source. Not part of the public API.
+// Internal helpers and the scan callback used by the X-13 pipeline.
+// The numerical helpers transcribe the pinned jdplus 3.9.0 bytecode
+// qualified in docs/contracts/outlier-scoring-contract.md.
 
 #include <cmath>
 #include <cstddef>
@@ -12,8 +11,15 @@
 #include <stdexcept>
 #include <vector>
 
+#include "kalos/outlier_scoring.hpp"
+
 namespace kalos {
 namespace outlier_detail {
+
+using ScanFunction = std::function<OutlierScanResult(const OutlierScanRequest&, const Interrupt&)>;
+OutlierScoringResult detect_outliers_with_scan(const OutlierScoringRequest& request,
+    const OutlierEstimateFunction& estimate, const OutlierOptimizeFunction& optimize,
+    const ScanFunction& scan_candidates, const Interrupt& interrupt = {});
 
 // JVM double comparisons with explicit NaN ordering, per the class-file
 // semantics (jvmse 6.5): dcmpl pushes -1 when either operand is NaN, dcmpg

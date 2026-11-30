@@ -96,14 +96,13 @@ public:
         lcholesky();
     }
 
-    std::vector<double> apply(const std::vector<double>& y) const {
-        std::vector<double> a = y;
+    void apply(std::vector<double>& a) const {
         if (trivial_) {
             if (var_ != 1.0) {
                 const double s = std::sqrt(var_);
                 for (auto& v : a) v /= s;
             }
-            return a;
+            return;
         }
         // Pinned loop (Java ints, n-1 down to p inclusive). p_ == 0 is legal
         // (a pure MA model reaches here with a trivial AR block), so the
@@ -116,7 +115,6 @@ public:
             if (i == p_) break;
         }
         rsolve(a);
-        return a;
     }
 
 private:
@@ -515,7 +513,8 @@ OutlierScanResult scan_outlier_candidates(
         std::vector<double> ydiff(m);
         apply_backfilter(ns, request.series.values, 0, ydiff);
 
-        std::vector<double> yl = ansley.apply(ydiff);
+        std::vector<double> yl = ydiff;
+        ansley.apply(yl);
 
         const std::size_t allowed_types = nf;
         auto zone_allows = [&](OutlierType type, std::size_t p) {
@@ -533,12 +532,12 @@ OutlierScanResult scan_outlier_candidates(
         if (nx > 0) {
             xdiff.resize(m * nx);
             xl.resize(m * nx);
+            std::vector<double> col(m);
             for (std::size_t c = 0; c < nx; ++c) {
-                std::vector<double> col(m);
                 apply_backfilter(ns, request.design.values, c * rows, col);
-                for (std::size_t i = 0; i < m; ++i) xdiff[c * m + i] = col[i];
-                const auto wl = ansley.apply(col);
-                for (std::size_t i = 0; i < m; ++i) xl[c * m + i] = wl[i];
+                std::copy_n(col.begin(), m, xdiff.data() + c * m);
+                ansley.apply(col);
+                std::copy_n(col.begin(), m, xl.data() + c * m);
             }
             const auto sol = robust_least_squares(yl, xl, m, nx);
             if (sol.rank != nx) {
@@ -567,6 +566,7 @@ OutlierScanResult scan_outlier_candidates(
         // processOutlier for each factory.
         std::vector<double> buf(2 * rows, 0.0);
         std::vector<double> xlbuf(2 * rows - w, 0.0);
+        std::vector<double> rvec(m);
         std::vector<double> v(nx, 0.0);
         for (std::size_t j = 0; j < allowed_types; ++j) {
             buf.assign(2 * rows, 0.0);
@@ -580,11 +580,8 @@ OutlierScanResult scan_outlier_candidates(
                     result.coefficient_table[cell] = std::nan("");
                     continue;
                 }
-                // win[i] = xlbuf[rows - p + i], i < m.
-                std::vector<double> win(m);
-                const double* base = xlbuf.data() + (rows - p);
-                std::copy(base, base + m, win.begin());
-                const std::vector<double> rvec = ansley.apply(win);
+                std::copy_n(xlbuf.data() + (rows - p), m, rvec.begin());
+                ansley.apply(rvec);
                 const double ssqr = ssq(rvec.data(), m);
                 const double num0 = dot(rvec.data(), yl.data(), m);
                 if (nx > 0) {

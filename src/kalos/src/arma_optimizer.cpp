@@ -47,17 +47,23 @@ struct StationaryProfile {
         jvm.insert(jvm.end(), coefs[3].begin(), coefs[3].end());
         const auto p = coefs[0].size(), bp = coefs[2].size();
         const auto q = coefs[1].size(), bq = coefs[3].size();
-        const auto fit = columns.empty()
-            ? detail::pinned_deviances_evaluate(response, p, bp, q, bq, period, {}, jvm)
-            : detail::pinned_deviances_evaluate_multi(response, p, bp, q, bq, period, columns, jvm);
-        if (!fit || fit->rank != static_cast<int>(columns.size()) ||
-            fit->e.size() != response.size() ||
-            !(fit->ssq_err > 0) || !std::isfinite(fit->log_likelihood)) return std::nullopt;
+        double likelihood;
+        if (columns.empty()) {
+            const auto fit = detail::pinned_stationary_scalar_profile(response, p, bp, q, bq, period, jvm);
+            if (!fit) return std::nullopt;
+            likelihood = *fit;
+        } else {
+            const auto fit = detail::pinned_deviances_evaluate_multi(response, p, bp, q, bq, period, columns, jvm);
+            if (!fit || fit->rank != static_cast<int>(columns.size()) ||
+                fit->e.size() != response.size() ||
+                !(fit->ssq_err > 0) || !std::isfinite(fit->log_likelihood)) return std::nullopt;
+            likelihood = fit->log_likelihood;
+        }
         // With complete observations the initial-history diffuse pivots have
         // unit determinant in the canonical coordinates. Differencing the
         // response and every raw design column gives the same profile.
-        return ArmaObjective{"available", "", std::move(parameters), -fit->log_likelihood,
-                             fit->log_likelihood, std::nullopt};
+        return ArmaObjective{"available", "", std::move(parameters), -likelihood,
+                             likelihood, std::nullopt};
     }
 };
 

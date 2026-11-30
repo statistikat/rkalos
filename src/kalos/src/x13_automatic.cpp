@@ -37,6 +37,7 @@
 
 #include "kalos/detail/x13_effective_mode.hpp"
 #include "kalos/x13_automatic.hpp"
+#include "outlier_detail.hpp"
 #include "sarima_forecast_uncertainty.hpp"
 #include "tramo_airline_forecast.hpp"
 
@@ -52,6 +53,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -244,6 +247,101 @@ struct Estimation {
   std::array<std::vector<double>, 4> coefficients;  // [ar, ma, sar, sma]
   std::string status;
   double log_likelihood = 0.;
+};
+
+// Cold outlier refits always use the same controls, frequency, zero initial
+// ARMA values and free-regressor policy for the lifetime of this pipeline.
+// The transformed response, orders, likelihood route and ordered design can
+// change between calls. Compare their double storage exactly, including -0.
+class OutlierWorkCache {
+ public:
+  void prepare(const SarimaEstimationRequest& base) {
+    const auto& response = base.series.values;
+    if (response.size() > max_values) {
+      refits_.clear();
+      scans_.clear();
+      response_.clear();
+      saved_values_ = 0;
+      return;
+    }
+    const auto shape = std::array{
+        base.blocks[0].initial.size(), base.blocks[1].initial.size(),
+        base.blocks[2].initial.size(), base.blocks[3].initial.size(),
+        static_cast<std::size_t>(base.d), static_cast<std::size_t>(base.seasonal_d)};
+    if (shape == shape_ && base.use_stationary_profile == stationary_ &&
+        same_values(response_, response)) return;
+
+    refits_.clear();
+    scans_.clear();
+    response_ = response;
+    saved_values_ = response_.size();
+    shape_ = shape;
+    stationary_ = base.use_stationary_profile;
+  }
+
+  const OutlierEstimation* find(const RegressionDesign& design) const {
+    for (const auto& entry : refits_) {
+      if (same_values(entry.design, design.values)) return &entry.fit;
+    }
+    return nullptr;
+  }
+
+  void remember(const RegressionDesign& design, const OutlierEstimation& fit) {
+    const auto count = design.values.size();
+    if (!fit.available || response_.empty() || count > max_values - response_.size()) return;
+    while (refits_.size() == max_entries || count > max_values - saved_values_) {
+      saved_values_ -= refits_.front().design.size();
+      refits_.pop_front();
+    }
+    refits_.push_back({design.values, fit});
+    saved_values_ += count;
+  }
+
+  OutlierScanResult scan(const OutlierScanRequest& request, const Interrupt& interrupt) {
+    // Factory order, rate and the full-series scan span belong to the fit.
+    // The critical value is applied by the caller after this scan.
+    for (const auto& entry : scans_) {
+      if (entry.excluded == request.excluded &&
+          same_values(entry.design, request.design.values) &&
+          std::equal(entry.arma.begin(), entry.arma.end(), request.arma.begin(), same_values)) {
+        if (interrupt) interrupt();
+        return entry.result;
+      }
+    }
+    auto result = scan_outlier_candidates(request, interrupt);
+    const auto values = request.design.values.size() + result.t_table.size() +
+        result.coefficient_table.size();
+    if (result.available && !response_.empty() && values <= max_values / max_entries) {
+      if (scans_.size() == max_entries) scans_.pop_front();
+      scans_.push_back({request.design.values, request.arma, request.excluded, result});
+    }
+    return result;
+  }
+
+ private:
+  static constexpr std::size_t max_entries = 8;
+  static constexpr std::size_t max_values = 256 * 1024 / sizeof(double);
+  struct Refit {
+    std::vector<double> design;
+    OutlierEstimation fit;
+  };
+  struct Scan {
+    std::vector<double> design;
+    std::array<std::vector<double>, 4> arma;
+    std::vector<std::uint8_t> excluded;
+    OutlierScanResult result;
+  };
+  static bool same_values(const std::vector<double>& a, const std::vector<double>& b) {
+    return a.size() == b.size() && (a.empty() ||
+        std::memcmp(a.data(), b.data(), a.size() * sizeof(double)) == 0);
+  }
+
+  std::vector<double> response_;
+  std::array<std::size_t, 6> shape_{};
+  bool stationary_ = false;
+  std::size_t saved_values_ = 0;
+  std::deque<Refit> refits_;
+  std::deque<Scan> scans_;
 };
 
 struct Description {
@@ -462,6 +560,7 @@ class AutomaticPipeline {
   std::optional<X13Rsa2cCalendar> calendar_;
   std::vector<std::vector<double>> calendar_columns_;
   detail::ExactArmaProfileCache outlier_likelihoods_;
+  OutlierWorkCache outlier_work_;
   double calendar_adjustment_ = 0, unadjusted_jacobian_ = 0;
 
   // ---- the CEDM ATD machine (21-I stage 1) -----------------------------------
@@ -1018,9 +1117,16 @@ class AutomaticPipeline {
     scoring.max_outliers = request_.outlier_max_outliers;
 
     // The sweep-qualified callback recipe (contract adapter row 3).
-    const auto estimate = [](const SarimaEstimationRequest& candidate,
-                             const Interrupt&) {
-      return callback_estimation(estimate_sarima_fixed(candidate), candidate);
+    outlier_work_.prepare(scoring.base);
+    const auto estimate = [&](const SarimaEstimationRequest& candidate,
+                              const Interrupt& interrupt) {
+      if (const auto* hit = outlier_work_.find(candidate.design)) {
+        if (interrupt) interrupt();
+        return *hit;
+      }
+      auto fit = callback_estimation(estimate_sarima_fixed(candidate), candidate);
+      outlier_work_.remember(candidate.design, fit);
+      return fit;
     };
     const auto optimize = [](const SarimaEstimationRequest& candidate,
                              const std::array<std::vector<double>, 4>& start,
@@ -1029,7 +1135,10 @@ class AutomaticPipeline {
           optimize_sarima_from(candidate, start), candidate);
     };
     OutlierScoringResult outcome =
-        detect_outliers(scoring, estimate, optimize);
+        outlier_detail::detect_outliers_with_scan(scoring, estimate, optimize,
+            [&](const OutlierScanRequest& scan, const Interrupt& interrupt) {
+              return outlier_work_.scan(scan, interrupt);
+            });
 
     const bool changed = outcome.changed;
     if (changed) {

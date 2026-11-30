@@ -101,6 +101,12 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate(
     const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
     int period, const std::vector<double>& design, const std::vector<double>& jvm);
 
+// The same design-free likelihood, requiring a finite innovation at every
+// observation. BFGS only consumes the scalar profile at these points.
+std::optional<double> pinned_stationary_scalar_profile(
+    const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+    int period, const std::vector<double>& jvm);
+
 // The multi-regressor generalization of the same machine (item 23-F F.2):
 // design carries the full whitened-model regressor block (each column
 // y.size() entries, the differenced-domain view the pinned
