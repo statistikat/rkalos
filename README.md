@@ -1,5 +1,9 @@
 # rkalos
 
+[![Test coverage workflow](https://github.com/statistikat/rkalos/actions/workflows/test-coverage.yml/badge.svg?branch=main)](https://github.com/statistikat/rkalos/actions/workflows/test-coverage.yml?query=branch%3Amain)
+
+Each coverage run shows the line coverage percentage in its summary and provides a downloadable Cobertura report.
+
 A lean R/Rcpp interface to [Kalos](https://github.com/statistikat/kalos), with
 committed core sources and an LP64 OpenBLAS CBLAS/LAPACKE provider. No Java is required.
 
