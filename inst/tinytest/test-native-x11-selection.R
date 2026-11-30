@@ -185,8 +185,8 @@ local({
     'MSR iteration policy')
   expect_error(raws(v,4,1,rep('s3x5',4),13,'legacy','jdplus',1.5,2.5,-1,0),
     'horizons are non-negative')
-  expect_error(raws(v,4,1,rep('s3x5',4),13,'legacy','jdplus',1.5,2.5,25,0),
-    'four cycles of original calendar')
+  expect_error(raws(v,4,1,rep('s3x5',4),13,'legacy','jdplus',1.5,2.5,29,0),
+    'three cycles of original calendar')
   # Public wrapper: explicit policy and requests, decorated nested passes and
   # the decision records stay intact for unsupported runs.
   ca<-cases[cases$case=='q-msr13',]

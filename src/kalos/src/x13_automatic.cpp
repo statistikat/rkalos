@@ -113,27 +113,6 @@ std::vector<double> jvm_ar_ascending(const std::vector<double>& arK) {
   return out;
 }
 
-// SarimaModel.getSeasonalAR().asPolynomial() over B (ascending):
-// prod_j (1 - sarK_j B^{(j+1) P}).
-std::vector<double> jvm_seasonal_ar_ascending(const std::vector<double>& sarK,
-                                              int period) {
-  std::vector<double> poly{1.};
-  for (std::size_t j = 0; j < sarK.size(); ++j) {
-    std::vector<double> factor((j + 1) * static_cast<std::size_t>(period) + 1,
-                               0.);
-    factor[0] = 1.;
-    factor[(j + 1) * static_cast<std::size_t>(period)] = -sarK[j];
-    std::vector<double> next(poly.size() + factor.size() - 1, 0.);
-    for (std::size_t i = 0; i < poly.size(); ++i) {
-      for (std::size_t k = 0; k < factor.size(); ++k) {
-        next[i + k] += poly[i] * factor[k];
-      }
-    }
-    poly = std::move(next);
-  }
-  return poly;
-}
-
 // Polynomial.mirror(): the reversed coefficient sequence (ascending input,
 // ascending output of the mirrored polynomial).
 std::vector<double> mirror_ascending(const std::vector<double>& ascending) {
@@ -1700,9 +1679,10 @@ class AutomaticPipeline {
       }
     }
     if (spec.bp > 0 && spec.bd < 1) {
-      const auto result = searchur(mirror_ascending(
-          jvm_seasonal_ar_ascending(estimation.coefficients[2],
-                                    request_.frequency)));
+      // SarimaModel.getSeasonalAR tests roots in the compact seasonal
+      // polynomial. Expanding the lags changes the modulus threshold.
+      const auto result = searchur(
+          mirror_ascending(jvm_ar_ascending(estimation.coefficients[2])));
       record.seasonal_count = result.count;
       record.seasonal_margin = result.margin;
       if (result.count != 0) {
