@@ -1,6 +1,6 @@
 # rkalos
 
-[![Test coverage workflow](https://github.com/statistikat/rkalos/actions/workflows/test-coverage.yml/badge.svg?branch=main)](https://github.com/statistikat/rkalos/actions/workflows/test-coverage.yml?query=branch%3Amain)
+[![Codecov coverage](https://codecov.io/gh/statistikat/rkalos/branch/main/graph/badge.svg)](https://app.codecov.io/gh/statistikat/rkalos)
 
 Each coverage run shows the line coverage percentage in its summary and provides a downloadable Cobertura report.
 

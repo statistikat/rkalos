@@ -53,3 +53,27 @@ jobs:
           name: r-coverage
           path: ${{ runner.temp }}/coverage.xml
           if-no-files-found: error
+  publish:
+    name: Publish to Codecov
+    needs: coverage
+    if: github.repository == 'statistikat/rkalos' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: r-coverage
+          path: ${{ runner.temp }}/r-coverage
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: ${{ runner.temp }}/r-coverage/coverage.xml
+          disable_search: true
+          disable_file_fixes: true
+          fail_ci_if_error: true
