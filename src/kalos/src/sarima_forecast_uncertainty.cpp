@@ -17,34 +17,37 @@ namespace {
 // matrix lives at i + n * j). Products carry the (T P) T' association and
 // the update order of the proven R reference.
 
-std::vector<double> matrix_times_vector(const std::vector<double>& a, std::size_t n,
-                                        const std::vector<double>& x) {
-    std::vector<double> y(n, 0.);
+void matrix_times_vector(const std::vector<double>& a, std::size_t n,
+                         const std::vector<double>& x, std::vector<double>& y) {
     for (std::size_t i = 0; i < n; ++i) {
         double value = 0.;
         for (std::size_t k = 0; k < n; ++k) value += a[i + n * k] * x[k];
         y[i] = value;
     }
-    return y;
 }
 
-// (A B) C' for n x n factors in column-major storage.
-std::vector<double> sandwich(const std::vector<double>& a, const std::vector<double>& p,
-                             std::size_t n) {
-    std::vector<double> ap(n * n, 0.), out(n * n, 0.);
-    for (std::size_t j = 0; j < n; ++j)
-        for (std::size_t i = 0; i < n; ++i) {
-            double value = 0.;
-            for (std::size_t k = 0; k < n; ++k) value += a[i + n * k] * p[k + n * j];
-            ap[i + n * j] = value;
+// P becomes (A P) A'. Interleave the rows within each column so both
+// products walk contiguous storage and every entry still sums k in order.
+void sandwich(const std::vector<double>& a, std::vector<double>& p,
+              std::size_t n, std::vector<double>& ap) {
+    std::fill(ap.begin(), ap.end(), 0.);
+    for (std::size_t j = 0; j < n; ++j) {
+        double* const column = ap.data() + n * j;
+        for (std::size_t k = 0; k < n; ++k) {
+            const double b = p[k + n * j];
+            const double* const left = a.data() + n * k;
+            for (std::size_t i = 0; i < n; ++i) column[i] += left[i] * b;
         }
-    for (std::size_t j = 0; j < n; ++j)
-        for (std::size_t i = 0; i < n; ++i) {
-            double value = 0.;
-            for (std::size_t k = 0; k < n; ++k) value += ap[i + n * k] * a[j + n * k];
-            out[i + n * j] = value;
+    }
+    std::fill(p.begin(), p.end(), 0.);
+    for (std::size_t j = 0; j < n; ++j) {
+        double* const column = p.data() + n * j;
+        for (std::size_t k = 0; k < n; ++k) {
+            const double b = a[j + n * k];
+            const double* const left = ap.data() + n * k;
+            for (std::size_t i = 0; i < n; ++i) column[i] += left[i] * b;
         }
-    return out;
+    }
 }
 
 void symmetrize(std::vector<double>& p, std::size_t n) {
@@ -204,34 +207,41 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
 
     std::vector<double> x(nn, 0.);
     std::vector<std::vector<double>> xs(p, std::vector<double>(nn, 0.));
+    std::vector<double> zm(nn), zc(nn), gain0(nn), next_state(nn), ap(nn * nn);
+    const auto propagate_state = [&](std::vector<double>& state) {
+        matrix_times_vector(t, nn, state, next_state);
+        state.swap(next_state);
+    };
+    const auto propagate_covariance = [&] {
+        sandwich(t, pm, nn, ap);
+        sandwich(t, pc, nn, ap);
+        for (std::size_t j = 0; j < nn * nn; ++j) pc[j] += loading[j];
+        symmetrize(pm, nn);
+        symmetrize(pc, nn);
+    };
 
     // Observation rows: the columns ride the response gains (the reference's
     // gain_of branch), then the response step (the ss_step dual diffuse
     // update with its branch thresholds, rank-annihilation kill, propagation
     // by T and symmetrization order).
     for (std::size_t step = 0; step < n; ++step) {
-        const std::vector<double> zm = matrix_times_vector(pm, nn, z);
-        const std::vector<double> zc = matrix_times_vector(pc, nn, z);
+        matrix_times_vector(pm, nn, z, zm);
+        matrix_times_vector(pc, nn, z, zc);
         double a = 0., b = 0.;
         for (std::size_t i = 0; i < nn; ++i) {
             a += z[i] * zm[i];
             b += z[i] * zc[i];
         }
-        std::vector<double> gain0(nn, 0.), next_pm, next_pc;
         if (a > 1e-12) {
             for (std::size_t i = 0; i < nn; ++i) gain0[i] = zm[i] / a;
-            next_pm = pm;
-            next_pc = pc;
             const double inverse = 1. / a, scaled = b / (a * a);
             for (std::size_t j = 0; j < nn; ++j)
                 for (std::size_t i = 0; i < nn; ++i) {
-                    next_pm[i + nn * j] -= zm[i] * zm[j] * inverse;
-                    next_pc[i + nn * j] -= (zm[i] * zc[j] + zc[i] * zm[j]) * inverse;
-                    next_pc[i + nn * j] += scaled * zm[i] * zm[j];
+                    pm[i + nn * j] -= zm[i] * zm[j] * inverse;
+                    pc[i + nn * j] -= (zm[i] * zc[j] + zc[i] * zm[j]) * inverse;
+                    pc[i + nn * j] += scaled * zm[i] * zm[j];
                 }
-            if (maximum_abs(next_pm) < 1e-9) std::fill(next_pm.begin(), next_pm.end(), 0.);
-            next_pm.swap(pm);
-            next_pc.swap(pc);
+            if (maximum_abs(pm) < 1e-9) std::fill(pm.begin(), pm.end(), 0.);
         } else {
             if (maximum_abs(pm) < 1e-9) std::fill(pm.begin(), pm.end(), 0.);  // rank annihilated
             if (b > 1e-14) {
@@ -239,7 +249,7 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
                 for (std::size_t j = 0; j < nn; ++j)
                     for (std::size_t i = 0; i < nn; ++i)
                         pc[i + nn * j] -= zc[i] * zc[j] / b;
-            }
+            } else std::fill(gain0.begin(), gain0.end(), 0.);
         }
         for (std::size_t j = 0; j < p; ++j) {
             std::vector<double>& state = xs[j];
@@ -247,40 +257,36 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
             for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * state[i];
             const double innovation = columns[j][step] - prediction;
             for (std::size_t i = 0; i < nn; ++i) state[i] += gain0[i] * innovation;
-            state = matrix_times_vector(t, nn, state);
+            propagate_state(state);
         }
         double prediction = 0.;
         for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * x[i];
         const double innovation = response[step] - prediction;
         for (std::size_t i = 0; i < nn; ++i) x[i] += gain0[i] * innovation;
-        x = matrix_times_vector(t, nn, x);
-        pm = sandwich(t, pm, nn);
-        pc = sandwich(t, pc, nn);
-        for (std::size_t j = 0; j < nn * nn; ++j) pc[j] += loading[j];
-        symmetrize(pm, nn);
-        symmetrize(pc, nn);
+        propagate_state(x);
+        propagate_covariance();
     }
 
     // Future rows: predict-only response; the columns record their
     // sensitivities on the prior states and propagate under T alone (the
     // JVM FastDkFilter skips the gain where the response is missing).
     std::vector<double> errors(static_cast<std::size_t>(months));
+    std::vector<double> s(p);
     for (int h = 1; h <= months; ++h) {
         double f0 = 0., v = 0.;
-        const std::vector<double> zc = matrix_times_vector(pc, nn, z);
+        matrix_times_vector(pc, nn, z, zc);
         for (std::size_t i = 0; i < nn; ++i) {
             f0 += z[i] * x[i];
             v += z[i] * zc[i];
         }
         double forecast = f0, variance = innovation_variance * v;
-        std::vector<double> s(p, 0.);
         for (std::size_t j = 0; j < p; ++j) {
             std::vector<double>& state = xs[j];
             double prediction = 0.;
             for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * state[i];
             s[j] = columns[j][n + static_cast<std::size_t>(h) - 1] - prediction;
             forecast += s[j] * coefficients[j];
-            state = matrix_times_vector(t, nn, state);
+            propagate_state(state);
         }
         for (std::size_t i = 0; i < p; ++i)
             for (std::size_t j = 0; j < p; ++j) variance += s[i] * covariance[i * p + j] * s[j];
@@ -294,12 +300,8 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
         if (!std::isfinite(error)) return std::nullopt;
         errors[static_cast<std::size_t>(h) - 1] = error;
         if (h < months) {  // the predict-only response step for the next row
-            x = matrix_times_vector(t, nn, x);
-            pm = sandwich(t, pm, nn);
-            pc = sandwich(t, pc, nn);
-            for (std::size_t j = 0; j < nn * nn; ++j) pc[j] += loading[j];
-            symmetrize(pm, nn);
-            symmetrize(pc, nn);
+            propagate_state(x);
+            propagate_covariance();
         }
     }
     return errors;

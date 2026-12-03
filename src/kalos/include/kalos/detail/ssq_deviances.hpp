@@ -26,6 +26,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -165,6 +166,24 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
     const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
     int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
     PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics);
+
+// Reuse scratch across serial evaluations within one fit. Returned points
+// own their results independently of this workspace.
+class PinnedDeviancesWorkspace {
+public:
+    PinnedDeviancesWorkspace();
+    ~PinnedDeviancesWorkspace();
+
+    std::optional<PinnedMachinePoint> evaluate(
+        const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+        int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
+        PinnedComputerShape shape = PinnedComputerShape::Full,
+        PinnedRegressionDiagnostics* diagnostics = nullptr);
+
+private:
+    struct Storage;
+    std::unique_ptr<Storage> storage_;
+};
 
 // Pinned Polynomial.times (the full convolution behind the rational filter
 // compositions of the item 23-B scan machine: composing the pi weights with

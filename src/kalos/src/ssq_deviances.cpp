@@ -376,6 +376,7 @@ struct kalman {
     std::vector<double> c0;  // the acf window, tx-transformed in place
     std::vector<double> C;   // calcC state rows (multi-use only)
     std::vector<double> s;   // innovation standard deviations
+    std::vector<double> cc;  // calcC scratch
     double var = 1.0;
     double h0 = 0.0;
     double ldet = std::numeric_limits<double>::quiet_NaN();
@@ -396,6 +397,7 @@ struct kalman {
 
     void prepare(std::vector<double> arfull, std::vector<double> acf, std::size_t n_,
         std::size_t dim_) {
+        failed = false;
         phi = std::move(arfull);
         dim = dim_;
         n = n_;
@@ -417,7 +419,7 @@ struct kalman {
     }
 
     void calc_c() {
-        std::vector<double> cc = c0;
+        cc = c0;
         // Whitening reuses the last row once the variance reaches steady
         // state. Reserve room for the full sequence but populate only rows
         // that can be read by mfilter.
@@ -739,6 +741,8 @@ struct hwp_n {
     std::size_t nfixed = 0;
     std::vector<double> beta;
     std::vector<int> pivot; // empty mirrors the null pivot
+    std::vector<double> vnrm;
+    std::vector<double> anrm;
 
     // Reflector.larfg over (xstart, len): rewrites the storage tail into the
     // reflector and the entry into 1 + x0 / norm; hands back alpha = -norm.
@@ -806,11 +810,9 @@ struct hwp_n {
         m = xcols.empty() ? 0 : xcols[0].size();
         n = xcols.size();
         nfixed = nfixed_;
-        qr.assign(m * n, 0.0);
+        qr.resize(m * n);
         for (std::size_t j = 0; j < n; ++j) {
-            for (std::size_t i = 0; i < m; ++i) {
-                qr[j * m + i] = xcols[j][i];
-            }
+            std::copy_n(xcols[j].begin(), m, qr.begin() + j * m);
         }
         beta.assign(n, 0.0);
         std::size_t pos = 0;
@@ -824,12 +826,13 @@ struct hwp_n {
             pos += m + 1;
         }
         if (nfixed == n) {
+            pivot.clear();
             return; // the pinned early return leaves the pivot null
         }
         const std::size_t kmax = std::min(m, n);
-        std::vector<double> vnrm(kmax, 0.0);
-        std::vector<double> anrm(kmax, 0.0);
-        pivot.assign(kmax, 0);
+        vnrm.resize(kmax);
+        anrm.resize(kmax);
+        pivot.resize(kmax);
         for (std::size_t k = 0; k < kmax; ++k) {
             pivot[k] = static_cast<int>(k);
         }
@@ -957,10 +960,10 @@ struct ls_solution_n {
 };
 
 ls_solution_n least_squares_n(const hwp_n& decomp, const std::vector<double>& y,
-    double rcond, std::vector<double>* qr_residuals = nullptr) {
+    std::vector<double>& x, double rcond, std::vector<double>* qr_residuals = nullptr) {
     ls_solution_n out;
     out.rank = decomp.rank(rcond);
-    std::vector<double> x = y;
+    x = y;
     decomp.apply_qt(x);
     if (!decomp.solve_ux(out.rank, x)) {
         out.singular = true;
@@ -988,6 +991,12 @@ ls_solution_n least_squares_n(const hwp_n& decomp, const std::vector<double>& y,
     }
     out.ssq_err = acc;
     return out;
+}
+
+ls_solution_n least_squares_n(const hwp_n& decomp, const std::vector<double>& y,
+    double rcond) {
+    std::vector<double> x;
+    return least_squares_n(decomp, y, x, rcond);
 }
 
 bool regression_covariance_from_qr(const hwp_n& decomp, std::size_t r,
@@ -1286,14 +1295,23 @@ std::optional<double> pinned_stationary_scalar_profile(
     return fit->log_likelihood;
 }
 
-std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
-    const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
-    int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
-    PinnedComputerShape shape) {
-    return pinned_deviances_evaluate_multi(y, p, bp, q, bq, period, design, jvm, shape, nullptr);
-}
+namespace {
 
-std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
+struct MultiDeviancesScratch {
+    kalman kf;
+    std::vector<double> filter_state;
+    std::vector<double> w;
+    std::vector<std::vector<double>> xx;
+    hwp_n decomp;
+    std::vector<double> qr_rhs;
+
+    std::optional<PinnedMachinePoint> evaluate(
+        const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+        int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
+        PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics);
+};
+
+std::optional<PinnedMachinePoint> MultiDeviancesScratch::evaluate(
     const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
     int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
     PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
@@ -1342,7 +1360,6 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
     }
     acf->resize(dim);
 
-    kalman kf;
     kf.multi_use = true;
     kf.prepare(ar, std::move(*acf), y.size(), dim);
     if (kf.failed) {
@@ -1350,15 +1367,13 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
     }
 
     PinnedMachinePoint pt;
-    std::vector<double> filter_state, w;
     kf.mfilter(y, filter_state, w);
-    std::vector<std::vector<double>> xx(design.size());
+    xx.resize(design.size());
     for (std::size_t col = 0; col < design.size(); ++col) {
         kf.mfilter(design[col], filter_state, xx[col]);
     }
     pt.ldet = kf.ldet;
 
-    hwp_n decomp;
     // The ssq function's default cll is DEFAULT_FULL_COMPUTER: xfixed = false,
     // so process hands HouseholderWithPivoting nfixed = nmissing (0 for a
     // missing-free design), i.e. full column pivoting. There is no
@@ -1368,12 +1383,12 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
     // every whitened column and takes the rank requirement: rank below the
     // column count is the pinned "Gls failed" throw.
     decomp.decompose(xx, shape == PinnedComputerShape::Fixed ? xx.size() : 0);
-    const ls_solution_n sol = least_squares_n(decomp, w, kRcond, diagnostics ? &diagnostics->qr_residuals : nullptr);
+    auto sol = least_squares_n(decomp, w, qr_rhs, kRcond,
+        diagnostics ? &diagnostics->qr_residuals : nullptr);
     if (sol.singular) {
         return std::nullopt;
     }
     pt.rank = sol.rank;
-    pt.b = sol.b;
     if (shape == PinnedComputerShape::Fixed && sol.rank < xx.size()) {
         return std::nullopt; // "Gls failed" (EcoException at the caller)
     }
@@ -1407,25 +1422,53 @@ std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
 
     // ConcentratedLikelihoodComputer.process residual assembly: w minus the
     // per-column dneg/addAY walk in design-column order.
-    std::vector<double> res = w;
     if (sol.rank > 0) {
         for (std::size_t j = 0; j < xx.size(); ++j) {
             const double b = sol.b[j];
-            for (std::size_t i = 0; i < res.size(); ++i) {
-                res[i] += -b * xx[j][i];
+            for (std::size_t i = 0; i < w.size(); ++i) {
+                w[i] += -b * xx[j][i];
             }
         }
     }
+    pt.b = std::move(sol.b);
     const double root = std::sqrt(pt.factor);
-    pt.e.clear();
-    pt.e.reserve(res.size());
-    for (const double v : res) {
+    pt.e.reserve(w.size());
+    for (const double v : w) {
         if (!std::isfinite(v)) {
             continue; // DoubleSeq.select(isFinite)
         }
         pt.e.push_back(pt.factor == 1.0 ? v : v * root); // dcmpl ifne shortcut
     }
     return pt;
+}
+
+} // namespace
+
+struct PinnedDeviancesWorkspace::Storage : MultiDeviancesScratch {};
+
+PinnedDeviancesWorkspace::PinnedDeviancesWorkspace() = default;
+PinnedDeviancesWorkspace::~PinnedDeviancesWorkspace() = default;
+
+std::optional<PinnedMachinePoint> PinnedDeviancesWorkspace::evaluate(
+    const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+    int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
+    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
+    if (!storage_) storage_ = std::make_unique<Storage>();
+    return storage_->evaluate(y, p, bp, q, bq, period, design, jvm, shape, diagnostics);
+}
+
+std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
+    const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+    int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
+    PinnedComputerShape shape) {
+    return pinned_deviances_evaluate_multi(y, p, bp, q, bq, period, design, jvm, shape, nullptr);
+}
+
+std::optional<PinnedMachinePoint> pinned_deviances_evaluate_multi(
+    const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+    int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
+    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
+    return MultiDeviancesScratch{}.evaluate(y, p, bp, q, bq, period, design, jvm, shape, diagnostics);
 }
 
 std::vector<double> pinned_polynomial_times(const std::vector<double>& a,

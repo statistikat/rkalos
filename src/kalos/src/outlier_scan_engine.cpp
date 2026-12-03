@@ -8,6 +8,7 @@
 
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/outlier_scoring.hpp"
+#include "kalos/parallel.hpp"
 
 #include "outlier_detail.hpp"
 #include "mlj_engine.hpp"
@@ -17,6 +18,10 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+
+#ifdef _OPENMP
+#include <cfenv>
+#endif
 
 namespace kalos {
 
@@ -28,6 +33,16 @@ using outlier_detail::java_max;
 using outlier_detail::robust_lu_solve;
 
 constexpr double kEpsilon = 1.1102230246251565e-16; // Constants.getEpsilon().
+#ifdef _OPENMP
+// Short monthly and quarterly scans do not amortize OpenMP team setup.
+constexpr std::size_t min_parallel_positions = 128;
+#endif
+
+struct ScanScratch {
+    std::vector<double> candidate;
+    std::vector<double> regression;
+};
+
 
 // ---- Polynomial / filter helpers ----------------------------------------------
 
@@ -509,12 +524,6 @@ OutlierScanResult scan_outlier_candidates(
         std::vector<double> yl = ydiff;
         ansley.apply(yl);
 
-        const std::size_t allowed_types = nf;
-        auto zone_allows = [&](OutlierType type, std::size_t p) {
-            const OutlierZone z = outlier_excluding_zone(type, request.period);
-            return p >= z.start && p + z.end < rows;
-        };
-
         std::vector<double> xdiff;   // m x nx column-major
         std::vector<double> xl;      // whitened design
         std::vector<double> u;       // rawR (nx x nx)
@@ -559,20 +568,39 @@ OutlierScanResult scan_outlier_candidates(
         // processOutlier for each factory.
         std::vector<double> buf(2 * rows, 0.0);
         std::vector<double> xlbuf(2 * rows - w, 0.0);
-        std::vector<double> rvec(m);
-        std::vector<double> v(nx, 0.0);
-        for (std::size_t j = 0; j < allowed_types; ++j) {
+        ScanScratch serial{std::vector<double>(m), std::vector<double>(nx)};
+#ifdef _OPENMP
+        const auto first = request.lower_bound, last = request.upper_bound;
+        const auto width = last - first;
+        const auto work = m > parallel_work_threshold / (nx + 2)
+            ? parallel_work_threshold : m * (nx + 2);
+        const auto min_work_positions = (parallel_work_threshold + work - 1) / work;
+        const auto min_positions = std::max(min_parallel_positions, min_work_positions);
+        std::fenv_t caller_environment;
+        const int threads = width >= min_positions && std::fegetenv(&caller_environment) == 0
+            ? parallel_info().selected_threads : 1;
+        std::vector<ScanScratch> worker_scratch;
+        std::vector<std::uint8_t> retry;
+#endif
+        for (std::size_t j = 0; j < nf; ++j) {
             buf.assign(2 * rows, 0.0);
             fill_outlier_column(request.types[j], rows, request.period,
                 request.transitory_rate, buf);
             apply_backfilter(ns, buf, 0, xlbuf);
-            for (std::size_t p = request.lower_bound; p < request.upper_bound; ++p) {
+            const auto zone = outlier_excluding_zone(request.types[j], request.period);
+            const auto eligible = [&](std::size_t position) {
+                return position >= zone.start && position + zone.end < rows &&
+                    request.excluded[position + j * rows] == 0;
+            };
+            const auto score = [&](std::size_t p, ScanScratch& scratch) {
                 const std::size_t cell = p + j * rows;
-                if (!zone_allows(request.types[j], p) || request.excluded[cell] != 0) {
+                if (!eligible(p)) {
                     result.t_table[cell] = std::nan("");
                     result.coefficient_table[cell] = std::nan("");
-                    continue;
+                    return;
                 }
+                auto& rvec = scratch.candidate;
+                auto& v = scratch.regression;
                 std::copy_n(xlbuf.data() + (rows - p), m, rvec.begin());
                 ansley.apply(rvec);
                 const double ssqr = ssq(rvec.data(), m);
@@ -601,6 +629,61 @@ OutlierScanResult scan_outlier_candidates(
                         result.coefficient_table[cell] = std::nan("");
                     }
                 }
+            };
+            const auto score_range = [&](std::size_t begin, std::size_t end, ScanScratch& scratch) {
+                for (auto p = begin; p < end; ++p) score(p, scratch);
+            };
+#ifdef _OPENMP
+            std::size_t eligible_count = 0;
+            if (threads > 1) {
+                for (auto p = first; p < last && eligible_count < min_positions; ++p)
+                    eligible_count += eligible(p);
+            }
+            if (eligible_count >= min_positions) {
+                if (worker_scratch.empty()) {
+                    worker_scratch.assign(threads, serial);
+                    retry.resize(threads);
+                }
+                const auto chunk_size = std::max(static_cast<std::size_t>(threads),
+                    parallel_chunk_work / work);
+                for (auto begin = first; begin < last;) {
+                    if (interrupt) interrupt();
+                    const auto count = std::min(chunk_size, last - begin);
+                    const int blocks = static_cast<int>(
+                        std::min(static_cast<std::size_t>(threads), count));
+                    // Fixed ranges give each block its own scratch and output cells.
+                    const auto boundary = [&](int block) { return begin + count * block / blocks; };
+                    std::fill_n(retry.begin(), blocks, 0);
+#pragma omp parallel for schedule(static) num_threads(blocks) if(blocks > 1)
+                    for (int block = 0; block < blocks; ++block) {
+                        const detail::ParallelFloatingEnvironment environment(caller_environment);
+                        if (!environment.ready()) {
+                            retry[block] = true;
+                            continue;
+                        }
+                        try {
+                            score_range(boundary(block), boundary(block + 1), worker_scratch[block]);
+                        } catch (...) {
+                            retry[block] = true;
+                        }
+                    }
+                    if (std::any_of(retry.begin(), retry.begin() + blocks,
+                                    [](std::uint8_t flag) { return flag != 0; })) {
+                        // Replay in order, including any partial result if a
+                        // scoring exception occurs in the serial path too.
+                        const auto offset = j * rows + begin;
+                        std::fill_n(result.t_table.begin() + offset, count, 0.0);
+                        std::fill_n(result.coefficient_table.begin() + offset, count, 0.0);
+                        std::copy_n(request.excluded.begin() + offset, count,
+                                    result.excluded_after.begin() + offset);
+                        score_range(begin, begin + count, serial);
+                    }
+                    begin += count;
+                }
+            } else
+#endif
+            {
+                score_range(request.lower_bound, request.upper_bound, serial);
             }
             if (interrupt) interrupt();
         }

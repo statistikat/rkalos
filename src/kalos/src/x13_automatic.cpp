@@ -22,6 +22,7 @@
 // differenced response and design, with the same Hannan-Rissanen initialization
 // and single GLS Levenberg-Marquardt fit as the JVM outlier module.
 
+#include "kalos/batch_fit.hpp"
 #include "kalos/detail/x13_effective_mode.hpp"
 #include "kalos/x13_automatic.hpp"
 #include "outlier_detail.hpp"
@@ -1306,7 +1307,45 @@ class AutomaticPipeline {
     double effective = 0., parameters = 0.;
   };
 
-  AtdArm estimate_td_arm(bool with_td) {
+  // Prepare each arm on the calling thread while its working series and
+  // columns are installed. Workers only read their independent requests.
+  struct CalendarArmRequest {
+    SarimaEstimationRequest fit;
+    std::optional<double> adjustment;
+  };
+
+  static AtdArm estimate_calendar_arm(const CalendarArmRequest& prepared) {
+    const auto& request = prepared.fit;
+    AtdArm arm;
+    arm.fit = estimate_sarima_fixed(request);
+    const auto landing = sarima_regression_likelihood(
+        request.series, request.design, arm.fit.coefficients[0], arm.fit.coefficients[1],
+        arm.fit.coefficients[2], arm.fit.coefficients[3], request.period, 0, 0);
+    arm.ssq = landing.sum_squared_standardized;
+    arm.effective = static_cast<double>(request.series.values.size());
+    arm.parameters = static_cast<double>(
+        arma_dim_of(arm.fit.coefficients) + static_cast<int>(request.design.columns) + 1);
+    double adjusted = arm.fit.log_likelihood;
+    if (prepared.adjustment) adjusted += *prepared.adjustment;
+    const double neff = arm.effective, par = arm.parameters;
+    arm.aicc = -2. * (adjusted - neff * par / (neff - par - 1.));
+    return arm;
+  }
+
+  static std::vector<AtdArm> fit_calendar_arms(const std::vector<CalendarArmRequest>& requests) {
+    auto fitted = fit_batch(requests.size(), [&](std::size_t i) {
+      return estimate_calendar_arm(requests[i]);
+    });
+    std::vector<AtdArm> arms;
+    arms.reserve(fitted.size());
+    for (auto& arm : fitted) {
+      if (const auto* failure = std::get_if<0>(&arm)) std::rethrow_exception(*failure);
+      arms.push_back(std::move(std::get<1>(arm)));
+    }
+    return arms;
+  }
+
+  CalendarArmRequest prepare_td_arm(bool with_td) {
     const std::vector<double> saved_y = y_;
     const std::vector<std::vector<double>> saved_columns = calendar_columns_;
     std::vector<double> factors;
@@ -1327,27 +1366,10 @@ class AutomaticPipeline {
     fill_td_design(with_td);
     if (easter_duration_)
       calendar_columns_.push_back(make_easter_column(easter_duration_));
-    AtdArm arm;
     auto request = base_request(request_.td_estimation_eps,
                                 EstimationStartingPoint::HannanRissanen, true);
-    arm.fit = estimate_sarima_fixed(request);
-    // The LikelihoodStatistics surface: the SsqErr at the retained
-    // coefficients (the G2 landing composition), eff = n - d - 12bd,
-    // parameters = arma + design columns + sigma, and the AICC on the
-    // Jacobian-adjusted log-likelihood (the rsa2c accumulator structure:
-    // sum log f over the estimation domain, then minus sum log z).
-    const RegressionLikelihood landing = sarima_regression_likelihood(
-        make_differenced_series(), request.design,
-        arm.fit.coefficients[0], arm.fit.coefficients[1],
-        arm.fit.coefficients[2], arm.fit.coefficients[3], request_.frequency,
-        0, 0);
-    arm.ssq = landing.sum_squared_standardized;
     const int skip = model_.desc.d + model_.desc.bd * request_.frequency;
-    arm.effective = static_cast<double>(static_cast<int>(y_.size()) - skip);
-    arm.parameters = static_cast<double>(
-        arma_dim_of(arm.fit.coefficients) +
-        static_cast<int>(request.design.columns) + 1);
-    double adjusted = arm.fit.log_likelihood;
+    std::optional<double> adjustment;
     if (model_.desc.log) {
       // LogJacobian: plus sum log f (LoP, factors != 1) minus sum z, where
       // z are the log-transformed working values (= sum log of the level
@@ -1358,17 +1380,15 @@ class AutomaticPipeline {
           jacobian += detail::fdlibm_log(factors[i]);
         zsum += y_[i];
       }
-      adjusted += jacobian - zsum;
+      adjustment = jacobian - zsum;
     }
-    const double neff = arm.effective, par = arm.parameters;
-    arm.aicc = -2. * (adjusted - neff * par / (neff - par - 1.));
     y_ = saved_y;
     calendar_columns_ = saved_columns;
-    return arm;
+    return {std::move(request), adjustment};
   }
 
-  // One regAIC calendar firing. est1 (with td) is estimated first, est0
-  // second (test offsets 163-179); the AICc comparator returns 0 (best=1)
+  // One regAIC calendar firing. The with-TD and no-TD arms are prepared and
+  // collected in the pinned est1, est0 order. The comparator returns 0 (best=1)
   // iff aicc1 - aicDiff < aicc0 strictly (dcmpg: NaN answers -1, no td). The
   // winner's description and estimation replace the live pair wholesale
   // (RegSarimaModelling.set), so the machine never leaves a cleared
@@ -1378,8 +1398,13 @@ class AutomaticPipeline {
     stage_ = "atd";
     const bool was_td = td_landed_;
     const bool fork_adjust = td_fork_preadjusts();
-    AtdArm with_td = estimate_td_arm(true);
-    AtdArm no_td = estimate_td_arm(false);
+    std::vector<CalendarArmRequest> prepared;
+    prepared.reserve(2);
+    prepared.push_back(prepare_td_arm(true));
+    prepared.push_back(prepare_td_arm(false));
+    const auto arms = fit_calendar_arms(prepared);
+    const AtdArm& with_td = arms[0];
+    const AtdArm& no_td = arms[1];
     const bool td_wins =
         with_td.aicc - request_.td_aicc_diff < no_td.aicc;
     const AtdArm& winner = td_wins ? with_td : no_td;
@@ -1425,30 +1450,15 @@ class AutomaticPipeline {
   // desc0, not the live desc - offsets 115-120), so a landing round always
   // rebuilds over the stripped base. Estimated fresh through the same row-1
   // recipe at the EAS builder eps (EasterDetectionModule$Builder: 1e-5).
-  AtdArm estimate_eas_arm(int duration) {
+  CalendarArmRequest prepare_eas_arm(int duration) {
     const std::vector<std::vector<double>> saved_columns = calendar_columns_;
     fill_td_design(td_landed_);
     if (duration > 0)
       calendar_columns_.push_back(make_easter_column(duration));
-    AtdArm arm;
     auto request = base_request(request_.easter_estimation_eps,
                                 EstimationStartingPoint::HannanRissanen, true);
-    arm.fit = estimate_sarima_fixed(request);
-    // LikelihoodStatistics surface, the same composition as estimate_td_arm;
-    // the Jacobian is the LIVE td preadjustment (identical in every arm -
-    // the battery never touches the LoP state).
-    const RegressionLikelihood landing = sarima_regression_likelihood(
-        make_differenced_series(), request.design,
-        arm.fit.coefficients[0], arm.fit.coefficients[1],
-        arm.fit.coefficients[2], arm.fit.coefficients[3], request_.frequency,
-        0, 0);
-    arm.ssq = landing.sum_squared_standardized;
     const int skip = model_.desc.d + model_.desc.bd * request_.frequency;
-    arm.effective = static_cast<double>(static_cast<int>(y_.size()) - skip);
-    arm.parameters = static_cast<double>(
-        arma_dim_of(arm.fit.coefficients) +
-        static_cast<int>(request.design.columns) + 1);
-    double adjusted = arm.fit.log_likelihood;
+    std::optional<double> adjustment;
     if (model_.desc.log) {
       double jacobian = 0., zsum = 0.;
       for (std::size_t i = static_cast<std::size_t>(skip); i < y_.size(); ++i) {
@@ -1456,17 +1466,15 @@ class AutomaticPipeline {
           jacobian += detail::fdlibm_log(td_factors_[i]);
         zsum += y_[i];
       }
-      adjusted += jacobian - zsum;
+      adjustment = jacobian - zsum;
     }
-    const double neff = arm.effective, par = arm.parameters;
-    arm.aicc = -2. * (adjusted - neff * par / (neff - par - 1.));
     calendar_columns_ = saved_columns;
-    return arm;
+    return {std::move(request), adjustment};
   }
 
-  // One regAIC easter firing. est0 (the easter-stripped baseline) is
-  // estimated first, then the candidates in duration order (offsets 96-162);
-  // the selection is the AICcComparator array overload, implemented once by
+  // One regAIC easter firing. The slots keep the easter-stripped baseline
+  // first and the candidates in duration order. Selection uses the same
+  // AICcComparator array overload, implemented once by
   // jvm_aicc_select_best (see the header: strict-< best-candidate loop over
   // the non-null candidates, ties keeping the EARLIER candidate, then the
   // strict baseline gate; NaN answers -1). The winner's description/estimation
@@ -1477,21 +1485,23 @@ class AutomaticPipeline {
   // "old best" is the constant -1: Changed iff best >= 0, offsets 55/305-321).
   void run_eas(const char* tag, int round) {
     stage_ = "eas";
-    AtdArm baseline = estimate_eas_arm(0);
-    std::vector<AtdArm> arms;
-    arms.reserve(request_.easter_durations.size());
+    std::vector<CalendarArmRequest> prepared;
+    prepared.reserve(request_.easter_durations.size() + 1);
+    prepared.push_back(prepare_eas_arm(0));
     for (const int duration : request_.easter_durations)
-      arms.push_back(estimate_eas_arm(duration));
+      prepared.push_back(prepare_eas_arm(duration));
+    const auto arms = fit_calendar_arms(prepared);
+    const auto& baseline = arms.front();
     std::vector<double> aicc_stream;
-    aicc_stream.reserve(arms.size());
-    for (const AtdArm& arm : arms) aicc_stream.push_back(arm.aicc);
+    aicc_stream.reserve(arms.size() - 1);
+    for (std::size_t i = 1; i < arms.size(); ++i) aicc_stream.push_back(arms[i].aicc);
     // The comparator: the AICcComparator array overload, shared with the ATD
     // step's decoder-built AICcComparator (one instance for both modules).
     const int best = jvm_aicc_select_best(baseline.aicc, aicc_stream,
                                           request_.td_aicc_diff);
     easter_duration_ = best < 0 ? 0 : request_.easter_durations[best];
     apply_td_state();
-    const AtdArm& winner = best < 0 ? baseline : arms[best];
+    const AtdArm& winner = arms[static_cast<std::size_t>(best + 1)];
     Estimation estimation;
     estimation.coefficients = winner.fit.coefficients;
     estimation.status = winner.fit.status;
@@ -1507,10 +1517,12 @@ class AutomaticPipeline {
     record.baseline = {static_cast<double>(request_.input.size()),
                        baseline.effective, baseline.parameters, baseline.ssq,
                        baseline.aicc};
-    for (const AtdArm& arm : arms)
+    for (std::size_t i = 1; i < arms.size(); ++i) {
+      const auto& arm = arms[i];
       record.arms.push_back({static_cast<double>(request_.input.size()),
                              arm.effective, arm.parameters, arm.ssq,
                              arm.aicc});
+    }
     AutoDecisionRecord entry;
     entry.stage = tag;
     entry.round = round;
@@ -2305,11 +2317,12 @@ class AutomaticPipeline {
           columns.emplace_back(first, first + rows);
         }
         bool rejected = false;
+        detail::PinnedDeviancesWorkspace workspace;
         information.deviance = [&](const std::vector<double>& raw) -> std::optional<double> {
           const auto point = columns.empty()
               ? detail::pinned_deviances_evaluate(
                     y_d, orders.p, orders.bp, orders.q, orders.bq, request_.frequency, {}, raw)
-              : detail::pinned_deviances_evaluate_multi(
+              : workspace.evaluate(
                     y_d, orders.p, orders.bp, orders.q, orders.bq, request_.frequency, columns, raw);
           if (!point || (!columns.empty() && (point->rank != xcols ||
               point->e.size() != y_d.size() || !std::isfinite(point->ssq_e)))) {

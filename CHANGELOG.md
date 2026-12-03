@@ -2,6 +2,10 @@
 
 ## Development version
 
+Version 0.1.0.9058 vendors Kalos `70826de`, including workspace reuse,
+parallel X-13 calendar and ARMA candidate fitting, and parallel scoring
+for eligible X-13 and TRAMO outlier scans.
+
 Version 0.1.0.9041 corrects the input series of the residual trading-day
 F-tests attached to the X-13 fits: the attach now tests the observation-span
 slice of X-11's raw d11 and d13 tables (the reference's own input, without

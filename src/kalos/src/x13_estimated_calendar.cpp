@@ -1,3 +1,4 @@
+#include "kalos/batch_fit.hpp"
 #include "kalos/x13_estimated_calendar.hpp"
 #include "kalos/detail/calendar_airline_likelihood.hpp"
 #include "kalos/detail/fdlibm.hpp"
@@ -10,6 +11,18 @@
 namespace kalos {
 namespace {
 constexpr std::array<int, 4> durations{0, 1, 8, 15};
+
+template <std::size_t Count, typename Fit>
+auto calendar_arms(const Fit& fit) {
+    using Result = std::invoke_result_t<const Fit&, std::size_t>;
+    auto outcomes = fit_batch(Count, fit);
+    std::array<Result, Count> results;
+    for (std::size_t i = 0; i < Count; ++i) {
+        if (const auto* failure = std::get_if<0>(&outcomes[i])) std::rethrow_exception(*failure);
+        results[i] = std::move(std::get<1>(outcomes[i]));
+    }
+    return results;
+}
 
 struct Input {
     std::vector<double> series;
@@ -95,8 +108,12 @@ X13Rsa2cScale x13_rsa2c_scale(const std::vector<double>& observations, int start
     X13Rsa2cScale result;
     if (std::any_of(observations.begin(), observations.end(), [](double y) { return y <= 0; })) return result;
     constexpr auto processor = detail::CalendarAirlineProcessor::reg_sarima;
-    result.level = fit_candidate({observations}, {true, 0}, false, domain, processor);
-    result.logarithm = fit_candidate(transform(observations, domain, true, true), {true, 0}, true, domain, processor);
+    auto arms = calendar_arms<2>([&](std::size_t i) {
+        return i == 0 ? fit_candidate({observations}, {true, 0}, false, domain, processor)
+                      : fit_candidate(transform(observations, domain, true, true), {true, 0}, true, domain, processor);
+    });
+    result.level = std::move(arms[0]);
+    result.logarithm = std::move(arms[1]);
     result.compared = true;
     result.log = log_level_choose_log(result.level.aicc, result.logarithm.aicc, -2.0);
     return result;
@@ -108,14 +125,19 @@ X13Rsa2cCalendarTest x13_rsa2c_calendar_test(const std::vector<double>& observat
     const auto unadjusted = transform(observations, domain, log, false);
     const auto adjusted = transform(observations, domain, log, true);
     X13Rsa2cCalendarTest result;
-    result.trading_days[0] = fit_candidate(unadjusted, {}, log, domain);
-    result.trading_days[1] = fit_candidate(adjusted, {true, 0}, log, domain);
+    result.trading_days = calendar_arms<2>([&](std::size_t i) {
+        return i == 0 ? fit_candidate(unadjusted, {}, log, domain)
+                      : fit_candidate(adjusted, {true, 0}, log, domain);
+    });
     result.selected.working_days = result.trading_days[1].aicc < result.trading_days[0].aicc;
     result.easter[0] = result.trading_days[result.selected.working_days];
     const auto& chosen = result.selected.working_days ? adjusted : unadjusted;
+    auto candidates = calendar_arms<durations.size() - 1>([&](std::size_t i) {
+        return fit_candidate(chosen, {result.selected.working_days, durations[i + 1]}, log, domain);
+    });
     std::size_t best = 0;
     for (std::size_t i = 1; i < durations.size(); ++i) {
-        result.easter[i] = fit_candidate(chosen, {result.selected.working_days, durations[i]}, log, domain);
+        result.easter[i] = std::move(candidates[i - 1]);
         if (result.easter[i].aicc < result.easter[best].aicc) best = i;
     }
     result.transformed = chosen.series;

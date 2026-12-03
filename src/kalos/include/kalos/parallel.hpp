@@ -11,10 +11,39 @@
 #include <vector>
 
 #ifdef _OPENMP
+#include <cfenv>
 #include <omp.h>
 #endif
 
 namespace kalos {
+
+#ifdef _OPENMP
+namespace detail {
+
+// A reused worker can have different rounding and denormal settings.
+class ParallelFloatingEnvironment {
+public:
+    explicit ParallelFloatingEnvironment(const std::fenv_t& caller) noexcept
+        : saved_(std::fegetenv(&worker_) == 0),
+          ready_(saved_ && std::fesetenv(&caller) == 0) {}
+
+    ~ParallelFloatingEnvironment() {
+        if (saved_) std::fesetenv(&worker_);
+    }
+
+    ParallelFloatingEnvironment(const ParallelFloatingEnvironment&) = delete;
+    ParallelFloatingEnvironment& operator=(const ParallelFloatingEnvironment&) = delete;
+
+    bool ready() const noexcept { return ready_; }
+
+private:
+    std::fenv_t worker_;
+    bool saved_;
+    bool ready_;
+};
+
+} // namespace detail
+#endif
 
 // No process-global OpenMP setting is changed. The environment is read before
 // regions start; callers must not mutate it concurrently with a core call.

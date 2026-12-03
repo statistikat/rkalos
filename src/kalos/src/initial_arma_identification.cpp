@@ -1,5 +1,6 @@
 #include "kalos/initial_arma_identification.hpp"
 
+#include "kalos/batch_fit.hpp"
 #include "kalos/detail/fdlibm.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/estimation_control.hpp"
@@ -268,13 +269,26 @@ std::vector<RegArmaBic> sort_candidates(const std::vector<SarmaOrders>& grid,
     const std::vector<double>& cursor, double eps, int stage,
     std::vector<RegArmaBic>& evaluations, const Interrupt& interrupt, const char* where) {
     std::vector<RegArmaBic> sorted;
-    int slot = 0;
-    for (const auto& orders : grid) {
-        RegArmaBic evaluation =
-            evaluate_candidate(orders, cursor, eps, stage, slot++, interrupt, where);
+    const auto publish = [&](RegArmaBic evaluation) {
         evaluations.push_back(evaluation);
         if (evaluation.bic != kNoBic) { // NaN kept
             sorted.push_back(std::move(evaluation));
+        }
+    };
+    if (!interrupt && grid.size() >= 4 && cursor.size() >= 96 &&
+        parallel_info().selected_threads > 1) {
+        auto fits = fit_batch(grid.size(), [&](std::size_t slot) {
+            return evaluate_candidate(grid[slot], cursor, eps, stage,
+                                      static_cast<int>(slot), {}, where);
+        });
+        for (auto& fit : fits) {
+            if (const auto* failure = std::get_if<0>(&fit)) std::rethrow_exception(*failure);
+            publish(std::move(std::get<1>(fit)));
+        }
+    } else {
+        for (std::size_t slot = 0; slot < grid.size(); ++slot) {
+            publish(evaluate_candidate(grid[slot], cursor, eps, stage,
+                                       static_cast<int>(slot), interrupt, where));
         }
     }
     std::stable_sort(sorted.begin(), sorted.end(),

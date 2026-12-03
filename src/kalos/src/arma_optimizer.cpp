@@ -36,8 +36,9 @@ ProfileCache::Key parameter_key(const ArmaDecoded& parameters) {
 struct StationaryProfile {
     std::vector<double> response;
     std::vector<std::vector<double>> columns;
+    detail::PinnedDeviancesWorkspace workspace;
 
-    std::optional<ArmaObjective> evaluate(ArmaDecoded parameters, int period) const {
+    std::optional<ArmaObjective> evaluate(ArmaDecoded parameters, int period) {
         if (parameters.status != "admissible") return std::nullopt;
         const auto& coefs = parameters.coefficients;
         std::vector<double> jvm;
@@ -53,7 +54,7 @@ struct StationaryProfile {
             if (!fit) return std::nullopt;
             likelihood = *fit;
         } else {
-            const auto fit = detail::pinned_deviances_evaluate_multi(response, p, bp, q, bq, period, columns, jvm);
+            const auto fit = workspace.evaluate(response, p, bp, q, bq, period, columns, jvm);
             if (!fit || fit->rank != static_cast<int>(columns.size()) ||
                 fit->e.size() != response.size() ||
                 !(fit->ssq_err > 0) || !std::isfinite(fit->log_likelihood)) return std::nullopt;
@@ -72,7 +73,7 @@ OptimizationResult optimize(const MaskedSeries& series,
     const std::vector<double>& start, int period, int d, int seasonal_d,
     double mean, double rank_tolerance, double log_jacobian,
     const OptimizerControl& control, const Interrupt& interrupt,
-    const StationaryProfile* stationary = nullptr, ProfileCache* cache = nullptr) {
+    StationaryProfile* stationary = nullptr, ProfileCache* cache = nullptr) {
     control.validate();
     validate_arma_objective_inputs(series,design,map,period,d,seasonal_d,mean,rank_tolerance,log_jacobian,interrupt);
     ProfileCache::Values* cached = nullptr;

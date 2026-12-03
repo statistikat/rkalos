@@ -39,6 +39,7 @@
 // the pinned jar behavior (probe cases mr_missing and the SECTION 27 dump
 // agreement), mirrored, not fixed.
 
+#include "kalos/batch_fit.hpp"
 #include "kalos/detail/fdlibm.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/estimation_control.hpp"
@@ -376,7 +377,7 @@ inline void build_scan_tables(const std::vector<ScanFactory>& factories,
         raw_regular(th_jvm), raw_seasonal(bth_jvm, period));
 
     const std::size_t n_el = el.size();
-    for (std::size_t o = 0; o < k; ++o) {
+    const auto score_factory = [&](std::size_t o) {
         // RationalBackFilter.times(pi, rep.filter): the SimplifyingTool
         // cross-cancels rep.den against the pi numerator through
         // LeastSquaresDivision (simplifyExact) before multiplying. The LS and
@@ -474,6 +475,16 @@ inline void build_scan_tables(const std::vector<ScanFactory>& factories,
                 out.t_table[row + o * m] = cf * std::sqrt(ssq) / mad;
             }
         }
+    };
+    if (k >= 2 && n_el >= 180 && parallel_info().selected_threads > 1) {
+        const auto arms = fit_batch(k, [&](std::size_t o) {
+            score_factory(o);
+            return true;
+        });
+        for (const auto& arm : arms)
+            if (const auto* failure = std::get_if<0>(&arm)) std::rethrow_exception(*failure);
+    } else {
+        for (std::size_t o = 0; o < k; ++o) score_factory(o);
     }
 }
 

@@ -235,7 +235,7 @@ ArmaRefinement refine_arma_model(
         arma.mixed = request.mixed;
         arma.accept_white_noise = request.accept_white_noise;
         arma.eps = request.eps;
-        selected = select_arma_orders(arma, guarded);
+        selected = select_arma_orders(arma, interrupt ? guarded : Interrupt{});
     } catch (const std::runtime_error&) {
         if (interrupt_fired) {
             throw;

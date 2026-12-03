@@ -246,7 +246,7 @@ public:
             // pinned Evaluation constructor throwing, which the pinned
             // iterateQR catch feeds to the damping tail.
             auto point = machine_multi_
-                ? detail::pinned_deviances_evaluate_multi(
+                ? machine_workspace_.evaluate(
                       machine_y_, p, bp, q, bq, request_.period, machine_cols_, x)
                 : detail::pinned_deviances_evaluate(
                       machine_y_, p, bp, q, bq, request_.period, machine_design_, x);
@@ -335,7 +335,7 @@ public:
                 for (const double v : c[1]) jvm.push_back(v);
                 for (const double v : c[3]) jvm.push_back(v);
                 const auto point = machine_multi_
-                    ? detail::pinned_deviances_evaluate_multi(
+                    ? machine_workspace_.evaluate(
                           machine_y_, p, bp, q, bq, request_.period, machine_cols_, jvm)
                     : detail::pinned_deviances_evaluate(
                           machine_y_, p, bp, q, bq, request_.period, machine_design_, jvm);
@@ -378,6 +378,7 @@ private:
     std::vector<double> machine_y_;
     std::vector<double> machine_design_;
     std::vector<std::vector<double>> machine_cols_;
+    mutable detail::PinnedDeviancesWorkspace machine_workspace_;
 };
 
 const char* pinned_lm_status(int stop) {
