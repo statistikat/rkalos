@@ -392,7 +392,16 @@ local({
     expect_identical(names(formals(fit)),c('series','transform','automodel','outliers',
       'ami','regression','sigma','lower_sigma','upper_sigma','msr_policy','mode',
       'backcast','forecast','frequency','start_period','first_year','calendar',
-      'easter','trading_days','user_variables','td_clustering'))
+      'easter','trading_days','user_variables','td_clustering','td','user','td_test','control'))
+    # Numeric input with an explicit calendar follows the same dated regression
+    # path as a ts. Verify a known effect through the automatic entry point.
+    set.seed(1971)
+    weekday <- ts(rnorm(length(AirPassengers)), start = 1949, frequency = 12)
+    adjusted <- fit_case("quick", series = as.numeric(AirPassengers + 20 * weekday),
+                         first_year = 1949L, start_period = 1L, td = list(weekday = weekday),
+                         control = list(transform = "none", orders = c(0, 1, 1, 0, 1, 1)))
+    expect_identical(adjusted$external_regression$table$name, "weekday")
+    expect_true(abs(adjusted$external_regression$table$value - 20) < 4)
     # 21-I stage-3 slice 2 (envelope amendment, ruling (c) 2026-11-28): the
     # 20-name flag-surface pin above gained the ONE promoted knob; the raw
     # boundary carries it under the core's field name, exactly once.
