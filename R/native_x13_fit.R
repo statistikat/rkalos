@@ -127,6 +127,14 @@
 #'     checking the mean and accepting an airline model.
 #'     \code{ur_limit} is a near-unit-root cutoff.}
 #' }
+#' @param td,user Dated trading-day and other regression columns, supplied as a
+#'   time series, a named multivariate time series or a named list of series.
+#'   Each column must cover the observations. Supply future values for forecasts
+#'   of components that include the corresponding effect.
+#' @param td_test Trading-day selection. "None" retains all columns. X-13
+#'   supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".
+#' @param control Optional external RegARIMA controls: six SARIMA orders
+#'   (p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.
 #' @return A named list. Check \code{status} or \code{fitted} before
 #'   using component values. Successful fits (\code{status = "available"})
 #'   give \code{finalSA}, \code{finalTrend}, and \code{finalIrregular}
@@ -158,6 +166,11 @@
 #'   fits, with the zero-horizon status \code{"no_requested_predictions"}
 #'   and an empty vector.
 #' @seealso \code{\link{native_x13_estimated_fit}}, \code{\link{capabilities}}
+#' @details With supplied columns, the Kalos concentrated RegARIMA likelihood
+#' estimates the regression and SARIMA coefficients. The returned
+#' \code{external_regression} contains the coefficient table, covariance matrix,
+#' joint trading-day test and regression-adjusted input. Forecast effects use
+#' the supplied dated columns and are missing beyond their coverage.
 #' @examples
 #' fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),
 #'   trend_length = 13L)

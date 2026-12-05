@@ -4,7 +4,16 @@
 \alias{native_tramoseats_fit}
 \title{Seasonally adjust a monthly or quarterly series with TRAMO–SEATS}
 \usage{
-native_tramoseats_fit(series, template = "RSA0", forecast = -2L, backcast = 0L)
+native_tramoseats_fit(
+  series,
+  template = "RSA0",
+  forecast = -2L,
+  backcast = 0L,
+  td = NULL,
+  user = NULL,
+  td_test = "None",
+  control = list()
+)
 }
 \arguments{
 \item{series}{Complete finite univariate monthly or quarterly \code{ts}. \code{RSA0}
@@ -16,6 +25,17 @@ requires enough observations to fit the airline model. \code{RSA1},
 \item{forecast, backcast}{Numbers of observations to extend after and before
 the series. Negative counts denote years, so \code{forecast = -2L}
 requests two years of forecasts. Use zero for no extension.}
+
+\item{td, user}{Dated trading-day and other regression columns, supplied as a
+time series, a named multivariate time series or a named list of series.
+Each column must cover the observations. Supply future values for forecasts
+of components that include the corresponding effect.}
+
+\item{td_test}{Trading-day selection. "None" retains all columns. X-13
+supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".}
+
+\item{control}{Optional external RegARIMA controls: six SARIMA orders
+(p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.}
 }
 \value{
 An object of class \code{native_tramoseats_fit}. A successful
@@ -63,6 +83,12 @@ in \code{diagnostics$combined_seasonality}. Its summary is
 three years are available. Residual trading-day results, when available,
 are in \code{diagnostics[["td.ftest.sa"]]} and
 \code{diagnostics[["td.ftest.i"]]}.
+
+With supplied columns, the Kalos concentrated RegARIMA likelihood
+estimates the regression and SARIMA coefficients. The returned
+\code{external_regression} contains the coefficient table, covariance matrix,
+joint trading-day test and regression-adjusted input. Forecast effects use
+the supplied dated columns and are missing beyond their coverage.
 }
 \examples{
 fit <- native_tramoseats_fit(AirPassengers, forecast = 12)

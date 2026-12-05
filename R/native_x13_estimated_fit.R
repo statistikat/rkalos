@@ -13,6 +13,14 @@
 #' transformation and detects outliers. \code{RSA2c} also tests for
 #' working-day, leap-year, and Easter effects. All three templates request
 #' one year of forecasts and zero backcasts.
+#' @param td,user Dated trading-day and other regression columns, supplied as a
+#'   time series, a named multivariate time series or a named list of series.
+#'   Each column must cover the observations. Supply future values for forecasts
+#'   of components that include the corresponding effect.
+#' @param td_test Trading-day selection. "None" retains all columns. X-13
+#'   supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".
+#' @param control Optional external RegARIMA controls: six SARIMA orders
+#'   (p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.
 #' @return An object of class \code{native_x13_estimated_fit}. On
 #'   \code{status = "available"}, \code{series}, \code{finalSA},
 #'   \code{finalTrend}, and \code{finalIrregular} are dated series
@@ -41,10 +49,16 @@
 #'   \code{diagnostics} contains the combined seasonality and residual
 #'   trading-day tests when available.
 #' @seealso \code{\link{native_x13_fit}}, \code{\link{native_tramoseats_fit}}
+#' @details With supplied columns, the Kalos concentrated RegARIMA likelihood
+#' estimates the regression and SARIMA coefficients. The returned
+#' \code{external_regression} contains the coefficient table, covariance matrix,
+#' joint trading-day test and regression-adjusted input. Forecast effects use
+#' the supplied dated columns and are missing beyond their coverage.
 #' @examples
 #' fit <- native_x13_estimated_fit(AirPassengers)
 #' head(fit$finalSA)
-native_x13_estimated_fit <- function(series, template = "RSA0") {
+native_x13_estimated_fit <- function(series, template = "RSA0",
+    td = NULL, user = NULL, td_test = "None", control = list()) {
   templates <- c(RSA0 = "RSA0", RSA1 = "RSA1", RSA2C = "RSA2c")
   if (!is.character(template) || length(template) != 1L || !is.null(dim(template)) ||
       is.na(template) || !toupper(template) %in% names(templates))
@@ -54,6 +68,11 @@ native_x13_estimated_fit <- function(series, template = "RSA0") {
     stop("Stock estimated X-13 fits require complete finite monthly or quarterly observations.", call. = FALSE)
   if (domain$start[1L] < 1L || domain$start[1L] > 9999L)
     stop("Stock estimated X-13 fits require a start year between 1 and 9999.", call. = FALSE)
+  if (length(td) || length(user) || length(control)) {
+    spec <- list(template = tolower(template), forecast = -1L, backcast = 0L)
+    stock <- function(y, template, external_td) native_x13_estimated_fit(y, template)
+    return(native_external_fit(series, spec, "x13", td, user, td_test, control, stock))
+  }
   fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency)
   fit$sigma_provenance <- "stock_template"
   fit <- date_estimated_x13_result(fit, series, domain$start, domain$frequency)

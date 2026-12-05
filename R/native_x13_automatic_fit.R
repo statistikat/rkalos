@@ -79,7 +79,8 @@
 native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,regression,
     sigma=NULL,lower_sigma=1.5,upper_sigma=2.5,msr_policy="jdplus",mode="additive",
     backcast=0,forecast=0,frequency=NULL,start_period=NULL,first_year=NULL,
-    calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE,td_clustering=0) {
+    calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE,td_clustering=0,
+    td = NULL, user = NULL, td_test = "None", control = list()) {
   # The rsa-template module blocks; every listed entry is required (the
   # decoder hands the module state as request data — nothing is promoted).
   tr<-.auto_module(transform,"transform",list(aicc="num"))
@@ -135,6 +136,24 @@ native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,reg
   start <- c(first_year, start_period)
   backcast <- calendar_int(backcast, "backcast")
   forecast <- calendar_int(forecast, "forecast")
+  if (length(td) || length(user) || length(control)) {
+    stock_arguments <- setdiff(names(formals(native_x13_fit_automatic)), c("td", "user", "td_test", "control"))
+    args <- mget(stock_arguments, envir = environment(), inherits = FALSE)
+    if (sigma_defaulted) args$sigma <- NULL
+    if (!stats::is.ts(series)) series <- stats::ts(series, start = start, frequency = f)
+    template <- if (!trading_days) "rsa3" else if (td_clustering == 8L) "rsa5c" else "rsa4"
+    spec <- list(template = template, forecast = forecast, backcast = backcast, sigma_policy = sigma,
+                 lower_sigma = lower_sigma, upper_sigma = upper_sigma, msr_policy = msr_policy)
+    stock <- function(y, template, external_td) {
+      args$series <- y
+      if (external_td) {
+        args$trading_days <- FALSE
+        args$td_clustering <- 0L
+      }
+      do.call(native_x13_fit_automatic, args)
+    }
+    return(native_external_fit(series, spec, "x13", td, user, td_test, control, stock))
+  }
   y <- as.numeric(series)
   # The raw selection parser requires a nonempty vector. The monthly decoder
   # always has twelve filters; the core refuses other frequencies first.

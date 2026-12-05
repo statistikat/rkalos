@@ -298,6 +298,37 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// external_regarima
+Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design, Rcpp::IntegerVector orders, int period, int backcast, int forecast);
+RcppExport SEXP _rkalos_external_regarima(SEXP ySEXP, SEXP designSEXP, SEXP ordersSEXP, SEXP periodSEXP, SEXP backcastSEXP, SEXP forecastSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::vector<double> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type design(designSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type orders(ordersSEXP);
+    Rcpp::traits::input_parameter< int >::type period(periodSEXP);
+    Rcpp::traits::input_parameter< int >::type backcast(backcastSEXP);
+    Rcpp::traits::input_parameter< int >::type forecast(forecastSEXP);
+    rcpp_result_gen = Rcpp::wrap(external_regarima(y, design, orders, period, backcast, forecast));
+    return rcpp_result_gen;
+END_RCPP
+}
+// external_easter
+std::vector<double> external_easter(int year, int period, int n, int duration, bool x13);
+RcppExport SEXP _rkalos_external_easter(SEXP yearSEXP, SEXP periodSEXP, SEXP nSEXP, SEXP durationSEXP, SEXP x13SEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type year(yearSEXP);
+    Rcpp::traits::input_parameter< int >::type period(periodSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type duration(durationSEXP);
+    Rcpp::traits::input_parameter< bool >::type x13(x13SEXP);
+    rcpp_result_gen = Rcpp::wrap(external_easter(year, period, n, duration, x13));
+    return rcpp_result_gen;
+END_RCPP
+}
 // native_time_domain
 Rcpp::List native_time_domain(double year, double start_period, double frequency, double length);
 RcppExport SEXP _rkalos_native_time_domain(SEXP yearSEXP, SEXP start_periodSEXP, SEXP frequencySEXP, SEXP lengthSEXP) {
@@ -1284,6 +1315,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_forecast_information", (DL_FUNC) &_rkalos_native_forecast_information, 18},
     {"_rkalos_native_diffuse_likelihood", (DL_FUNC) &_rkalos_native_diffuse_likelihood, 10},
     {"_rkalos_native_sarima_likelihood", (DL_FUNC) &_rkalos_native_sarima_likelihood, 10},
+    {"_rkalos_external_regarima", (DL_FUNC) &_rkalos_external_regarima, 6},
+    {"_rkalos_external_easter", (DL_FUNC) &_rkalos_external_easter, 5},
     {"_rkalos_native_time_domain", (DL_FUNC) &_rkalos_native_time_domain, 4},
     {"_rkalos_native_difference_polynomial", (DL_FUNC) &_rkalos_native_difference_polynomial, 3},
     {"_rkalos_native_convolve", (DL_FUNC) &_rkalos_native_convolve, 2},

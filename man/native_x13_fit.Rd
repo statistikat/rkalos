@@ -26,7 +26,11 @@ native_x13_fit_automatic(
   easter = FALSE,
   trading_days = FALSE,
   user_variables = FALSE,
-  td_clustering = 0
+  td_clustering = 0,
+  td = NULL,
+  user = NULL,
+  td_test = "None",
+  control = list()
 )
 
 native_x13_fit(
@@ -110,6 +114,17 @@ every pre-amendment request's effective value) through 8 = td7. Outside
 \code{trading_days = TRUE}, and is honored as a no-op (the machine is
 not run) when \code{trading_days = FALSE}, exactly as the core treats
 it; malformed entries are refused before anything runs.}
+
+\item{td, user}{Dated trading-day and other regression columns, supplied as a
+time series, a named multivariate time series or a named list of series.
+Each column must cover the observations. Supply future values for forecasts
+of components that include the corresponding effect.}
+
+\item{td_test}{Trading-day selection. "None" retains all columns. X-13
+supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".}
+
+\item{control}{Optional external RegARIMA controls: six SARIMA orders
+(p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.}
 
 \item{variables}{List of fixed regression effects. Each element has
 \code{class}, \code{effect}, numeric \code{coefficient}, and
@@ -199,6 +214,12 @@ controls in addition to \code{transform} and \code{regression}.
     checking the mean and accepting an airline model.
     \code{ur_limit} is a near-unit-root cutoff.}
 }
+
+With supplied columns, the Kalos concentrated RegARIMA likelihood
+estimates the regression and SARIMA coefficients. The returned
+\code{external_regression} contains the coefficient table, covariance matrix,
+joint trading-day test and regression-adjusted input. Forecast effects use
+the supplied dated columns and are missing beyond their coverage.
 }
 \examples{
 fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),

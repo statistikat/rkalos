@@ -12,6 +12,7 @@ OBJECTS = RcppExports.o \
   rcpp_parallel.o \
   rcpp_prediction_moments.o \
   rcpp_preparation.o \
+  rcpp_external_regarima.o \
   rcpp_regression_likelihood.o \
   rcpp_state_space.o \
   rcpp_seats.o \

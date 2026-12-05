@@ -24,6 +24,14 @@
 #' three years are available. Residual trading-day results, when available,
 #' are in \code{diagnostics[["td.ftest.sa"]]} and
 #' \code{diagnostics[["td.ftest.i"]]}.
+#' @param td,user Dated trading-day and other regression columns, supplied as a
+#'   time series, a named multivariate time series or a named list of series.
+#'   Each column must cover the observations. Supply future values for forecasts
+#'   of components that include the corresponding effect.
+#' @param td_test Trading-day selection. "None" retains all columns. X-13
+#'   supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".
+#' @param control Optional external RegARIMA controls: six SARIMA orders
+#'   (p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.
 #' @return An object of class \code{native_tramoseats_fit}. A successful
 #'   fit has \code{status = "ok"} and returns \code{finalSA},
 #'   \code{finalTrend}, \code{finalSeasonal}, and \code{finalIrregular}
@@ -51,11 +59,17 @@
 #'   terms in \code{model$calendar}, and their observed and future effects
 #'   in \code{calendar_effect} and \code{calendar_effect_forecast}.
 #' @seealso \code{\link{native_tramo_preprocess}}, \code{\link{seats_from_tramo}}
+#' @details With supplied columns, the Kalos concentrated RegARIMA likelihood
+#' estimates the regression and SARIMA coefficients. The returned
+#' \code{external_regression} contains the coefficient table, covariance matrix,
+#' joint trading-day test and regression-adjusted input. Forecast effects use
+#' the supplied dated columns and are missing beyond their coverage.
 #' @examples
 #' fit <- native_tramoseats_fit(AirPassengers, forecast = 12)
 #' fit$status
 #' head(fit$finalSA)
-native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, backcast = 0L) {
+native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, backcast = 0L,
+    td = NULL, user = NULL, td_test = "None", control = list()) {
   templates <- c(RSA0 = "RSA0", TR0 = "RSA0", RSA1 = "RSA1", TR1 = "RSA1", RSA3 = "RSA3", TR3 = "RSA3",
                  RSA2 = "RSA2", TR2 = "RSA2", RSA4 = "RSA4", TR4 = "RSA4", RSA5 = "RSA5", TR5 = "RSA5",
                  RSAFULL = "RSAfull", TRFULL = "RSAfull")
@@ -69,6 +83,11 @@ native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, bac
   if (abs(domain$start[1L]) > .Machine$integer.max)
     stop("The start year exceeds the supported native range.", call. = FALSE)
   months <- seats_validate_horizons(backcast, forecast, domain$frequency, length(series))
+  if (length(td) || length(user) || length(control)) {
+    spec <- list(template = tolower(template), forecast = forecast, backcast = backcast)
+    stock <- function(y, template, external_td) native_tramoseats_fit(y, template, forecast, backcast)
+    return(native_external_fit(series, spec, "tramoseats", td, user, td_test, control, stock))
+  }
   if (template %in% c("RSA2", "RSA4", "RSA5")) {
     result <- .native_tramoseats_tested_calendar(as.numeric(series), domain$start[1L], domain$start[2L],
                                                 months[1L], months[2L], sub("RSA", "TR", template), domain$frequency)

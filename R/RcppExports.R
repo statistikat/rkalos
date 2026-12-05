@@ -57,6 +57,14 @@
     .Call(`_rkalos_native_sarima_likelihood`, values, ar, ma, seasonal_ar, seasonal_ma, period, d, seasonal_d, mean, variance)
 }
 
+.native_external_regarima <- function(y, design, orders, period, backcast, forecast) {
+    .Call(`_rkalos_external_regarima`, y, design, orders, period, backcast, forecast)
+}
+
+.native_external_easter <- function(year, period, n, duration, x13) {
+    .Call(`_rkalos_external_easter`, year, period, n, duration, x13)
+}
+
 .native_time_domain <- function(year, start_period, frequency, length) {
     .Call(`_rkalos_native_time_domain`, year, start_period, frequency, length)
 }
