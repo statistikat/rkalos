@@ -25,7 +25,12 @@ extern "C" void rkalos_openmp_probe(int* output) {
     int result = 0;
     const int count = omp_get_max_threads() > 1 ? 2 : 1;
 #pragma omp parallel num_threads(count) reduction(+:result)
-    result += omp_get_num_threads();
+    {
+        // Match the native batch scheduler. A simple parallel region can
+        // link even when the runtime lacks this compiler's dispatch ABI.
+#pragma omp for schedule(dynamic, 1)
+        for (int i = 0; i < 8; ++i) result += omp_get_num_threads();
+    }
     *output = result;
 }
 EOF
@@ -49,8 +54,71 @@ fi
 cat > "$probe_dir/capi.cpp" <<'EOF'
 #include <cblas.h>
 #include <lapacke.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#include <dlfcn.h>
+#include <cstring>
+#include <cstdio>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+// Check the images loaded by an ordinary R process before either OpenMP
+// runtime starts a team. Keep the provider's runtime for the link retry.
+static bool openmp_image(const char* path) {
+    const char* file = std::strrchr(path, '/');
+    file = file ? file + 1 : path;
+    return std::strncmp(file, "libomp.", 7) == 0 ||
+           std::strncmp(file, "libgomp.", 8) == 0 ||
+           std::strncmp(file, "libiomp5.", 9) == 0;
+}
+static bool single_openmp_runtime() {
+    unsigned count = 0;
+    for (unsigned i = 0; i < _dyld_image_count(); ++i) {
+        const char* image = _dyld_get_image_name(i);
+        if (image && openmp_image(image)) {
+            ++count;
+            std::fprintf(stderr, "OpenMP image: %s\n", image);
+        }
+    }
+    if (count < 2) return true;
+    Dl_info blas{}, runtime{}, probe{};
+    dladdr(reinterpret_cast<void*>(&single_openmp_runtime), &probe);
+    if (dladdr(reinterpret_cast<void*>(&openblas_get_config), &blas) &&
+        std::strcmp(blas.dli_fname, probe.dli_fname) != 0) {
+        if (FILE* f = std::fopen("provider-dylib", "w")) {
+            std::fprintf(f, "%s\n", blas.dli_fname);
+            std::fclose(f);
+        }
+        void* handle = dlopen(blas.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
+        if (handle) {
+            if (dladdr(dlsym(handle, "omp_get_max_threads"), &runtime) &&
+                openmp_image(runtime.dli_fname)) {
+                if (FILE* f = std::fopen("provider-omp", "w")) {
+                    std::fprintf(f, "%s\n", runtime.dli_fname);
+                    std::fclose(f);
+                }
+            }
+            dlclose(handle);
+        }
+    }
+    return false;
+}
+#endif
 static_assert(sizeof(lapack_int) == 4 && sizeof(blasint) == 4, "LP64 OpenBLAS required");
 extern "C" void rkalos_capi_probe(int* output) {
+#ifdef __APPLE__
+    if (!single_openmp_runtime()) { *output = 0; return; }
+#ifdef _OPENMP
+    int team = 0;
+#pragma omp parallel num_threads(2) reduction(+:team)
+    {
+#pragma omp for schedule(dynamic, 1)
+        for (int i = 0; i < 8; ++i) team += omp_get_num_threads();
+    }
+    if (team < 1) { *output = 0; return; }
+#endif
+#endif
     double a[4] = {2., 1., 1., 3.}, b[2] = {1., 2.}, x[2] = {0., 0.};
     double work[512];
     int jpvt[2] = {}, rank = 0;
@@ -73,24 +141,78 @@ openblas_from_root() {
     fi
 }
 
+try_provider_link() {
+    cat > "$probe_dir/Makevars" <<EOF
+CXX_STD = CXX17
+PKG_CPPFLAGS = $capi_cppflags
+PKG_CXXFLAGS = -ffp-contract=off $compile_omp
+PKG_LIBS = $link_omp $capi_link $local_bind
+EOF
+    (cd "$probe_dir" && rm -f "capi$extension" capi.o provider-omp provider-dylib &&
+        "$r_command" CMD SHLIB -o "capi$extension" capi.cpp &&
+        "$r_command" --vanilla --slave -e '
+            omp <- file.path(R.home("lib"), "libomp.dylib")
+            if (Sys.info()[["sysname"]] == "Darwin" && file.exists(omp)) dyn.load(omp)
+            dyn.load(paste0("capi", .Platform$dynlib.ext)); stopifnot(.C("rkalos_capi_probe", integer(1))[[1]] == 1L)') >> config.log 2>&1
+}
+
 probe_openblas() {
     provider=$1
     printf '\nOpenBLAS candidate: %s\n' "$provider" >> config.log
+    compile_omp=$openmp_flags
+    link_omp=$openmp_flags
     set -- ''
     # On ELF, bind statically linked LAPACK symbols within the package.
     if test "$platform" != Darwin; then
         set -- '-Wl,--exclude-libs,ALL -Wl,-Bsymbolic' ''
     fi
     for local_bind in "$@"; do
-        cat > "$probe_dir/Makevars" <<EOF
-CXX_STD = CXX17
-PKG_CPPFLAGS = $capi_cppflags
-PKG_CXXFLAGS = -ffp-contract=off $openmp_flags
-PKG_LIBS = $openmp_flags $capi_link $local_bind
-EOF
-        if (cd "$probe_dir" && "$r_command" CMD SHLIB --preclean -o "capi$extension" capi.cpp &&
-            "$r_command" --vanilla --slave -e 'dyn.load(paste0("capi", .Platform$dynlib.ext)); stopifnot(.C("rkalos_capi_probe", integer(1))[[1]] == 1L)') >> config.log 2>&1; then
-            return 0
+        if try_provider_link; then return 0; fi
+        if test "$platform" = Darwin && test -s "$probe_dir/provider-dylib"; then
+            IFS= read -r dylib < "$probe_dir/provider-dylib"
+            r_omp="$R_HOME/lib/libomp.dylib"
+            archive="$(dirname "$dylib")/libopenblas.a"
+            # With CRAN R, other native packages can load R's own runtime at
+            # any time. Use the same provider's archive and R's runtime when
+            # its shared build would introduce a second copy. An explicit
+            # linker override is authoritative, so never substitute its library.
+            if test -f "$r_omp" && test -f "$archive" && test -z "${KALOS_OPENBLAS_LINK-}"; then
+                saved_link=$capi_link
+                capi_link="\"$archive\""
+                # Use this provider's Fortran ABI, which may differ from the
+                # Fortran installation in R's Makeconf.
+                otool -L "$dylib" | sed -En 's/^[[:space:]]*(\/.*\/lib(gfortran|quadmath)[^ ]*) \(compatibility version.*$/\1/p' > "$probe_dir/fortran-libs"
+                while IFS= read -r lib; do capi_link="$capi_link \"$lib\""; done < "$probe_dir/fortran-libs"
+                link_omp="\"$r_omp\""
+                if try_provider_link; then
+                    echo "rkalos: using $archive with R's OpenMP runtime ($r_omp)."
+                    return 0
+                fi
+                if test -n "$compile_omp"; then
+                    compile_omp=''
+                    if try_provider_link; then
+                        echo "rkalos: using serial Kalos with $archive and R's OpenMP runtime."
+                        return 0
+                    fi
+                fi
+                capi_link=$saved_link
+            elif test ! -f "$r_omp" && test -n "$compile_omp" && test -s "$probe_dir/provider-omp"; then
+                # When R has no runtime of its own, align the compiler with the
+                # shared provider, or omit package OpenMP if its ABI differs.
+                IFS= read -r runtime < "$probe_dir/provider-omp"
+                link_omp="\"$runtime\""
+                if try_provider_link; then
+                    echo "rkalos: linking to the OpenMP runtime used by OpenBLAS ($runtime)."
+                    return 0
+                fi
+                compile_omp=''
+                link_omp=''
+                if try_provider_link; then
+                    echo 'rkalos: using serial Kalos execution with the OpenBLAS runtime.'
+                    return 0
+                fi
+            fi
+            echo 'rkalos: conflicting OpenMP runtimes; select an OpenBLAS build compatible with R or the pinned single-threaded build (Kalos tools/build-openblas.py).' >&2
         fi
     done
     return 1
@@ -155,7 +277,8 @@ escape_sed_replacement() {
 capi_cppflags=$(escape_sed_replacement "$capi_cppflags")
 capi_link=$(escape_sed_replacement "$capi_link")
 for makevars in src/Makevars src/Makevars.win; do
-    sed -e "s|@OPENMP_FLAGS@|$openmp_flags|g" \
+    sed -e "s|@OPENMP_FLAGS@|$compile_omp|g" \
+        -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
         -e "s|@KALOS_OPENBLAS_CPPFLAGS@|$capi_cppflags|g" \
         -e "s|@KALOS_OPENBLAS_LINK@|$capi_link|g" \
         -e "s|@KALOS_LOCAL_BIND@|$local_bind|g" \
