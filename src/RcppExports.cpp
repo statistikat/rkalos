@@ -539,15 +539,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // native_residual_trading_days_tests
-Rcpp::List native_residual_trading_days_tests(const std::vector<double>& sa, const std::vector<double>& irregular, int start_year, int start_month);
-RcppExport SEXP _rkalos_native_residual_trading_days_tests(SEXP saSEXP, SEXP irregularSEXP, SEXP start_yearSEXP, SEXP start_monthSEXP) {
+Rcpp::List native_residual_trading_days_tests(const std::vector<double>& sa, const std::vector<double>& irregular, int start_year, int start_month, int frequency);
+RcppExport SEXP _rkalos_native_residual_trading_days_tests(SEXP saSEXP, SEXP irregularSEXP, SEXP start_yearSEXP, SEXP start_monthSEXP, SEXP frequencySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const std::vector<double>& >::type sa(saSEXP);
     Rcpp::traits::input_parameter< const std::vector<double>& >::type irregular(irregularSEXP);
     Rcpp::traits::input_parameter< int >::type start_year(start_yearSEXP);
     Rcpp::traits::input_parameter< int >::type start_month(start_monthSEXP);
-    rcpp_result_gen = Rcpp::wrap(native_residual_trading_days_tests(sa, irregular, start_year, start_month));
+    Rcpp::traits::input_parameter< int >::type frequency(frequencySEXP);
+    rcpp_result_gen = Rcpp::wrap(native_residual_trading_days_tests(sa, irregular, start_year, start_month, frequency));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1332,7 +1333,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_likelihood_adjustment", (DL_FUNC) &_rkalos_native_likelihood_adjustment, 4},
     {"_rkalos_native_core_version", (DL_FUNC) &_rkalos_native_core_version, 0},
     {"_rkalos_native_regression_likelihood", (DL_FUNC) &_rkalos_native_regression_likelihood, 13},
-    {"_rkalos_native_residual_trading_days_tests", (DL_FUNC) &_rkalos_native_residual_trading_days_tests, 4},
+    {"_rkalos_native_residual_trading_days_tests", (DL_FUNC) &_rkalos_native_residual_trading_days_tests, 5},
     {"_rkalos_native_seats_extract_wk", (DL_FUNC) &_rkalos_native_seats_extract_wk, 3},
     {"_rkalos_native_seats_from_tramo", (DL_FUNC) &_rkalos_native_seats_from_tramo, 4},
     {"_rkalos_native_tramoseats_rsa0", (DL_FUNC) &_rkalos_native_tramoseats_rsa0, 6},

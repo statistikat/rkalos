@@ -4,17 +4,27 @@
 \alias{native_residual_trading_days_tests}
 \title{Test for residual trading-day effects}
 \usage{
-native_residual_trading_days_tests(sa, irregular, start_year, start_month)
+native_residual_trading_days_tests(
+  sa,
+  irregular,
+  start_year,
+  start_month,
+  frequency = 12L
+)
 }
 \arguments{
-\item{sa, irregular}{Finite numeric vectors of monthly seasonally adjusted
+\item{sa, irregular}{Finite numeric vectors of monthly or quarterly seasonally adjusted
 and irregular values on the desired analysis scale, in chronological
 order. Both series must contain more than eight observations.}
 
 \item{start_year}{Year of the first observation, from 1 to 9999. The two
 series start in the same month.}
 
-\item{start_month}{Month of the first observation, from 1 to 12.}
+\item{start_month}{First calendar month of the first observation. For
+quarterly data use 1, 4, 7 or 10.}
+
+\item{frequency}{Observations per year, 12 (monthly) or 4 (quarterly).
+The six contrasts count weekdays across each entire observation period.}
 }
 \value{
 A named list of tests. Each test contains the F statistic

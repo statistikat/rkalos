@@ -241,11 +241,9 @@ date_estimated_x13_result <- function(result, series, start, f) {
     # fits (the automatic transform decision lands on log for multiplicative
     # fits; the tables are delivered back-transformed to the reported scale)
     # and leaves additive fits on the delivered levels (no-op).
-    if (f == 12L) {
-      td <- .x13_td_components(result)
-      result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
-                                             isTRUE(result$preadjustment$log))
-    }
+    td <- .x13_td_components(result)
+    result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
+                                           isTRUE(result$preadjustment$log), frequency = f)
     result$series <- observed_ts(y)
   } else {
     result$records_only<-if(grepl("^failed:",result$status))

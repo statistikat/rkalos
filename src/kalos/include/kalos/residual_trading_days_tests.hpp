@@ -10,8 +10,8 @@ namespace kalos {
 // diagnostics.td-i-all and diagnostics.td-i-last. The JVM machine is
 // jdplus.sa.base.core.diagnostics.ResidualTradingDaysTests: for each of the
 // seasonally-adjusted and irregular components the test td2(series, flast,
-// false) feeds TradingDaysTest.maTest, which fits the monthly ARIMA
-// (0,1,1)(0,0,0)[12] (one regular difference, one free MA(1) coefficient)
+// false) feeds TradingDaysTest.maTest, which fits a nonseasonal ARIMA
+// (0,1,1) (one regular difference, one free MA coefficient)
 // with the six GenericTradingDays TD7 contrast columns as the only design
 // (no mean) through RegSarimaComputer.PROCESSOR (the pinned
 // singleton at precision 1e-9, HannanRissanen initializer, Multiple warm
@@ -38,13 +38,19 @@ struct ResidualTradingDaysTests {
     TradingDaysFTest irregular_last;// diagnostics.td-i-last (flast = 0: same fit)
 };
 
-// The components run on their own (extraction) domains, given here by their
-// start year and month; the frequency is monthly. Both series must be finite
-// and long enough for positive test degrees of freedom (more than 20
-// observations each).
+// The six-argument entry uses monthly data.
 ResidualTradingDaysTests residual_trading_days_tests(const std::vector<double>& sa,
     int sa_start_year, int sa_start_month, const std::vector<double>& irregular,
     int irregular_start_year, int irregular_start_month);
+
+// Both components share an annual frequency (12 or 4) and can start on
+// different dates. Supply the calendar month of each first observation:
+// 1..12 for months or 1, 4, 7, 10 for quarters. Each quarterly contrast
+// counts weekdays across the entire quarter. Each series needs more than
+// eight finite observations, estimable contrasts and usable residual variance.
+ResidualTradingDaysTests residual_trading_days_tests(const std::vector<double>& sa,
+    int sa_start_year, int sa_start_month, const std::vector<double>& irregular,
+    int irregular_start_year, int irregular_start_month, int frequency);
 
 } // namespace kalos
 
