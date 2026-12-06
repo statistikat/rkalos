@@ -289,6 +289,8 @@ native_regarima_fit <- function(series, spec, method, columns, td_names, control
     future <- output$merged[output$merged$information == "Forecast" & output$merged$component == "Series", ]
     if (nrow(future)) output$calendar_effect_forecast <- neutral(future$values[[1]])
     class(output) <- c("native_tramoseats_fit", "list")
+    if (f == 4L)
+      output$diagnostics <- .attach_seats_td_tests(output$diagnostics, output$initial, f)
   } else {
     future <- if (use_log) exp(fit$forecast) else fit$forecast
     past <- if (use_log) exp(fit$backcast) else fit$backcast
@@ -311,6 +313,11 @@ native_regarima_fit <- function(series, spec, method, columns, td_names, control
       finalTrend = tables$d12final, finalSA = tables$d11final, finalIrregular = tables$d13final,
       irregular_forecast = if (nf) list(status = "available", values = as.numeric(fc(d$D13))))
     class(output) <- c("persephone_native_x13_automatic_fit", "list")
+    # These are observed raw D11/D13, before native_restore_external()
+    # restores user effects to the delivered final series.
+    if (f == 4L)
+      output$diagnostics <- .attach_td_tests(output$diagnostics, tables$d11final,
+        tables$d13final, stats::start(series), log = use_log, frequency = f)
   }
   output$scope <- "external_regarima"
   output$series <- adjusted

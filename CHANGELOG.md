@@ -2,6 +2,11 @@
 
 ## Development version
 
+Version 0.1.0.9060 adds quarterly residual trading-day F-tests for X-13
+and TRAMO-SEATS. The test counts weekdays over each full quarter and uses
+the same six contrasts and nonseasonal MA error model as the monthly test.
+The R package vendors Kalos `76b8198`.
+
 Version 0.1.0.9058 vendors Kalos `70826de`, including workspace reuse,
 parallel X-13 calendar and ARMA candidate fitting, and parallel scoring
 for eligible X-13 and TRAMO outlier scans.

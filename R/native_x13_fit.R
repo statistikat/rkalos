@@ -238,7 +238,8 @@ native_x13_fit <- function(series,variables=list(),log=FALSE,seasonal,trend_leng
     # reported scale) and leaves additive fits on the delivered levels (no-op,
     # matching master's un-logged D11).
     td <- .x13_td_components(result)
-    result$diagnostics<-.attach_td_tests(result$diagnostics,td$sa,td$irregular,start,isTRUE(result$preadjustment$log))
+    result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
+                                           isTRUE(result$preadjustment$log), frequency = f)
   } else {
     result$records_only<-"the provenance echo is complete; the pinned stage refuses any run before that"
   }
