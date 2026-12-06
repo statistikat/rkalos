@@ -13,6 +13,7 @@ OBJECTS = RcppExports.o \
   rcpp_prediction_moments.o \
   rcpp_preparation.o \
   rcpp_external_regarima.o \
+  rcpp_x13_refresh.o \
   rcpp_regression_likelihood.o \
   rcpp_state_space.o \
   rcpp_seats.o \
@@ -141,3 +142,4 @@ OBJECTS = RcppExports.o \
 # Every wrapper and vendored translation unit must agree on core structure layouts.
 all: $(SHLIB)
 $(OBJECTS): kalos/include/kalos/revision.hpp
+rcpp_parallel.o rcpp_seats.o rcpp_x13_automatic.o: batch_job.hpp

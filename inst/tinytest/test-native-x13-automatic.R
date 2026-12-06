@@ -468,6 +468,19 @@ local({
       rea<-raw0(easter=TRUE)
       expect_identical(rea$status,'available',
         info='the full-span easter request passes the gate and runs the battery (21-I stage 2)')
+      stops <- function(fit, name) Filter(function(rec) grepl(name, rec$stage), fit$chain)
+      decisions <- c(stops(rtd, "(^|[.])atd(0|$)"), stops(rea, "(^|[.])eas(0|$)"))
+      expect_true(length(decisions) >= 2L)
+      for (rec in decisions) {
+        calendar <- rec$calendar_scores
+        expect_true(is.data.frame(calendar))
+        expect_identical(sum(calendar$selected), 1L)
+        easter <- grepl("eas", rec$stage)
+        expect_identical(calendar$candidate[1L], if (easter) "no Easter" else "no td")
+        expect_identical(which(calendar$selected),
+                         as.integer(rec$scalars[["best"]]) + if (easter) 2L else 1L)
+        expect_equal(calendar$aicc[calendar$selected], min(calendar$aicc, na.rm = TRUE))
+      }
       expect_identical(raw0(easter=TRUE,outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
         span=c(2,95))$status,
         'unsupported:x13 automatic fit spans the full series only',

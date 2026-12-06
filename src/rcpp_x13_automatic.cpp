@@ -1,3 +1,4 @@
+#include "batch_job.hpp"
 #include "rcpp_x13_shared.hpp"
 #include "rcpp_combined_seasonality.hpp"
 #include "rcpp_monthly_residuals.hpp"
@@ -272,13 +273,37 @@ Rcpp::List decision_record(const kalos::AutoDecisionRecord& entry) {
     if(entry.meanrule)meanrule=Rcpp::Nullable<Rcpp::List>(meanrule_payload(*entry.meanrule));
     Rcpp::List cascade;
     for(const auto& round : entry.cascade)cascade.push_back(cascade_round(round));
-    return Rcpp::List::create(Rcpp::_["stage"]=entry.stage,Rcpp::_["round"]=entry.round,
+    Rcpp::List result=Rcpp::List::create(Rcpp::_["stage"]=entry.stage,Rcpp::_["round"]=entry.round,
         Rcpp::_["scalars"]=scalars_vector(entry.scalars),
         Rcpp::_["notes"]=Rcpp::CharacterVector(entry.notes.begin(),entry.notes.end()),
         Rcpp::_["transformation"]=transformation,Rcpp::_["mean"]=mean,
         Rcpp::_["outliers"]=outliers,Rcpp::_["regtest"]=regtest,Rcpp::_["accept"]=accept,
         Rcpp::_["refine"]=refine,Rcpp::_["pass2"]=pass2,Rcpp::_["unitroots"]=unitroots,
         Rcpp::_["matest"]=matest,Rcpp::_["meanrule"]=meanrule,Rcpp::_["cascade"]=cascade);
+    // Include the no-effect model as row one for both modules. The Easter
+    // record indexes its first non-baseline candidate at zero (none is -1).
+    if (entry.atd || entry.eas) {
+        std::vector<std::string> candidates;
+        std::vector<double> scores;
+        int winner;
+        if (entry.atd) {
+            candidates = entry.atd->names;
+            for (const auto& arm : entry.atd->arms) scores.push_back(arm.aicc);
+            winner = entry.atd->best;
+        } else {
+            candidates.push_back("no Easter");
+            candidates.insert(candidates.end(), entry.eas->names.begin(), entry.eas->names.end());
+            scores.push_back(entry.eas->baseline.aicc);
+            for (const auto& arm : entry.eas->arms) scores.push_back(arm.aicc);
+            winner = entry.eas->best + 1;
+        }
+        Rcpp::LogicalVector selected(candidates.size(), false);
+        selected[winner] = true;
+        result["calendar_scores"] = Rcpp::DataFrame::create(
+            Rcpp::_["candidate"] = candidates, Rcpp::_["aicc"] = scores,
+            Rcpp::_["selected"] = selected);
+    }
+    return result;
 }
 
 Rcpp::List wrap_estimated_x13(Rcpp::List out, const kalos::X13AutomaticFitResult& result,
@@ -417,8 +442,108 @@ void attach_x13_iforecast(Rcpp::List& product, const kalos::X13AutomaticFitResul
     product["irregular_forecast"]=surface;
 }
 }
+namespace {
+Rcpp::List collect_automatic_fit(Rcpp::List out, Rcpp::CharacterVector filters,
+        const std::string& msr_name, const kalos::X13AutomaticFitResult& result) {
+    auto product=wrap_estimated_x13(out, result, filters, msr_name, "automatic_fit");
+    if (result.status == "available") {
+        const auto calendar = result.auto_calendar.value_or(kalos::AutoCalendarLanding{});
+        Rcpp::List model = product["model"];
+        model["selected_calendar"] = Rcpp::List::create(
+            Rcpp::_["terms"] = calendar.names, Rcpp::_["coefficients"] = calendar.coefficients,
+            Rcpp::_["clustering"] = calendar.td_clustering,
+            Rcpp::_["leap_column"] = calendar.td_lp_column,
+            Rcpp::_["leap_adjust"] = calendar.preadjusted,
+            Rcpp::_["easter_duration"] = calendar.easter_duration);
+        product["model"] = model;
+    }
+    if(result.stock_likelihood) {
+        // The public automatic-route residual diagnostics (M7 item 27 cutover): the
+        // residuals.ser / residuals.lb / residuals.doornikhansen surface over the
+        // final-model likelihood this route populates on its success path, in the
+        // same wrap_monthly_residuals shape the estimated entry delivers (the
+        // Doornik-Hansen arm is the bridge capture domain pinned by the core's
+        // x13_automatic_residual_diagnostics). Refusals never carry the surface;
+        // the accessor fails closed on a partial one, never a fallback.
+        const auto diagnostic=kalos::x13_automatic_residual_diagnostics(result);
+        product["residuals"]=wrap_monthly_residuals(result.stock_likelihood->full_residuals,
+            diagnostic.standard_error,diagnostic.ljung_box,diagnostic.normality, result.fit.frequency == 4 ? 16 : 24);
+    }
+    if(result.status=="available" && result.stock_likelihood) {
+        // Public original-scale preprocessing forecast uncertainty (y_ef) on the
+        // automatic route (M13-P5): the estimated entry's series_forecast_stdev
+        // pair mirrored name-for-name, fed by kalos::x13_automatic_forecast_errors
+        // over this fit's own landing horizon. The core entry's domain is an
+        // available fit with the complete final-model surface; outside it the
+        // fields stay ABSENT (never an estimated-on-the-side value), and inside it
+        // the entry's own statuses ("available", "no_requested_predictions",
+        // "covariance_range") pass through verbatim, its shape guards thrown.
+        const auto errors=kalos::x13_automatic_forecast_errors(result, result.fit.forecast);
+        product["series_forecast_stdev_status"]=errors.status;
+        product["series_forecast_stdev"]=errors.standard_errors;
+    }
+    if(result.status=="available") {
+        // The X-11 diagnostic battery on the automatic route (M14): the pinned
+        // Mstatistics publication, gated on the fit's own available status —
+        // the core entry throws outside it — and carrying the pseudo-additive
+        // and trend-regression refusals as their explicit verbatim statuses.
+        attach_x11_mstats(product, result.fit);
+    }
+    if(result.status=="available") {
+        // The published irregular-component forecast on the automatic route (M15):
+        // the reference's constant placeholder over the finals D12a domain, gated on
+        // the fit's own available status — the core entry throws outside it — and
+        // answering the zero-horizon arm "no_requested_predictions" verbatim.
+        attach_x13_iforecast(product, result);
+    }
+    return product;
+}
+
+Rcpp::List collect_estimated_fit(const std::string& preset, int frequency,
+        const kalos::X13AutomaticFitResult& result) {
+    Rcpp::List out = Rcpp::List::create(Rcpp::_["schema_version"] = 1,
+        Rcpp::_["type"] = "x13_estimated_fit", Rcpp::_["scope"] = "stock_estimated_x13_fit",
+        Rcpp::_["template"] = preset, Rcpp::_["backend"] = "native");
+    if (result.stock_likelihood) {
+        const auto& likelihood = *result.stock_likelihood;
+        out["likelihood"] = Rcpp::List::create(Rcpp::_["effective"] = static_cast<double>(result.effective_observations),
+            Rcpp::_["estimated"] = static_cast<double>(likelihood.estimated_parameters),
+            Rcpp::_["log_likelihood"] = result.log_likelihood, Rcpp::_["ssq"] = likelihood.residual_ssq);
+        const auto diagnostic = kalos::x13_stock_residual_diagnostics(result);
+        out["residuals"] = wrap_monthly_residuals(likelihood.full_residuals, diagnostic.standard_error,
+                                                  diagnostic.ljung_box, diagnostic.normality, frequency == 4 ? 16 : 24);
+        const auto errors = kalos::x13_stock_forecast_errors(result, result.fit.forecast);
+        out["series_forecast_stdev_status"] = errors.status;
+        out["series_forecast_stdev"] = errors.standard_errors;
+    }
+    auto product = wrap_estimated_x13(out, result, Rcpp::CharacterVector(frequency == 4 ? 4 : 12, "msr"), "jdplus", "estimated_fit");
+    if (result.status == "available" && result.stock_calendar) {
+        const auto& calendar = *result.stock_calendar;
+        Rcpp::NumericVector coefficients = Rcpp::wrap(calendar.coefficients);
+        coefficients.attr("names") = calendar.names;
+        Rcpp::List model = product["model"];
+        model["calendar"] = Rcpp::List::create(Rcpp::_["working_days"] = calendar.selection.working_days,
+            Rcpp::_["easter_duration"] = calendar.selection.easter_duration, Rcpp::_["coefficients"] = coefficients);
+        product["model"] = model;
+    }
+    if (result.status == "available") {
+        // The X-11 diagnostic battery on the estimated-template route (M14):
+        // the same pinned Mstatistics publication as the automatic entry, on
+        // the same available-status gate the core entry's throw implies.
+        attach_x11_mstats(product, result.fit);
+    }
+    if (result.status == "available") {
+        // The published irregular-component forecast on the estimated-template route
+        // (M15): the same constant placeholder as the automatic entry, on the same
+        // available-status gate the core entry's throw implies.
+        attach_x13_iforecast(product, result);
+    }
+    return product;
+}
+} // namespace
+
 // [[Rcpp::export(name = ".native_x13_fit_automatic")]]
-Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
+SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
     SEXP first_year,SEXP aicc_log_correction,SEXP max_d,SEXP max_bd,SEXP ub1,SEXP ub2,SEXP cancel,
     SEXP differencing_precision,SEXP models_count,SEXP max_p,SEXP max_q,SEXP max_bp,
     SEXP max_bq,SEXP balanced,SEXP mixed,SEXP accept_white_noise,SEXP arma_eps,
@@ -427,7 +552,7 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
     SEXP reduce_va,SEXP ljung_box_limit,SEXP check_mu,SEXP accept_airline,SEXP ur_limit,
     SEXP mean_test_initial,SEXP mean_test_final,SEXP tsig,SEXP calendar,SEXP easter,
     SEXP trading_days,SEXP user_variables,SEXP td_clustering,SEXP seasonal,SEXP sigma,SEXP lower_sigma,
-    SEXP upper_sigma,SEXP msr_policy,SEXP mode,SEXP backcast,SEXP forecast) {
+    SEXP upper_sigma,SEXP msr_policy,SEXP mode,SEXP backcast,SEXP forecast, bool defer = false) {
     kalos::X13AutomaticRequest request;
     request.input=kalos_x13_rcpp::reals_in(values,"x13 automatic fit input");
     request.frequency=integer_scalar(frequency,"frequency");
@@ -568,95 +693,24 @@ Rcpp::List native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period
                 Rcpp::_["backcast"]=request.backcast,Rcpp::_["forecast"]=request.forecast)),
         Rcpp::_["scope"]="automatic_spec_x13_fit_only",Rcpp::_["backend"]="native");
     const ScopedSingleBlas worker;
-    const auto result=kalos::x13_automatic_fit(request);
-    auto product=wrap_estimated_x13(out, result, Rcpp::CharacterVector(seasonal), msr_name, "automatic_fit");
-    if(result.stock_likelihood) {
-        // The public automatic-route residual diagnostics (M7 item 27 cutover): the
-        // residuals.ser / residuals.lb / residuals.doornikhansen surface over the
-        // final-model likelihood this route populates on its success path, in the
-        // same wrap_monthly_residuals shape the estimated entry delivers (the
-        // Doornik-Hansen arm is the bridge capture domain pinned by the core's
-        // x13_automatic_residual_diagnostics). Refusals never carry the surface;
-        // the accessor fails closed on a partial one, never a fallback.
-        const auto diagnostic=kalos::x13_automatic_residual_diagnostics(result);
-        product["residuals"]=wrap_monthly_residuals(result.stock_likelihood->full_residuals,
-            diagnostic.standard_error,diagnostic.ljung_box,diagnostic.normality, result.fit.frequency == 4 ? 16 : 24);
-    }
-    if(result.status=="available" && result.stock_likelihood) {
-        // Public original-scale preprocessing forecast uncertainty (y_ef) on the
-        // automatic route (M13-P5): the estimated entry's series_forecast_stdev
-        // pair mirrored name-for-name, fed by kalos::x13_automatic_forecast_errors
-        // over this fit's own landing horizon. The core entry's domain is an
-        // available fit with the complete final-model surface; outside it the
-        // fields stay ABSENT (never an estimated-on-the-side value), and inside it
-        // the entry's own statuses ("available", "no_requested_predictions",
-        // "covariance_range") pass through verbatim, its shape guards thrown.
-        const auto errors=kalos::x13_automatic_forecast_errors(result, result.fit.forecast);
-        product["series_forecast_stdev_status"]=errors.status;
-        product["series_forecast_stdev"]=errors.standard_errors;
-    }
-    if(result.status=="available") {
-        // The X-11 diagnostic battery on the automatic route (M14): the pinned
-        // Mstatistics publication, gated on the fit's own available status —
-        // the core entry throws outside it — and carrying the pseudo-additive
-        // and trend-regression refusals as their explicit verbatim statuses.
-        attach_x11_mstats(product, result.fit);
-    }
-    if(result.status=="available") {
-        // The published irregular-component forecast on the automatic route (M15):
-        // the reference's constant placeholder over the finals D12a domain, gated on
-        // the fit's own available status — the core entry throws outside it — and
-        // answering the zero-horizon arm "no_requested_predictions" verbatim.
-        attach_x13_iforecast(product, result);
-    }
-    return product;
+    Rcpp::CharacterVector filters(seasonal);
+    return rkalos_batch::submit(defer,
+        [request = std::move(request)] { return kalos::x13_automatic_fit(request); },
+        [out, filters, msr_name](const kalos::X13AutomaticFitResult& result) mutable {
+            return collect_automatic_fit(out, filters, msr_name, result);
+        });
 }
 
 // [[Rcpp::export(name = ".native_x13_estimated_fit", rng = false)]]
-Rcpp::List native_x13_estimated_fit(const std::vector<double>& observations, int year, int period,
-                                    const std::string& preset, int frequency = 12) {
+SEXP native_x13_estimated_fit(const std::vector<double>& observations, int year, int period,
+                                    const std::string& preset, int frequency = 12, bool defer = false) {
     const ScopedSingleBlas worker;
-    kalos::X13AutomaticFitResult result;
-    if (preset == "RSA0") result = kalos::x13_estimated_rsa0_at_frequency(observations, year, period, frequency);
-    else if (preset == "RSA1") result = kalos::x13_estimated_rsa1_at_frequency(observations, year, period, frequency);
-    else if (preset == "RSA2c") result = kalos::x13_estimated_rsa2c_at_frequency(observations, year, period, frequency);
-    else Rcpp::stop("Unsupported stock X-13 template.");
-    Rcpp::List out = Rcpp::List::create(Rcpp::_["schema_version"] = 1,
-        Rcpp::_["type"] = "x13_estimated_fit", Rcpp::_["scope"] = "stock_estimated_x13_fit",
-        Rcpp::_["template"] = preset, Rcpp::_["backend"] = "native");
-    if (result.stock_likelihood) {
-        const auto& likelihood = *result.stock_likelihood;
-        out["likelihood"] = Rcpp::List::create(Rcpp::_["effective"] = static_cast<double>(result.effective_observations),
-            Rcpp::_["estimated"] = static_cast<double>(likelihood.estimated_parameters),
-            Rcpp::_["log_likelihood"] = result.log_likelihood, Rcpp::_["ssq"] = likelihood.residual_ssq);
-        const auto diagnostic = kalos::x13_stock_residual_diagnostics(result);
-        out["residuals"] = wrap_monthly_residuals(likelihood.full_residuals, diagnostic.standard_error,
-                                                  diagnostic.ljung_box, diagnostic.normality, frequency == 4 ? 16 : 24);
-        const auto errors = kalos::x13_stock_forecast_errors(result, result.fit.forecast);
-        out["series_forecast_stdev_status"] = errors.status;
-        out["series_forecast_stdev"] = errors.standard_errors;
-    }
-    auto product = wrap_estimated_x13(out, result, Rcpp::CharacterVector(frequency == 4 ? 4 : 12, "msr"), "jdplus", "estimated_fit");
-    if (result.status == "available" && result.stock_calendar) {
-        const auto& calendar = *result.stock_calendar;
-        Rcpp::NumericVector coefficients = Rcpp::wrap(calendar.coefficients);
-        coefficients.attr("names") = calendar.names;
-        Rcpp::List model = product["model"];
-        model["calendar"] = Rcpp::List::create(Rcpp::_["working_days"] = calendar.selection.working_days,
-            Rcpp::_["easter_duration"] = calendar.selection.easter_duration, Rcpp::_["coefficients"] = coefficients);
-        product["model"] = model;
-    }
-    if (result.status == "available") {
-        // The X-11 diagnostic battery on the estimated-template route (M14):
-        // the same pinned Mstatistics publication as the automatic entry, on
-        // the same available-status gate the core entry's throw implies.
-        attach_x11_mstats(product, result.fit);
-    }
-    if (result.status == "available") {
-        // The published irregular-component forecast on the estimated-template route
-        // (M15): the same constant placeholder as the automatic entry, on the same
-        // available-status gate the core entry's throw implies.
-        attach_x13_iforecast(product, result);
-    }
-    return product;
+    return rkalos_batch::submit(defer, [=] {
+        if (preset == "RSA0") return kalos::x13_estimated_rsa0_at_frequency(observations, year, period, frequency);
+        if (preset == "RSA1") return kalos::x13_estimated_rsa1_at_frequency(observations, year, period, frequency);
+        if (preset == "RSA2c") return kalos::x13_estimated_rsa2c_at_frequency(observations, year, period, frequency);
+        throw std::invalid_argument("Unsupported stock X-13 template.");
+    }, [preset, frequency](const kalos::X13AutomaticFitResult& result) {
+        return collect_estimated_fit(preset, frequency, result);
+    });
 }
