@@ -1,7 +1,7 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  spec <- getFromNamespace('native_x11_seasonal_spec','rkalos')
-  filter <- getFromNamespace('native_x11_filter','rkalos')
+  spec <- rkalos::x11_seasonal_spec
+  filter <- rkalos::x11_filter
   raw <- getFromNamespace('.native_x11_seasonal_filter','rkalos')
   source_fixture('fixtures/native/x11-symmetric-cases.R',local=TRUE)
   source_fixture('fixtures/native/x11-seasonal-cases.R',local=TRUE)

@@ -2,7 +2,7 @@
 
 [![Codecov coverage](https://codecov.io/gh/statistikat/rkalos/branch/main/graph/badge.svg)](https://app.codecov.io/gh/statistikat/rkalos)
 
-Each coverage run shows the line coverage percentage in its summary and provides a downloadable Cobertura report.
+Coverage CI runs the R package tests and the matching Kalos C++ tests against the same instrumented core objects. The workflow summary shows their combined line coverage and the downloadable Cobertura report gives line-level results.
 
 A lean R/Rcpp interface to [Kalos](https://github.com/statistikat/kalos), with
 committed core sources and an LP64 OpenBLAS CBLAS/LAPACKE provider. No Java is required.
@@ -136,6 +136,10 @@ python3 tools/sync-core.py --verify
 Do not edit `src/kalos` or generated fixture snapshots. Change Kalos, commit it,
 then refresh and review `core.lock.json`. Verification needs no Git/network.
 Source installation never fetches core code. Tests live in `inst/tinytest`.
+
+To reproduce the combined coverage report, set `KALOS_SOURCE` to a separate Kalos checkout
+at the revision in `core.lock.json` and `KALOS_OPENBLAS_ROOT` to the provider prefix.
+From the rkalos root, run `Rscript tools/coverage/package-coverage.R`.
 Numerical contracts and canonical fixtures belong to Kalos; this repository owns
 R conversion, result formatting and R test qualification.
 

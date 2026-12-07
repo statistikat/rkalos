@@ -1,12 +1,12 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  select<-getFromNamespace('native_x11_msr_select','rkalos')
-  pilot<-getFromNamespace('native_x11_msr_pilot','rkalos')
-  policy<-getFromNamespace('native_x11_msr_policy','rkalos')
-  resolve<-getFromNamespace('native_x11_msr_resolve','rkalos')
-  plan<-getFromNamespace('native_x11_seasonal_plan','rkalos')
-  process<-getFromNamespace('native_x11_seasonal_process','rkalos')
-  table<-getFromNamespace('native_x11_msr_table','rkalos')
+  select<-rkalos::x11_msr_select
+  pilot<-rkalos::x11_msr_pilot
+  policy<-rkalos::x11_msr_policy
+  resolve<-rkalos::x11_msr_resolve
+  plan<-rkalos::x11_seasonal_plan
+  process<-rkalos::x11_seasonal_process
+  table<-rkalos::x11_msr_table
   raw<-getFromNamespace('.native_x11_msr_select','rkalos')
   source_fixture('fixtures/native/x11-msr-cases.R',local=TRUE)
   source_fixture('fixtures/native/x11-msr-selection-cases.R',local=TRUE)

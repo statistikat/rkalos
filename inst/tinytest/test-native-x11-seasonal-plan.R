@@ -1,8 +1,8 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  plan<-getFromNamespace('native_x11_seasonal_plan','rkalos')
+  plan<-rkalos::x11_seasonal_plan
   raw<-getFromNamespace('.native_x11_seasonal_plan','rkalos')
-  process<-getFromNamespace('native_x11_seasonal_process','rkalos')
+  process<-rkalos::x11_seasonal_process
   source_fixture('fixtures/native/x11-seasonal-plan-cases.R',local=TRUE)
   frozen<-read.csv('fixtures/native/x11-seasonal-plan/plans.csv',stringsAsFactors=FALSE)
   targets<-split(frozen,frozen$case)

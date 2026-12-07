@@ -1,7 +1,7 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace("native_arma_objective_setup","rkalos")
-  information <- getFromNamespace("native_arma_information","rkalos")
+  setup <- rkalos::arma_objective_setup
+  information <- rkalos::arma_information
   source_fixture("fixtures/native/arma-fit-cases.R",local=TRUE)
   cases <- arma_fit_cases()
   recorded <- dget("fixtures/native/tramo-legacy-states.R")

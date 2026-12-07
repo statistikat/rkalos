@@ -1,8 +1,8 @@
 # Regression expectations come from dense Gaussian integration and base R QR,
 # never from a native transition, gain, innovation or coefficient estimate.
 local({
-  evaluate <- getFromNamespace("native_regression_likelihood", "rkalos")
-  fixed_likelihood <- getFromNamespace("native_fixed_likelihood", "rkalos")
+  evaluate <- rkalos::regression_likelihood
+  fixed_likelihood <- rkalos::fixed_likelihood
   core <- getFromNamespace(".native_regression_likelihood", "rkalos")
 
   gaussian_regression <- function(y, x, fixed = rep(NA_real_, ncol(x)),

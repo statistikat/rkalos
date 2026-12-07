@@ -1,8 +1,8 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace("native_arma_objective_setup","rkalos")
-  residuals <- getFromNamespace("native_arma_residuals","rkalos")
-  optimize <- getFromNamespace("native_arma_optimize","rkalos")
+  setup <- rkalos::arma_objective_setup
+  residuals <- rkalos::arma_residuals
+  optimize <- rkalos::arma_optimize
   source_fixture("fixtures/native/arma-fit-cases.R",local=TRUE)
   source_fixture("fixtures/native/arma-residual-oracle.R",local=TRUE)
   source_fixture("fixtures/native/legacy-residual-cases.R",local=TRUE)

@@ -469,3 +469,20 @@ local({
   expect_true(abs(fit$diagnostics$td.ftest.i$value - 1.7872141165946491) <=
                 1e-12 * (1 + 1.7872141165946491), info = 'zero-composition td-i F tuple')
 })
+
+# Optional diagnostics must ignore tables from a different domain, including
+# plausible-looking values at the wrong dates after deserialization.
+slice_td <- getFromNamespace(".x13_td_components", "rkalos")
+observed <- ts(1:24, start = c(2020, 1), frequency = 12)
+fit <- list(finalSA = observed, results = list(d11 = observed, d13 = observed))
+for (bad in list(NULL, as.numeric(observed), ts(1:24, frequency = 4),
+                 ts(1:24, start = c(2020, 2), frequency = 12),
+                 ts(1:24, start = c(2019, 12), frequency = 12))) {
+  malformed <- fit
+  malformed$results$d13 <- bad
+  expect_identical(slice_td(malformed), NULL)
+}
+fit$effective_backcast <- 1.5
+expect_identical(slice_td(fit), NULL)
+fit$finalSA <- as.numeric(observed)
+expect_identical(slice_td(fit), NULL)

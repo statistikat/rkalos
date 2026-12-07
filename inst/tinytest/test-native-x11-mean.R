@@ -1,6 +1,6 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  filter <- getFromNamespace('native_x11_filter','rkalos')
+  filter <- rkalos::x11_filter
   raw <- getFromNamespace('.native_x11_mean_filter','rkalos')
   source_fixture('fixtures/native/x11-symmetric-cases.R',local=TRUE)
   source_fixture('fixtures/native/x11-mean-cases.R',local=TRUE)

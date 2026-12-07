@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
   source_fixture(system.file("tinytest/fixtures/native/arma-fit-cases.R", package = "rkalos"), local = TRUE)
-  setup <- getFromNamespace("native_arma_objective_setup", "rkalos")
-  optimize <- getFromNamespace("native_arma_optimize", "rkalos")
-  evaluate <- getFromNamespace("native_arma_objective", "rkalos")
+  setup <- rkalos::arma_objective_setup
+  optimize <- rkalos::arma_optimize
+  evaluate <- rkalos::arma_objective
   control <- list(max_iterations = 200L, max_evaluations = 4000L)
   cases <- arma_fit_cases()
   expect_equal(length(cases), 64L)

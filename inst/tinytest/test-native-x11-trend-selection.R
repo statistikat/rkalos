@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  select<-getFromNamespace('native_x11_trend_select','rkalos')
-  policy<-getFromNamespace('native_x11_trend_policy','rkalos')
+  select<-rkalos::x11_trend_select
+  policy<-rkalos::x11_trend_policy
   raw<-getFromNamespace('.native_x11_trend_select','rkalos')
-  endpoint<-getFromNamespace('native_x11_musgrave_spec','rkalos')
+  endpoint<-rkalos::x11_musgrave_spec
   source_fixture('fixtures/native/x11-symmetric-cases.R',local=TRUE)
   source_fixture('fixtures/native/x11-musgrave-cases.R',local=TRUE)
   source_fixture('fixtures/native/x11-trend-selection-cases.R',local=TRUE)

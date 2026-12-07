@@ -1,10 +1,10 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace('native_arma_objective_setup','rkalos')
-  optimize <- getFromNamespace('native_arma_optimize','rkalos')
-  forecast <- getFromNamespace('native_arma_forecasts','rkalos')
-  objective <- getFromNamespace('native_arma_objective','rkalos')
-  interpolation <- getFromNamespace('native_interpolation_information','rkalos')
+  setup <- rkalos::arma_objective_setup
+  optimize <- rkalos::arma_optimize
+  forecast <- rkalos::arma_forecasts
+  objective <- rkalos::arma_objective
+  interpolation <- rkalos::interpolation_information
   source_fixture('fixtures/native/arma-fit-cases.R',local=TRUE)
   source_fixture('fixtures/native/interpolation-oracle.R',local=TRUE)
   source_fixture('fixtures/native/forecast-oracle.R',local=TRUE)

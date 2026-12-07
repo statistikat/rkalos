@@ -578,6 +578,19 @@ local({
       cancel=0.1,precision=1e-7,models_count=5L,max_p=2L,max_q=2L,max_bp=1L,max_bq=1L,
       balanced=FALSE,mixed=TRUE,accept_white_noise=FALSE,eps=1e-7)),'whole number',
       info='automodel integer validation')
+    expect_error(fit_case('quick', transform=NULL), 'aicc is required')
+    off_grid <- ts(1:96, start=2000 + 1/24, frequency=12)
+    expect_error(fit_case('quick', series=off_grid), 'start on an exact calendar period')
+    expect_error(fit_case('quick', transform=0), 'named list of module options')
+    expect_error(fit_case('quick', transform=list(0)), 'entries must be named')
+    expect_error(fit_case('quick', transform=list(aicc=NA_real_)), 'single non-NA value')
+    expect_error(fit_case('quick', transform=list(aicc=Inf)), 'must be a number')
+    expect_error(fit_case('quick', transform=list(aicc=0, extra=0)), 'extra')
+    expect_error(fit_case('quick', span=c(5L, 3L)), 'length-2 integer vector')
+    expect_error(fit_case('quick', outliers=list(used=TRUE, types=1, max_round=1L,
+      max_outliers=2L, tcrate=0.7)), 'types must be a character vector')
+    expect_error(fit_case('quick', outliers=list(used=1, max_round=1L,
+      max_outliers=2L, tcrate=0.7)), 'used must be TRUE or FALSE')
     expect_error(fit_case('quick',backcast=1.5),'whole number')
     expect_error(fit_case('quick',first_year=Inf),'whole number')
     expect_error(fit_case('quick',series=matrix(1:96, ncol=2)),'univariate')

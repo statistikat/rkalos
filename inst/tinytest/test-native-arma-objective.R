@@ -1,10 +1,10 @@
 local({
-  mapping <- getFromNamespace("native_arma_parameter_map", "rkalos")
-  decode <- getFromNamespace("native_arma_decode", "rkalos")
+  mapping <- rkalos::arma_parameter_map
+  decode <- rkalos::arma_decode
   check <- getFromNamespace(".native_arma_admissibility", "rkalos")
-  setup <- getFromNamespace("native_arma_objective_setup", "rkalos")
-  evaluate <- getFromNamespace("native_arma_objective", "rkalos")
-  regression <- getFromNamespace("native_regression_likelihood", "rkalos")
+  setup <- rkalos::arma_objective_setup
+  evaluate <- rkalos::arma_objective
+  regression <- rkalos::regression_likelihood
   raw <- getFromNamespace(".native_arma_objective", "rkalos")
   margin <- 1e-8
 

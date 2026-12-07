@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  initial<-getFromNamespace('native_x11_initial_additive','rkalos')
+  initial<-rkalos::x11_initial_additive
   raw<-getFromNamespace('.native_x11_initial_additive','rkalos')
-  process<-getFromNamespace('native_x11_seasonal_process','rkalos')
-  normalize<-getFromNamespace('native_x11_seasonal_normalize','rkalos')
+  process<-rkalos::x11_seasonal_process
+  normalize<-rkalos::x11_seasonal_normalize
   for(file in c('x11-seasonal-cases.R','x11-seasonal15-cases.R','x11-seasonal-processing-cases.R',
     'x11-normalization-cases.R','x11-initial-cases.R'))source_fixture(file.path('fixtures/native',file),local=TRUE)
   points<-read.csv('fixtures/native/x11-initial/points.csv');targets<-split(points,points$case)

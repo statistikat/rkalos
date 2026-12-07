@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  parameter_map <- getFromNamespace("native_arma_parameter_map", "rkalos")
-  identify <- getFromNamespace("native_arma_identification", "rkalos")
-  setup <- getFromNamespace("native_arma_objective_setup", "rkalos")
-  optimize <- getFromNamespace("native_arma_optimize", "rkalos")
+  parameter_map <- rkalos::arma_parameter_map
+  identify <- rkalos::arma_identification
+  setup <- rkalos::arma_objective_setup
+  optimize <- rkalos::arma_optimize
   fixture <- system.file("tinytest/fixtures/native/arma-fit-cases.R", package = "rkalos")
   source_fixture(fixture, local = TRUE)
   for (period in c(4L, 12L)) for (a in c(-.6, 0, .4)) for (difference in c(0, 1e-6, .2)) {

@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace("native_arma_objective_setup","rkalos")
-  optimize <- getFromNamespace("native_arma_optimize","rkalos")
-  information <- getFromNamespace("native_arma_information","rkalos")
-  regression <- getFromNamespace("native_regression_information","rkalos")
+  setup <- rkalos::arma_objective_setup
+  optimize <- rkalos::arma_optimize
+  information <- rkalos::arma_information
+  regression <- rkalos::regression_information
   joint <- function(objective,coordinates=objective$parameters$initial_coordinates,...) {
     regression(objective,coordinates,method="joint_profile_ml",...)
   }

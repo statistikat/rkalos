@@ -1,8 +1,8 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  process<-getFromNamespace('native_x11_seasonal_process','rkalos')
+  process<-rkalos::x11_seasonal_process
   raw<-getFromNamespace('.native_x11_seasonal_process','rkalos')
-  explicit<-getFromNamespace('native_x11_filter','rkalos')
+  explicit<-rkalos::x11_filter
   for(name in c('x11-symmetric-cases.R','x11-seasonal-cases.R','x11-seasonal15-cases.R','x11-seasonal-processing-cases.R'))
     source_fixture(file.path('fixtures/native',name),local=TRUE)
   w<-read.csv('fixtures/native/x11-seasonal-processing/weights.csv',stringsAsFactors=FALSE)
