@@ -1,7 +1,7 @@
 # Transformation and regular-domain contracts are independent of Java.
 transform <- getFromNamespace(".native_transform", "rkalos")
 inverse <- getFromNamespace(".native_inverse_transform", "rkalos")
-prepare <- getFromNamespace("native_prepare_inputs", "rkalos")
+prepare <- rkalos::prepare_inputs
 
 original <- c(1, exp(1), NA_real_, 100, NaN, .Machine$double.xmin)
 logged <- transform(original, "log")

@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace("native_arma_objective_setup", "rkalos")
-  optimize_native <- getFromNamespace("native_arma_optimize", "rkalos")
-  information <- getFromNamespace("native_arma_information", "rkalos")
-  parameter_map <- getFromNamespace("native_arma_parameter_map", "rkalos")
+  setup <- rkalos::arma_objective_setup
+  optimize_native <- rkalos::arma_optimize
+  information <- rkalos::arma_information
+  parameter_map <- rkalos::arma_parameter_map
   source_fixture("fixtures/native/arma-fit-cases.R", local=TRUE)
   cases <- arma_fit_cases()
   # Independent dense Gaussian integration, not native innovations, supplies

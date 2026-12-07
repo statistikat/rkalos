@@ -1,8 +1,8 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  spec <- getFromNamespace('native_x11_musgrave_spec','rkalos')
-  symmetric <- getFromNamespace('native_x11_filter_spec','rkalos')
-  filter <- getFromNamespace('native_x11_filter','rkalos')
+  spec <- rkalos::x11_musgrave_spec
+  symmetric <- rkalos::x11_filter_spec
+  filter <- rkalos::x11_filter
   raw <- getFromNamespace('.native_x11_musgrave_filter','rkalos')
   raw_spec <- getFromNamespace('.native_x11_musgrave_spec','rkalos')
   source_fixture('fixtures/native/x11-symmetric-cases.R',local=TRUE)

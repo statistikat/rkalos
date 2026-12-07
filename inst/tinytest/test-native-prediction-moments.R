@@ -1,8 +1,8 @@
 local({
-  moments <- getFromNamespace('native_prediction_moments','rkalos')
-  setup <- getFromNamespace('native_arma_objective_setup','rkalos')
-  interpolate <- getFromNamespace('native_interpolation_information','rkalos')
-  forecast <- getFromNamespace('native_arma_forecasts','rkalos')
+  moments <- rkalos::prediction_moments
+  setup <- rkalos::arma_objective_setup
+  interpolate <- rkalos::interpolation_information
+  forecast <- rkalos::arma_forecasts
   m <- c(1,2,-.3);V <- matrix(c(.2,-.05,.03,-.05,.3,-.01,.03,-.01,.1),3)
   dimnames(V) <- rep(list(c('a','b','c')),2)
   for(transform in c('none','log')) {

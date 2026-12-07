@@ -1,9 +1,9 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  setup <- getFromNamespace("native_arma_objective_setup","rkalos")
-  optimize <- getFromNamespace("native_arma_optimize","rkalos")
-  information <- getFromNamespace("native_arma_forecasts","rkalos")
-  arma_information <- getFromNamespace("native_arma_information","rkalos")
+  setup <- rkalos::arma_objective_setup
+  optimize <- rkalos::arma_optimize
+  information <- rkalos::arma_forecasts
+  arma_information <- rkalos::arma_information
   propagated <- function(context,coordinates=context$parameters$initial_coordinates,...)
     information(context,coordinates,method="delta_profile_ml",...)
   source_fixture("fixtures/native/arma-fit-cases.R",local=TRUE)

@@ -1,6 +1,6 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  table<-getFromNamespace('native_x11_msr_table','rkalos');raw<-getFromNamespace('.native_x11_msr_table','rkalos')
+  table<-rkalos::x11_msr_table;raw<-getFromNamespace('.native_x11_msr_table','rkalos')
   source_fixture('fixtures/native/x11-msr-cases.R',local=TRUE)
   targets<-split(read.csv('fixtures/native/x11-msr/tables.csv'),read.csv('fixtures/native/x11-msr/tables.csv')$case)
   close<-function(a,b,label) {

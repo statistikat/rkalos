@@ -1,7 +1,7 @@
 local({
-  setup <- getFromNamespace("native_arma_objective_setup", "rkalos")
-  optimize_native <- getFromNamespace("native_arma_optimize", "rkalos")
-  evaluate <- getFromNamespace("native_arma_objective", "rkalos")
+  setup <- rkalos::arma_objective_setup
+  optimize_native <- rkalos::arma_optimize
+  evaluate <- rkalos::arma_objective
   old_seed <- if (exists(".Random.seed", .GlobalEnv)) get(".Random.seed", .GlobalEnv) else NULL
   on.exit(if (is.null(old_seed)) {
     if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir=.GlobalEnv)

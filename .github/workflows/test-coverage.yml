@@ -9,6 +9,7 @@ jobs:
       JAVA_HOME: __KALOS_NO_JAVA__
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
+      CTEST_PARALLEL_LEVEL: '2'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -17,17 +18,23 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
-      - name: Fetch the locked OpenBLAS recipe
+      - name: Read the vendored core revision
+        id: core
+        run: python -c 'import json; print("revision=" + json.load(open("core.lock.json"))["commit"])' >> "$GITHUB_OUTPUT"
+      - name: Fetch the matching native tests and OpenBLAS recipe
         uses: actions/checkout@v5
         with:
           repository: statistikat/kalos
-          ref: 3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.revision }}
           path: .kalos-provider
       - name: Build the pinned LP64 provider
         shell: bash
         run: |
           sudo apt-get update && sudo apt-get install -y gfortran
-          python .kalos-provider/tools/build-openblas.py --prefix "$RUNNER_TEMP/openblas" --jobs 2
+          mv .kalos-provider "$RUNNER_TEMP/kalos"
+          echo "KALOS_SOURCE=$RUNNER_TEMP/kalos" >> "$GITHUB_ENV"
+          python "$RUNNER_TEMP/kalos/tools/build-openblas.py" --prefix "$RUNNER_TEMP/openblas" --jobs 2
           echo "KALOS_OPENBLAS_ROOT=$RUNNER_TEMP/openblas" >> "$GITHUB_ENV"
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
@@ -42,7 +49,7 @@ jobs:
       - name: Measure test coverage
         shell: Rscript {0}
         run: |
-          coverage <- covr::package_coverage(type = "tests", quiet = FALSE)
+          source("tools/coverage/package-coverage.R")
           stopifnot(length(coverage) > 0L)
           covr::to_cobertura(coverage, filename = file.path(Sys.getenv("RUNNER_TEMP"), "coverage.xml"))
           cat(sprintf("rkalos test coverage **%.2f%%**\n", covr::percent_coverage(coverage)),

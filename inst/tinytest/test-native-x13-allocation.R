@@ -111,3 +111,24 @@ local({
   expect_true('x13_deterministic_allocation' %in% caps()$primitives)
   expect_true(!caps()$fit)
 })
+
+preadjust <- getFromNamespace("native_x13_preadjust", "rkalos")
+restore <- getFromNamespace("native_x13_restore", "rkalos")
+series <- datasets::AirPassengers
+expect_error(preadjust(series, variables = 1), "list of variable specifications")
+undated <- matrix(as.character(as.numeric(series)), ncol = 1)
+allocated <- preadjust(undated, frequency = 12L, start_period = 1L)
+expect_identical(as.numeric(allocated$tables$a1), as.numeric(series))
+# With no deterministic variables, restoring an additive decomposition is
+# independent of how the numeric columns were supplied.
+tables <- list(d10 = rep(1, length(series)), d11 = as.numeric(series) - 1,
+               d12 = as.numeric(series) - 3, d13 = rep(2, length(series)),
+               c17 = rep(1, length(series)))
+numeric_fit <- do.call(restore, c(list(allocated), tables))
+columns <- lapply(tables, function(x) matrix(as.character(x), ncol = 1))
+column_fit <- do.call(restore, c(list(allocated), columns))
+expect_identical(column_fit$status, "available")
+expect_identical(column_fit$tables, numeric_fit$tables)
+expect_error(restore(list()), "requires a preadjustment result")
+allocated$tables$a1 <- as.numeric(allocated$tables$a1)
+expect_error(restore(allocated), "tables carry no calendar")
