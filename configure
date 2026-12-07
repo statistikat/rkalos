@@ -148,12 +148,15 @@ PKG_CPPFLAGS = $capi_cppflags
 PKG_CXXFLAGS = -ffp-contract=off $compile_omp
 PKG_LIBS = $link_omp $capi_link $local_bind
 EOF
-    (cd "$probe_dir" && rm -f "capi$extension" capi.o provider-omp provider-dylib &&
-        "$r_command" CMD SHLIB -o "capi$extension" capi.cpp &&
-        "$r_command" --vanilla --slave -e '
-            omp <- file.path(R.home("lib"), "libomp.dylib")
-            if (Sys.info()[["sysname"]] == "Darwin" && file.exists(omp)) dyn.load(omp)
-            dyn.load(paste0("capi", .Platform$dynlib.ext)); stopifnot(.C("rkalos_capi_probe", integer(1))[[1]] == 1L)') >> config.log 2>&1
+    # Keep the R invocation on one line for the Windows R.exe frontend.
+    # Only the Darwin probe preloads R's copy of the OpenMP runtime.
+    capi_test='dyn.load(paste0("capi", .Platform$dynlib.ext)); stopifnot(.C("rkalos_capi_probe", integer(1))[[1]] == 1L)'
+    if test "$platform" = Darwin; then
+        capi_test='omp <- file.path(R.home("lib"), "libomp.dylib"); if (file.exists(omp)) dyn.load(omp); '"$capi_test"
+    fi
+    (cd "$probe_dir" && rm -f provider-omp provider-dylib &&
+        "$r_command" CMD SHLIB --preclean -o "capi$extension" capi.cpp &&
+        "$r_command" --vanilla --slave -e "$capi_test") >> config.log 2>&1
 }
 
 probe_openblas() {
@@ -255,6 +258,7 @@ find_openblas() {
 }
 
 if ! find_openblas; then
+    tail -n 40 config.log >&2
     echo 'rkalos: the OpenBLAS C API (cblas.h/lapacke.h with a linkable' \
          'CBLAS/LAPACKE) required by the vendored core provider is not' \
          'available to this compiler. Install it, or point KALOS_OPENBLAS_ROOT' \
