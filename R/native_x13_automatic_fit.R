@@ -81,6 +81,17 @@ native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,reg
     backcast=0,forecast=0,frequency=NULL,start_period=NULL,first_year=NULL,
     calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE,td_clustering=0,
     td = NULL, user = NULL, td_test = "None", control = list()) {
+  native_x13_fit_automatic_product(series, transform, automodel, outliers, ami, regression, sigma,
+  lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast, frequency, start_period,
+  first_year, calendar, easter, trading_days, user_variables, td_clustering, td, user, td_test,
+  control)
+}
+
+native_x13_fit_automatic_product <- function(series,transform,automodel,outliers,ami,regression,
+    sigma=NULL,lower_sigma=1.5,upper_sigma=2.5,msr_policy="jdplus",mode="additive",
+    backcast=0,forecast=0,frequency=NULL,start_period=NULL,first_year=NULL,
+    calendar=FALSE,easter=FALSE,trading_days=FALSE,user_variables=FALSE,td_clustering=0,
+    td = NULL, user = NULL, td_test = "None", control = list(), defer = FALSE) {
   # The rsa-template module blocks; every listed entry is required (the
   # decoder hands the module state as request data — nothing is promoted).
   tr<-.auto_module(transform,"transform",list(aicc="num"))
@@ -165,15 +176,18 @@ native_x13_fit_automatic <- function(series,transform,automodel,outliers,ami,reg
     ou$tcrate,mi$precision,mi$mean_precision,mi$va,mi$reduce_va,mi$ljung_box_limit,
     mi$check_mu,mi$accept_airline,mi$ur_limit,rg$mean_test_initial,rg$mean_test_final,
     rg$tsig,calendar,easter,trading_days,user_variables,td_clustering,seasonal,sigma,lower_sigma,
-    upper_sigma,msr_policy,mode,as.integer(backcast),as.integer(forecast))
-  result$sigma_provenance<-provenance
-  result <- date_estimated_x13_result(result, series, start, f)
-  if (length(result$residuals$tsres)) { # the estimated route's dating convention (native_x13_estimated_fit.R)
-    first <- as.double(start[1L]) * f + start[2L] - 1L + result$model$d + f * result$model$bd
-    result$residuals$tsres <- stats::ts(result$residuals$tsres,
-      start = c(first %/% f, first %% f + 1), frequency = f)
+    upper_sigma,msr_policy,mode,as.integer(backcast),as.integer(forecast), defer = defer)
+  finish <- function(result) {
+    result$sigma_provenance<-provenance
+    result <- date_estimated_x13_result(result, series, start, f)
+    if (length(result$residuals$tsres)) { # the estimated route's dating convention (native_x13_estimated_fit.R)
+      first <- as.double(start[1L]) * f + start[2L] - 1L + result$model$d + f * result$model$bd
+      result$residuals$tsres <- stats::ts(result$residuals$tsres,
+        start = c(first %/% f, first %% f + 1), frequency = f)
+    }
+    structure(result, class = "persephone_native_x13_automatic_fit")
   }
-  structure(result, class = "persephone_native_x13_automatic_fit")
+  if (defer) list(task = result, finish = finish) else finish(result)
 }
 
 date_estimated_x13_result <- function(result, series, start, f) {

@@ -59,6 +59,11 @@
 #' head(fit$finalSA)
 native_x13_estimated_fit <- function(series, template = "RSA0",
     td = NULL, user = NULL, td_test = "None", control = list()) {
+  native_x13_estimated_fit_product(series, template, td, user, td_test, control)
+}
+
+native_x13_estimated_fit_product <- function(series, template = "RSA0",
+    td = NULL, user = NULL, td_test = "None", control = list(), defer = FALSE) {
   templates <- c(RSA0 = "RSA0", RSA1 = "RSA1", RSA2C = "RSA2c")
   if (!is.character(template) || length(template) != 1L || !is.null(dim(template)) ||
       is.na(template) || !toupper(template) %in% names(templates))
@@ -73,13 +78,16 @@ native_x13_estimated_fit <- function(series, template = "RSA0",
     stock <- function(y, template, external_td) native_x13_estimated_fit(y, template)
     return(native_external_fit(series, spec, "x13", td, user, td_test, control, stock))
   }
-  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency)
-  fit$sigma_provenance <- "stock_template"
-  fit <- date_estimated_x13_result(fit, series, domain$start, domain$frequency)
-  if (length(fit$residuals$tsres)) {
-    first <- domain$start_ordinal + fit$model$d + domain$frequency * fit$model$bd
-    fit$residuals$tsres <- stats::ts(fit$residuals$tsres,
-      start = c(first %/% domain$frequency, first %% domain$frequency + 1), frequency = domain$frequency)
+  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency, defer = defer)
+  finish <- function(fit) {
+    fit$sigma_provenance <- "stock_template"
+    fit <- date_estimated_x13_result(fit, series, domain$start, domain$frequency)
+    if (length(fit$residuals$tsres)) {
+      first <- domain$start_ordinal + fit$model$d + domain$frequency * fit$model$bd
+      fit$residuals$tsres <- stats::ts(fit$residuals$tsres,
+        start = c(first %/% domain$frequency, first %% domain$frequency + 1), frequency = domain$frequency)
+    }
+    structure(fit, class = c("native_x13_estimated_fit", "list"))
   }
-  structure(fit, class = c("native_x13_estimated_fit", "list"))
+  if (defer) list(task = fit, finish = finish) else finish(fit)
 }

@@ -146,6 +146,11 @@
 #'   \code{td.ftest.i} in \code{diagnostics} when they can be computed.
 #'
 #'   Automatic fits also report the model, decisions, and residuals.
+#'   For stock trading-day and Easter selection, each applicable \code{chain}
+#'   entry includes \code{calendar_scores} with candidate, AICc and selected
+#'   columns for that stage, including the no-effect candidate. A tested external
+#'   trading-day block supplies \code{external_td_selection} with its selection
+#'   and AICc gain from retaining the block at the estimated covariance.
 #'   For a requested extension, \code{preadjustment$tables$a1a} and
 #'   \code{a1b} are forecasts and backcasts of the original series.
 #'   \code{finals$tables} holds dated extensions of the adjusted series
