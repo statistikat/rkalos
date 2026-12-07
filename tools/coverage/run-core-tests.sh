@@ -3,6 +3,11 @@
 set -eu
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
+# R can prepend system libraries to the loader path. Use the same LAPACKE
+# provider for the standalone test processes that CMake selected at link time.
+if [[ $(uname -s) == Linux ]]; then
+  export LD_LIBRARY_PATH="$KALOS_OPENBLAS_ROOT/lib:$KALOS_OPENBLAS_ROOT/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 cmake -S "$RKALOS_SOURCE/tools/coverage" -B "$build" \
   -DKALOS_SOURCE="$KALOS_SOURCE" -DRKALOS_SOURCE="$RKALOS_SOURCE" \
   -DOpenBLAS_ROOT="$KALOS_OPENBLAS_ROOT" -DCMAKE_BUILD_TYPE=Release
