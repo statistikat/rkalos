@@ -7,7 +7,8 @@ coverage <- withCallingHandlers(
     type = "tests", quiet = FALSE,
     code = c(
       'script <- file.path(Sys.getenv("RKALOS_SOURCE"), "tools/coverage/run-core-tests.sh")',
-      'stopifnot(system2("bash", shQuote(script)) == 0L)'
+      'openmp <- if (rkalos::core_version()$parallel$compiled) "ON" else "OFF"',
+      'stopifnot(system2("bash", c(shQuote(script), openmp)) == 0L)'
     )
   ),
   error = function(err) {
