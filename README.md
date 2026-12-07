@@ -110,9 +110,21 @@ OpenBLAS 0.3.34 build used for qualification. For a custom layout, set
 and linker flags, including dependencies. These flags take precedence over
 the root. Both overrides take precedence over discovery.
 
-C++17 and Rcpp are required. Configure probes optional OpenMP with R's actual
-compiler; failed probes select serial execution. `KALOS_NUM_THREADS` takes
-precedence over the legacy `PERSEPHONE_NUM_THREADS` alias. The automatic X-13 fit temporarily sets the process-wide OpenBLAS thread count to one and restores its previous value on return.
+C++17 and Rcpp are required. Configure checks the actual compiler and
+OpenMP runtime with the batch scheduler's dynamic loop. A failed check
+selects serial Kalos execution. On macOS, a shared OpenBLAS must coexist
+with R's OpenMP runtime. If it would load a second runtime, configure
+tests the archive from the same installation against R's runtime. An
+explicit `KALOS_OPENBLAS_LINK` stays authoritative. For an incompatible
+provider, point `KALOS_OPENBLAS_ROOT` at the single-threaded build from
+Kalos's `tools/build-openblas.py`.
+
+On arm64 CRAN R 4.5, GCC 16 and Homebrew OpenBLAS 0.3.34 passed the
+six-worker batch check with R's runtime. LLVM 23 requires a newer OpenMP
+dispatch ABI and selects serial execution with this R runtime.
+`KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
+Automatic X-13 and native batch fits temporarily use one OpenBLAS thread
+and restore the previous count on return.
 
 ## Core synchronization
 

@@ -2,6 +2,12 @@
 
 ## Development version
 
+Version 0.1.0.9061 adds `fit_batch()` for independent X-13 and TRAMO-SEATS
+requests. Automatic X-13 fits expose the candidate calendar scores and
+selected calendar terms. `native_x13_structure()` extracts the selected
+stock X-13 model structure and `native_x13_refresh()` re-estimates it on a
+revised or extended monthly or quarterly series.
+
 Version 0.1.0.9060 adds quarterly residual trading-day F-tests for X-13
 and TRAMO-SEATS. The test counts weekdays over each full quarter and uses
 the same six contrasts and nonseasonal MA error model as the monthly test.

@@ -70,6 +70,11 @@
 #' head(fit$finalSA)
 native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, backcast = 0L,
     td = NULL, user = NULL, td_test = "None", control = list()) {
+  native_tramoseats_fit_product(series, template, forecast, backcast, td, user, td_test, control)
+}
+
+native_tramoseats_fit_product <- function(series, template = "RSA0", forecast = -2L, backcast = 0L,
+    td = NULL, user = NULL, td_test = "None", control = list(), defer = FALSE) {
   templates <- c(RSA0 = "RSA0", TR0 = "RSA0", RSA1 = "RSA1", TR1 = "RSA1", RSA3 = "RSA3", TR3 = "RSA3",
                  RSA2 = "RSA2", TR2 = "RSA2", RSA4 = "RSA4", TR4 = "RSA4", RSA5 = "RSA5", TR5 = "RSA5",
                  RSAFULL = "RSAfull", TRFULL = "RSAfull")
@@ -88,43 +93,48 @@ native_tramoseats_fit <- function(series, template = "RSA0", forecast = -2L, bac
     stock <- function(y, template, external_td) native_tramoseats_fit(y, template, forecast, backcast)
     return(native_external_fit(series, spec, "tramoseats", td, user, td_test, control, stock))
   }
+  common <- list(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L])
   if (template %in% c("RSA2", "RSA4", "RSA5")) {
-    result <- .native_tramoseats_tested_calendar(as.numeric(series), domain$start[1L], domain$start[2L],
-                                                months[1L], months[2L], sub("RSA", "TR", template), domain$frequency)
-    result <- format_tramo_preprocessing(result, series, domain)
-  } else if (template != "RSA0") {
-    fit <- switch(template, RSA1 = .native_tramoseats_rsa1, RSA3 = .native_tramoseats_rsa3, RSAfull = .native_tramoseats_rsafull)
-    result <- fit(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L], domain$frequency)
-    result <- format_tramo_preprocessing(result, series, domain)
+    kernel <- .native_tramoseats_tested_calendar
+    common <- c(common, list(sub("RSA", "TR", template)))
   } else {
-    result <- .native_tramoseats_rsa0(as.numeric(series), domain$start[1L], domain$start[2L], months[1L], months[2L], domain$frequency)
-    result$residuals$tsres <- stats::ts(result$residuals$tsres, start = result$residuals$start,
-                                       frequency = domain$frequency)
-    result$residuals$start <- NULL
+    kernel <- switch(template, RSA0 = .native_tramoseats_rsa0, RSA1 = .native_tramoseats_rsa1,
+                     RSA3 = .native_tramoseats_rsa3, RSAfull = .native_tramoseats_rsafull)
   }
-  result <- seats_date_components(result, domain$frequency, c("initial", "final", "merged"))
-  first <- domain$start_ordinal + length(series)
-  future_start <- c(first %/% domain$frequency, first %% domain$frequency + 1)
-  for (name in c("series_forecast_stdev", "calendar_effect_forecast")) {
-    if (length(result[[name]]))
-      result[[name]] <- stats::ts(result[[name]], start = future_start, frequency = domain$frequency)
-  }
-  if (length(result$calendar_effect)) attributes(result$calendar_effect) <- list(tsp = stats::tsp(series), class = "ts")
-  result$template <- template
-  result$method <- "tramoseats"
-  result$mode <- if (isTRUE(result$model$log)) "multiplicative" else "additive"
-  result$series <- series
-  if (identical(result$status, "ok")) {
-    components <- c(finalSA = "SeasonallyAdjusted", finalTrend = "Trend",
-               finalIrregular = "Irregular", finalSeasonal = "Seasonal")
-    observed <- result$merged[result$merged$information == "Value", , drop = FALSE]
-    for (key in names(components)) {
-      value <- observed$values[[match(components[[key]], observed$component)]]
-      attributes(value) <- list(tsp = stats::tsp(series), class = "ts")
-      result[[key]] <- value
+  result <- do.call(kernel, c(common, list(frequency = domain$frequency, defer = defer)))
+  finish <- function(result) {
+    if (template != "RSA0") {
+      result <- format_tramo_preprocessing(result, series, domain)
+    } else {
+      result$residuals$tsres <- stats::ts(result$residuals$tsres, start = result$residuals$start,
+                                         frequency = domain$frequency)
+      result$residuals$start <- NULL
     }
-    result$diagnostics <- .attach_seats_td_tests(result$diagnostics, result$initial, domain$frequency)
+    result <- seats_date_components(result, domain$frequency, c("initial", "final", "merged"))
+    first <- domain$start_ordinal + length(series)
+    future_start <- c(first %/% domain$frequency, first %% domain$frequency + 1)
+    for (name in c("series_forecast_stdev", "calendar_effect_forecast")) {
+      if (length(result[[name]]))
+        result[[name]] <- stats::ts(result[[name]], start = future_start, frequency = domain$frequency)
+    }
+    if (length(result$calendar_effect)) attributes(result$calendar_effect) <- list(tsp = stats::tsp(series), class = "ts")
+    result$template <- template
+    result$method <- "tramoseats"
+    result$mode <- if (isTRUE(result$model$log)) "multiplicative" else "additive"
+    result$series <- series
+    if (identical(result$status, "ok")) {
+      components <- c(finalSA = "SeasonallyAdjusted", finalTrend = "Trend",
+                 finalIrregular = "Irregular", finalSeasonal = "Seasonal")
+      observed <- result$merged[result$merged$information == "Value", , drop = FALSE]
+      for (key in names(components)) {
+        value <- observed$values[[match(components[[key]], observed$component)]]
+        attributes(value) <- list(tsp = stats::tsp(series), class = "ts")
+        result[[key]] <- value
+      }
+      result$diagnostics <- .attach_seats_td_tests(result$diagnostics, result$initial, domain$frequency)
+    }
+    class(result) <- c("native_tramoseats_fit", "list")
+    result
   }
-  class(result) <- c("native_tramoseats_fit", "list")
-  result
+  if (defer) list(task = result, finish = finish) else finish(result)
 }

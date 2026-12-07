@@ -46,7 +46,7 @@ native_easter_design <- function(series, spec, method, duration) {
 # Compare the nested TD designs at the fitted SARIMA covariance. The Wald
 # quadratic is the increase in residual sum of squares when the block is
 # removed. Count the innovation variance in both AICc penalties.
-native_td_aicc_keep <- function(external, model, series) {
+native_td_aicc_selection <- function(external, model, series) {
   d <- model$d %||% model$orders[["d"]]
   bd <- model$bd %||% model$orders[["bd"]]
   n <- length(series) - d - stats::frequency(series) * bd
@@ -54,7 +54,8 @@ native_td_aicc_keep <- function(external, model, series) {
   q <- external$joint$df1
   penalty <- function(p) if (n <= p + 1L) Inf else 2 * p * n / (n - p - 1L)
   gain <- n * log1p(q * external$joint$value / (external$df + 1L))
-  isTRUE(gain > penalty(k) - penalty(k - q))
+  extra_penalty <- penalty(k) - penalty(k - q)
+  list(selected = isTRUE(gain > extra_penalty), aicc_gain = unname(gain - extra_penalty))
 }
 
 # Re-run template selection on the corrected series so transformation,
@@ -146,9 +147,11 @@ native_external_fit <- function(ts, spec, method, td, user, test, control, stock
   }
   fit <- fit_with(columns, fit)
   external <- fit$external_regression
+  td_selection <- NULL
   if (length(td_names) && !"None" %in% test) {
     drop_td <- if (method == "x13") {
-      if (native_td_aicc_keep(external, fit$model, ts)) character() else td_names
+      td_selection <- native_td_aicc_selection(external, fit$model, ts)
+      if (td_selection$selected) character() else td_names
     } else if ("Separate_T" %in% test) {
       with(external$table, name[type == "TD" & pvalue >= 0.05])
     } else if (external$joint$pvalue >= 0.05) td_names else character()
@@ -159,6 +162,7 @@ native_external_fit <- function(ts, spec, method, td, user, test, control, stock
       fit <- if (length(columns)) fit_with(columns, fit) else if (length(control)) fit_with(list(), fit) else plain_fit(ts)
     }
   }
+  if (!is.null(td_selection)) fit$external_td_selection <- td_selection
   if (is.null(fit$external_regression)) return(fit)
   if (length(easter_name)) {
     table <- fit$external_regression$table

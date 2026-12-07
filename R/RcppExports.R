@@ -97,6 +97,10 @@
     .Call(`_rkalos_native_parallel_info`)
 }
 
+.native_fit_batch <- function(requests) {
+    .Call(`_rkalos_native_fit_batch`, requests)
+}
+
 .native_prediction_moments <- function(location, covariance, transformation) {
     .Call(`_rkalos_native_prediction_moments`, location, covariance, transformation)
 }
@@ -137,24 +141,24 @@
     .Call(`_rkalos_native_seats_from_tramo`, spec, calendar, series, outliers)
 }
 
-.native_tramoseats_rsa0 <- function(series, year, month, backcast, forecast, frequency = 12L) {
-    .Call(`_rkalos_native_tramoseats_rsa0`, series, year, month, backcast, forecast, frequency)
+.native_tramoseats_rsa0 <- function(series, year, month, backcast, forecast, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_tramoseats_rsa0`, series, year, month, backcast, forecast, frequency, defer)
 }
 
-.native_tramoseats_rsa1 <- function(series, year, month, backcast, forecast, frequency = 12L) {
-    .Call(`_rkalos_native_tramoseats_rsa1`, series, year, month, backcast, forecast, frequency)
+.native_tramoseats_rsa1 <- function(series, year, month, backcast, forecast, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_tramoseats_rsa1`, series, year, month, backcast, forecast, frequency, defer)
 }
 
-.native_tramoseats_rsa3 <- function(series, year, month, backcast, forecast, frequency = 12L) {
-    .Call(`_rkalos_native_tramoseats_rsa3`, series, year, month, backcast, forecast, frequency)
+.native_tramoseats_rsa3 <- function(series, year, month, backcast, forecast, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_tramoseats_rsa3`, series, year, month, backcast, forecast, frequency, defer)
 }
 
-.native_tramoseats_rsafull <- function(series, year, month, backcast, forecast, frequency = 12L) {
-    .Call(`_rkalos_native_tramoseats_rsafull`, series, year, month, backcast, forecast, frequency)
+.native_tramoseats_rsafull <- function(series, year, month, backcast, forecast, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_tramoseats_rsafull`, series, year, month, backcast, forecast, frequency, defer)
 }
 
-.native_tramoseats_tested_calendar <- function(series, year, month, backcast, forecast, preset, frequency = 12L) {
-    .Call(`_rkalos_native_tramoseats_tested_calendar`, series, year, month, backcast, forecast, preset, frequency)
+.native_tramoseats_tested_calendar <- function(series, year, month, backcast, forecast, preset, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_tramoseats_tested_calendar`, series, year, month, backcast, forecast, preset, frequency, defer)
 }
 
 .native_stationary_likelihood <- function(values, transition, observation, noise_loading, observation_variance = NULL, mean = NULL, variance = NULL) {
@@ -305,15 +309,19 @@
     .Call(`_rkalos_native_x13_restore`, preadjustment, d10, d11, d12, d13, c17, mode)
 }
 
-.native_x13_fit_automatic <- function(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast) {
-    .Call(`_rkalos_native_x13_fit_automatic`, values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast)
+.native_x13_fit_automatic <- function(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast, defer = FALSE) {
+    .Call(`_rkalos_native_x13_fit_automatic`, values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast, defer)
 }
 
-.native_x13_estimated_fit <- function(observations, year, period, preset, frequency = 12L) {
-    .Call(`_rkalos_native_x13_estimated_fit`, observations, year, period, preset, frequency)
+.native_x13_estimated_fit <- function(observations, year, period, preset, frequency = 12L, defer = FALSE) {
+    .Call(`_rkalos_native_x13_estimated_fit`, observations, year, period, preset, frequency, defer)
 }
 
 .native_x13_fit <- function(values, variables_list, log, frequency, start_period, seasonal, trend_length, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast) {
     .Call(`_rkalos_native_x13_fit`, values, variables_list, log, frequency, start_period, seasonal, trend_length, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast)
+}
+
+.native_x13_refresh <- function(y, frequency, year, period, orders, spec, calendar, position, type, drift, x11) {
+    .Call(`_rkalos_x13_refresh`, y, frequency, year, period, orders, spec, calendar, position, type, drift, x11)
 }
 
