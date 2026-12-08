@@ -137,11 +137,55 @@ jobs:
           readelf -d rkalos.Rcheck/rkalos/libs/rkalos.so > linked-libraries.txt
           grep -F 'Shared library: [libopenblas.so' linked-libraries.txt
           grep -F 'Shared library: [liblapacke.so' linked-libraries.txt
+      - name: Build and reinstall the Ubuntu R 4.5.3 binary
+        if: matrix.r == '4.5.3'
+        working-directory: ${{ runner.temp }}
+        run: |
+          version=$(awk '$1 == "Version:" {print $2}' "$GITHUB_WORKSPACE/DESCRIPTION")
+          mkdir binary-build binary-test binary-asset
+          cd binary-build
+          R CMD INSTALL --build -l . "../rkalos_${version}.tar.gz"
+          asset="../binary-asset/rkalos_${version}_R-4.5.3_ubuntu-24.04_amd64.tar.gz"
+          mv "rkalos_${version}_R_x86_64-pc-linux-gnu.tar.gz" "$asset"
+          R CMD INSTALL -l ../binary-test "$asset"
+          cmp rkalos/libs/rkalos.so ../binary-test/rkalos/libs/rkalos.so
       - name: Verify the installed OpenBLAS fit
         shell: Rscript {0}
         run: |
-          library(rkalos, lib.loc = file.path(Sys.getenv("RUNNER_TEMP"), "rkalos.Rcheck"))
+          lib <- if ("${{ matrix.r }}" == "4.5.3") "binary-test" else "rkalos.Rcheck"
+          library(rkalos, lib.loc = file.path(Sys.getenv("RUNNER_TEMP"), lib))
+          built <- readRDS(system.file("Meta", "package.rds", package = "rkalos"))$Built
+          stopifnot(built$R == getRversion(), built$Platform == R.version$platform)
           provider <- core_version()
           stopifnot(provider$provider == "OpenBLAS", provider$blas_integer_bits == 32L)
           fit <- native_tramoseats_fit(datasets::AirPassengers)
           stopifnot(identical(fit$status, "ok"), identical(tsp(fit$finalSA), tsp(datasets::AirPassengers)))
+      - uses: actions/upload-artifact@v4
+        if: matrix.r == '4.5.3'
+        with:
+          name: rkalos-R-4.5.3-ubuntu-24.04-amd64
+          path: ${{ runner.temp }}/binary-asset/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  release-ubuntu-binary:
+    name: Publish Ubuntu binary to GitHub Releases
+    needs: [check, ubuntu-system-openblas]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: rkalos-ubuntu-binary-${{ github.ref_type == 'tag' && github.ref_name || 'v0.9.0' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rkalos-R-4.5.3-ubuntu-24.04-amd64
+          path: ${{ runner.temp }}/binary-asset
+      - name: Publish the verified binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-ubuntu-binary.sh "$RUNNER_TEMP/binary-asset"
