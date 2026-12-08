@@ -49,7 +49,10 @@ local({
     expect_true(all(is.finite(actual$sensitivity_error)) && all(actual$sensitivity_error>=0))
     expect_identical(rownames(actual$sensitivity),as.character(actual$source_rows))
     expect_identical(colnames(actual$sensitivity),names(actual$arma_coefficients))
-    target <- interpolation_arma_sensitivity(context,fit$final$parameters$coefficients)
+    # Differencing the dense reference's fitted points amplifies roundoff in
+    # the Schur complement. Use a wider fourth-order stencil for the reference.
+    target <- interpolation_arma_sensitivity(context, fit$final$parameters$coefficients,
+                                             step = 2e-3)
     expect_true(all(abs(actual$sensitivity-target$sensitivity)<2e-7*(1+abs(target$sensitivity))),info=ca$id)
     expect_equal(unname(actual$arma_increment),unname(actual$sensitivity%*%actual$arma_parameter_covariance%*%t(actual$sensitivity)),tolerance=1e-10)
     expect_equal(actual$covariance,actual$conditional_covariance+actual$arma_increment,tolerance=1e-12)
