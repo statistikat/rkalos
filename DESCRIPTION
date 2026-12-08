@@ -1,18 +1,17 @@
 Package: rkalos
 Type: Package
 Title: R Interface to the Kalos Time Series Engine
-Version: 0.1.1
-Authors@R: c(
-  person("Angelika", "Meraner", email = "angelika.meraner@statistik.gv.at", role = c("aut","cre")),
-  person("Alexander", "Kowarik", email = "alexander.kowarik@statistik.gv.at", role = c("ctb")),
-  person("Markus", "Fröhlich", email = "markus.foehlich@statistik.gv.at", role = "ctb")
-  )
-Description: Experimental R bindings to the independent Kalos C++ engine for
+Version: 0.9.0
+Authors@R: person("Alexander", "Kowarik", email = "alexander.kowarik@statistik.gv.at",
+    role = c("aut", "cre"), comment = c(ORCID = "0000-0001-8598-4130"))
+Description: R bindings to the independent Kalos C++ engine for
     fixed-order seasonal autoregressive integrated moving-average estimation,
-    inference, prediction and X-11 primitives. Bundled core sources are built
-    against the OpenBLAS C API (CBLAS/LAPACKE) provider, the numerical surface
-    the qualified Kalos core is measured on; configure fails closed when it is
-    unavailable (set KALOS_OPENBLAS_ROOT for non-standard installations).
+    inference, prediction and X-11 primitives. For the monthly series and
+    presets tested, X-13 and TRAMO/SEATS produce the same seasonally adjusted
+    values as 'JDemetra+' within documented numerical tolerances.
+    Bundled core sources are built against the OpenBLAS C API (CBLAS/LAPACKE)
+    provider used for these comparisons. Set KALOS_OPENBLAS_ROOT if the
+    required provider is installed in a non-standard location.
     Qualified monthly seasonal-adjustment routes include restricted and
     automatic X-13 fits and additive RSA0 TRAMO/SEATS fits.
 License: GPL (>= 3)
