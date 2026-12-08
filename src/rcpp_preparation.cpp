@@ -84,7 +84,7 @@ Rcpp::List native_prepare_regression(Rcpp::NumericMatrix values, Rcpp::Character
         Rcpp::as<std::vector<std::string>>(labels),Rcpp::as<std::vector<double>>(values)};
     const auto x=kalos::prepare_regression(std::move(prepared),fixed,d,seasonal_d,mean,include_mean,include_drift,
         static_cast<std::size_t>(source_first-1),interrupt());
-    const auto names=Rcpp::wrap(x.regressors.names);
+    const Rcpp::CharacterVector names = Rcpp::wrap(x.regressors.names);
     Rcpp::NumericMatrix all(static_cast<int>(x.regressors.required.length()),static_cast<int>(x.design.columns));
     Rcpp::NumericMatrix design(static_cast<int>(x.regressors.observed.length()),static_cast<int>(x.design.columns));
     std::copy(x.regressors.values.begin(),x.regressors.values.end(),all.begin());

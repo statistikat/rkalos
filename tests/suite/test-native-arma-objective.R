@@ -115,9 +115,14 @@ local({
   y <- 2 + .4*x + .35*fixed + ts(.1*sin(time*sqrt(2)), start=start(x), frequency=4)
   y[c(1, 8, 9, n)] <- NA_real_
   design <- cbind(as.numeric(x), 1)
+  expected_labels <- c("x", "fixed", "mean")
   for (kind in c("ar", "ma")) {
     s <- do.call(setup, c(list(series = y, regressors = list(x=x, fixed=fixed),
       coefficients = c(fixed=.35), include_mean=TRUE), setNames(list(NA_real_),kind)))
+    expect_identical(s$prepared$labels, expected_labels)
+    expect_identical(colnames(s$prepared$inputs$regressors), expected_labels)
+    expect_identical(colnames(s$prepared$design), expected_labels)
+    expect_identical(s$prepared$fixed, c(x=NA_real_, fixed=.35, mean=NA_real_))
     expected <- function(coef) {
       gamma <- if (kind == "ar") coef^(0:(n-1L))/(1-coef^2) else c(1+coef^2,coef,rep(0,n-2L))
       dense(as.numeric(y - .35*fixed), design, toeplitz(gamma))
