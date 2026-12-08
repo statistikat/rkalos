@@ -50,12 +50,15 @@ if [[ -n "$release" ]]; then
         fi
         gh release upload "$tag" "$archive" --clobber
         gh release edit "$tag" --draft=false
+    elif jq -e --arg name "$asset" 'any(.assets[]; .name == $name and .state == "starter")' <<<"$release" >/dev/null; then
+        # GitHub can retain an empty asset when an upload to an existing release fails.
+        gh release upload "$tag" "$archive" --clobber
     else
         gh release upload "$tag" "$archive"
     fi
 else
     gh release create "$tag" "$archive" --target "$commit" --title "rkalos $version" \
-        --notes "Ubuntu 24.04 (amd64) binary for R 4.5.3. Install Rcpp and the Ubuntu runtime packages \`libopenblas0-pthread\` and \`liblapacke\`, then run \`R CMD INSTALL $asset\`.
+        --notes "Ubuntu 24.04 (amd64) binary for R 4.5.3. Install Rcpp and the Ubuntu runtime packages \`libopenblas0-pthread\`, \`liblapacke\`, and \`libgomp1\`, then run \`R CMD INSTALL $asset\`.
 
 $marker"
 fi

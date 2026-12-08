@@ -112,7 +112,7 @@ from [GitHub Releases](https://github.com/statistikat/rkalos/releases).
 Install the runtime libraries and Rcpp, then install the downloaded binary.
 
 ```sh
-sudo apt-get install libopenblas0-pthread liblapacke
+sudo apt-get install libopenblas0-pthread liblapacke libgomp1
 Rscript -e 'if (!requireNamespace("Rcpp", quietly = TRUE)) install.packages("Rcpp", repos = "https://cloud.r-project.org")'
 R CMD INSTALL rkalos_0.9.0_R-4.5.3_ubuntu-24.04_amd64.tar.gz
 ```
