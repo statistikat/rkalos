@@ -1797,7 +1797,7 @@ numeric outputs (20 WK fits and four fixed X-13 modes, tolerance
 RSAfull, **2,130/2,130** RSA3, **990/990** RSA1, **498/498** RSA0
 and the Java-free native smoke. The previous M5 version `0.1.0.9021`
 passed its full serial suite, **308,774/308,774** in 64 files.
-[Combined SI product tests](inst/tinytest/test-native-combined-seasonality.R)
+[Combined SI product tests](tests/suite/test-native-combined-seasonality.R)
 
 ## Combined SI seasonality core checkpoint (2026-11-24)
 
@@ -1825,7 +1825,7 @@ seven-month calendar forecasts retained their expected lengths.
 Serial and two-worker OpenMP each passed **3,112/3,112** RSAfull checks,
 **2,130/2,130** RSA3, **990/990** RSA1, **601/601** standalone TR1/TR3
 and **498/498** RSA0 checks. Both Java-free native smoke tests passed.
-[Stock RSAfull product checks](inst/tinytest/test-native-tramoseats-rsafull.R)
+[Stock RSAfull product checks](tests/suite/test-native-tramoseats-rsafull.R)
 
 ## Automatic monthly TRfull and RSAfull core checkpoint (2026-11-24)
 
@@ -1878,7 +1878,7 @@ Serial and two-worker OpenMP each passed **1,161/1,161** RSA3,
 the isolated native smoke run for all three templates. The earlier
 `0.1.0.9016` OpenMP source check passed **303,513/303,513** tests
 with the two existing compiler warnings.
-[Selected-model forecast checks](inst/tinytest/test-native-tramoseats-rsa3.R)
+[Selected-model forecast checks](tests/suite/test-native-tramoseats-rsa3.R)
 
 ## Selected-model monthly TR3 forecast uncertainty checkpoint (2026-11-24)
 
@@ -1903,7 +1903,7 @@ Both serial and two-worker OpenMP passed **1,067/1,067** RSA3,
 **990/990** RSA1, **130/130** TR1 and **498/498** RSA0 checks and the
 isolated three-template Java-free smoke test. The full serial source
 suite for `0.1.0.9016` passed **303,509/303,509** across 63 files.
-[Selected-model diagnostic replay](inst/tinytest/test-native-tramoseats-rsa3.R)
+[Selected-model diagnostic replay](tests/suite/test-native-tramoseats-rsa3.R)
 
 ## Selected-model TR3 residual diagnostics checkpoint (2026-11-24)
 
@@ -1927,7 +1927,7 @@ A rejected first reference comparison still returns its engine error.
 Serial and two-worker OpenMP each passed **984/984** RSA3, **990/990**
 RSA1, **130/130** standalone TR1 and **498/498** RSA0 checks. Both
 installed packages also completed a Java-free smoke fit for each of the
-three raw templates. [RSA3 model and component replay](inst/tinytest/test-native-tramoseats-rsa3.R)
+three raw templates. [RSA3 model and component replay](tests/suite/test-native-tramoseats-rsa3.R)
 
 ## Monthly TR3 seasonal restarts and fourth-pass refits (2026-11-24)
 
@@ -1953,7 +1953,7 @@ Serial and two-worker OpenMP each passed **990/990** RSA1,
 **448/448** RSA3 and **498/498** RSA0 checks and the isolated Java-free
 smoke check. The complete OpenMP source check at `0.1.0.9014` passed
 **302,994/302,994** tests, with two known platform compiler warnings.
-[RSA1 forecasts and uncertainty](inst/tinytest/test-native-tramoseats-rsa1.R)
+[RSA1 forecasts and uncertainty](tests/suite/test-native-tramoseats-rsa1.R)
 
 ## RSA1 original-series forecast error checkpoint (2026-11-24)
 
@@ -1980,7 +1980,7 @@ Serial and two-worker OpenMP each passed **448/448** RSA3 assertions,
 **919/919** RSA1, **130/130** TR1, **498/498** RSA0 and the Java-free
 smoke check. All **302,990/302,990** checks passed on the preceding
 `0.1.0.9014` serial source suite.
-[RSA3 replay](inst/tinytest/test-native-tramoseats-rsa3.R)
+[RSA3 replay](tests/suite/test-native-tramoseats-rsa3.R)
 
 ## Monthly raw TR3 and RSA3 core integration (2026-11-24)
 
@@ -2004,7 +2004,7 @@ Serial and two-worker OpenMP each passed all **919/919** RSA1 checks,
 **1,163/1,163** supplied-model checks, plus isolated Java-free smoke
 tests. The full serial suite at `0.1.0.9013` passed **302,924/302,924**
 checks across 62 files.
-[RSA1 diagnostic and component replay](inst/tinytest/test-native-tramoseats-rsa1.R)
+[RSA1 diagnostic and component replay](tests/suite/test-native-tramoseats-rsa1.R)
 
 ## Monthly TR1 residual diagnostics checkpoint (2026-11-24)
 
@@ -2027,7 +2027,7 @@ Serial and two-worker OpenMP each passed **853/853** RSA1 assertions,
 all four related numerical suites and isolated Java-free smoke tests.
 The complete OpenMP source check at `0.1.0.9011` passed all
 **302,491/302,491** assertions with the two known compiler warnings.
-[RSA1 product replay](inst/tinytest/test-native-tramoseats-rsa1.R)
+[RSA1 product replay](tests/suite/test-native-tramoseats-rsa1.R)
 
 ## M5 integration checkpoint for monthly transitory changes (2026-11-24)
 
@@ -2051,7 +2051,7 @@ suites and their isolated Java-free smoke tests. The preceding
 `0.1.0.9011` passed **302,487/302,487** full serial checks across 62
 files. At `0.1.0.9009` all **301,942/301,942** OpenMP source checks
 passed with two existing compiler warnings and zero errors.
-[RSA1 product replay](inst/tinytest/test-native-tramoseats-rsa1.R)
+[RSA1 product replay](tests/suite/test-native-tramoseats-rsa1.R)
 
 ## M5 integration checkpoint for additive AO and LS effects (2026-11-24)
 
@@ -2076,7 +2076,7 @@ Both installed builds passed **419/419** RSA1 product checks,
 diagnostic checks. The fitted bridge and WK suites passed **1,160/1,160**
 and **7,676/7,676** respectively. Both isolated Java-free smoke tests
 executed the two raw adjustment templates and TR1 preprocessing.
-[RSA1 product replay](inst/tinytest/test-native-tramoseats-rsa1.R)
+[RSA1 product replay](tests/suite/test-native-tramoseats-rsa1.R)
 
 ## M5 integration checkpoint for raw monthly RSA1 decomposition (2026-11-23)
 
@@ -2103,7 +2103,7 @@ Both isolated Java-free smoke runs executed TR1 preprocessing and RSA0
 product extraction. The public seasonal-adjustment template remains RSA0.
 The preceding `0.1.0.9009` passed **301,938/301,938** serial assertions
 across 60 files.
-[TR1 reference replay](inst/tinytest/test-native-tramo-preprocess.R)
+[TR1 reference replay](tests/suite/test-native-tramo-preprocess.R)
 
 ## Incremental installs after a Kalos pin change (2026-11-23)
 
@@ -2147,7 +2147,7 @@ Both the installed serial and two-worker OpenMP packages passed
 **32/32** normality assertions, **643/643** existing RSA0 fit, residual
 and forecast-error assertions, **7,676/7,676** WK and **1,160/1,160**
 fitted bridge assertions. Both passed the isolated Java-free smoke test.
-[Public normality replay](inst/tinytest/test-native-tramoseats-normality.R)
+[Public normality replay](tests/suite/test-native-tramoseats-normality.R)
 
 ## M6 integration checkpoint for residual normality (2026-11-23)
 
@@ -2175,8 +2175,8 @@ merged product values matched bit-for-bit to the JVM. Changing the mean
 on the mixed model retains the documented refusal. Both builds passed
 the four RSA0 fit, residual and forecast-error suites (**643/643**) and
 the isolated Java-free smoke test.
-[Extraction replay](inst/tinytest/test-native-seats-extract-wk.R) and
-[fitted product replay](inst/tinytest/test-native-seats-from-tramo.R)
+[Extraction replay](tests/suite/test-native-seats-extract-wk.R) and
+[fitted product replay](tests/suite/test-native-seats-from-tramo.R)
 
 The preceding version `0.1.0.9007` passed the full serial suite
 (**301,157/301,157** across 59 files). The OpenMP source check of
@@ -2206,7 +2206,7 @@ All seven finite pairs matched the paired JVM capture bit-for-bit.
 At `9e87b84`, the complete serial suite passed **301,116/301,116** over
 58 files. A fresh OpenMP run at `e92f076` using independent R processes
 also passed **301,078/301,078** across all 57 files in a single run.
-[Public diagnostic replay](inst/tinytest/test-native-tramoseats-ljung-box.R)
+[Public diagnostic replay](tests/suite/test-native-tramoseats-ljung-box.R)
 
 ## M6 integration checkpoint for public residual independence (2026-11-23)
 
@@ -2226,7 +2226,7 @@ bit-for-bit. The serial and two-worker OpenMP packages each passed
 **42/42** residual assertions, **62/62** forecast-error assertions and
 **498/498** raw RSA0 fit assertions. A shifted calendar and changing
 forecast/backcast spans also preserved the residual domain.
-[Residual replay](inst/tinytest/test-native-tramoseats-residuals.R)
+[Residual replay](tests/suite/test-native-tramoseats-residuals.R)
 
 The preceding `e92f076` package passed all **301,074/301,074** serial
 assertions across 57 files. OpenMP passed **301,078/301,078** across the
@@ -2257,7 +2257,7 @@ tolerance. The largest absolute error was **2.42e-13**. The **144**
 corresponding WK series forecast standard deviations matched bit-for-bit.
 The adjacent raw RSA0 and fixed WK suites passed **498/498** and
 **7,369/7,369**.
-[Forecast-error replay](inst/tinytest/test-native-tramoseats-forecast-errors.R)
+[Forecast-error replay](tests/suite/test-native-tramoseats-forecast-errors.R)
 
 ## M5 integration checkpoint for preprocessing forecast uncertainty (2026-11-23)
 
@@ -2294,7 +2294,7 @@ RSA0 fit before checking which namespaces it loaded. Adjacent fitted-model, WK a
 differencing tests passed **718/718**, **7,369/7,369** and **142/142**.
 At the preceding published checkpoint `5f57f09`, the complete OpenMP
 suite passed **299,658/299,658** across 53 files.
-[Fit API](man/native_tramoseats_fit.Rd) · [JVM replay](inst/tinytest/test-native-tramoseats-fit.R)
+[Fit API](man/native_tramoseats_fit.Rd) · [JVM replay](tests/suite/test-native-tramoseats-fit.R)
 
 ## M5 integration checkpoint for ordinary monthly RSA0 (2026-11-23)
 
@@ -2317,7 +2317,7 @@ WK and merged rows in the pinned x86 JVM profile. Both mixed-model
 horizons raised the expected approximation refusal. The shared dating
 and domain-validation regressions also passed **7,369/7,369**.
 Ordinary-data parameter estimation has its own subsequent gate.
-[API](man/seats_from_tramo.Rd) · [JVM replay](inst/tinytest/test-native-seats-from-tramo.R)
+[API](man/seats_from_tramo.Rd) · [JVM replay](tests/suite/test-native-seats-from-tramo.R)
 
 ## M5 integration checkpoint for the fitted SEATS pipeline (2026-11-23)
 
@@ -2356,7 +2356,7 @@ expansion here grants no automatic fit or calendar-selection capability.
 The installed serial package passed **139/139** assertions. The frozen JVM
 replay covered all seven templates, leading/interior/trailing missing
 runs, a non-January start, bit-exact interpolation and the refusal cases.
-[Preparation API](man/tramo_prepare_model.Rd) · [Builder regressions](inst/tinytest/test-native-tramo-prepare.R)
+[Preparation API](man/tramo_prepare_model.Rd) · [Builder regressions](tests/suite/test-native-tramo-prepare.R)
 
 ## M5 fixed-model SEATS component extraction (2026-11-23)
 
@@ -2372,7 +2372,7 @@ backcast rows. Each positive-length row carried its monthly `ts` domain.
 The run included all six refusal cases and the captured decomposition-error
 statuses. The primitive needs a supplied fitted model and positive innovation
 variance. End-to-end TRAMO/SEATS fitting has its own gate.
-[Installed API](man/seats_extract_wk.Rd) · [WK fixture replay](inst/tinytest/test-native-seats-extract-wk.R)
+[Installed API](man/seats_extract_wk.Rd) · [WK fixture replay](tests/suite/test-native-seats-extract-wk.R)
 
 ## M5 integration checkpoint — fitted SEATS bridge (2026-11-23)
 
@@ -2394,7 +2394,7 @@ its monthly calendar. Zero-length windows omit the optional keys.
 attributes. The four frozen horizon cases passed all 668 window, value,
 refusal and calendar assertions. The 13-case automatic suite passed all
 1,213 assertions, including zero-horizon omission and source-calendar
-precision. [Horizon fixture replay](inst/tinytest/test-native-x13-horizon.R)
+precision. [Horizon fixture replay](tests/suite/test-native-x13-horizon.R)
 
 ## M5 R checkpoint — TRAMO preprocessing (2026-11-23)
 
@@ -2422,7 +2422,7 @@ The source archive built and installed. Offline verification matched all
 186 core files, 112 fixtures and 331 evidence files at the existing pin.
 The capability list advertises the three primitives. A public TRAMO/SEATS
 fit still depends on the 24-D assembly and its end-to-end qualification.
-[23-B contract](https://github.com/statistikat/kalos/blob/0e064dd18eb45568fc35e1bed337161598ace36f/docs/contracts/tramo-transform-decision-contract.md) · [R fixture replay](inst/tinytest/test-native-tramo-transform.R)
+[23-B contract](https://github.com/statistikat/kalos/blob/0e064dd18eb45568fc35e1bed337161598ace36f/docs/contracts/tramo-transform-decision-contract.md) · [R fixture replay](tests/suite/test-native-tramo-transform.R)
 
 ### Full R suite and exact fixture replay
 
@@ -2446,7 +2446,7 @@ large constants in the sigma generator (`1e300` and `1e298`) at their
 correctly rounded binary64 values reproduced the final two cases. The
 standard suite continues to report the host-R differences. The fixture
 bytes, native calculations and tolerances were preserved.
-[Exact fixture reader](inst/tinytest/helpers/fixtures.R) · [Sigma replay](inst/tinytest/test-native-x11-sigma.R) · [Replacement replay](inst/tinytest/test-native-x11-replacement.R)
+[Exact fixture reader](inst/tinytest/helpers/fixtures.R) · [Sigma replay](tests/suite/test-native-x11-sigma.R) · [Replacement replay](tests/suite/test-native-x11-replacement.R)
 
 **Generator portability update.** The installed test harness now supplies the
 capture host's trigonometry using the pinned Kalos glibc kernels. It parses

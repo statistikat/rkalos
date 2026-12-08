@@ -7,6 +7,12 @@ Coverage CI runs the R package tests and the matching Kalos C++ tests against th
 A lean R/Rcpp interface to [Kalos](https://github.com/statistikat/kalos), with
 committed core sources and an LP64 OpenBLAS CBLAS/LAPACKE provider. No Java is required.
 
+Work through an AirPassengers fit, compare two ways to update it, and fit a
+panel in [Seasonal adjustment with Kalos and rkalos](vignettes/kalos-and-rkalos.Rmd).
+In R, open the installed guide with `vignette("kalos-and-rkalos", package = "rkalos")`.
+When installing with `remotes::install_github()`, set `build_vignettes = TRUE`
+to include the guide.
+
 ```r
 rkalos::core_version()
 y <- ts(100 + sin(seq_len(120)/3), start=c(2000,1), frequency=12)
@@ -99,10 +105,38 @@ observations. The fitted preprocessing model supplies the ordinary
 difference count `d + bd` and its mean flag. Each test is reported
 independently, or as absent when the stationary sample is too short.
 
+## Ubuntu 24.04 binary for R 4.5.3
+
+On amd64, download the file ending in `_R-4.5.3_ubuntu-24.04_amd64.tar.gz`
+from [GitHub Releases](https://github.com/statistikat/rkalos/releases).
+Install the runtime libraries and Rcpp, then install the downloaded binary.
+
+```sh
+sudo apt-get install libopenblas0-pthread liblapacke libgomp1
+Rscript -e 'if (!requireNamespace("Rcpp", quietly = TRUE)) install.packages("Rcpp", repos = "https://cloud.r-project.org")'
+R CMD INSTALL rkalos_0.9.0_R-4.5.3_ubuntu-24.04_amd64.tar.gz
+```
+
+For a branch build, download the `rkalos-R-4.5.3-ubuntu-24.04-amd64`
+artifact from the **R package** Actions run and unzip it first. CI installs
+the binary into a fresh R library and fits AirPassengers before uploading it.
+Version 0.9.0 publishes when the package checks pass on `main`. For later
+versions, pushing a tag matching `v<DESCRIPTION version>` publishes the
+verified binary.
+
+## Source installation
+
 Install 32-bit-integer (LP64) OpenBLAS with CBLAS and LAPACKE. On macOS,
-`brew install openblas` provides both interfaces. The source installer looks
-for the `openblas` module via `pkg-config`, then tries Homebrew on macOS and
-the compiler's default paths.
+`brew install openblas` provides both interfaces. Ubuntu and Debian package
+the LAPACKE headers and library separately. Install both development packages
+before running `R CMD build` or `R CMD INSTALL`:
+
+```sh
+sudo apt-get install libopenblas-pthread-dev liblapacke-dev pkg-config
+```
+
+The installer probes OpenBLAS first. On Linux it also checks for a separate
+`lapacke` library using `pkg-config` or the compiler's default paths.
 
 Set `KALOS_OPENBLAS_ROOT` to select a specific installation, such as the
 OpenBLAS 0.3.34 build used for qualification. For a custom layout, set
@@ -135,7 +169,12 @@ python3 tools/sync-core.py --verify
 
 Do not edit `src/kalos` or generated fixture snapshots. Change Kalos, commit it,
 then refresh and review `core.lock.json`. Verification needs no Git/network.
-Source installation never fetches core code. Tests live in `inst/tinytest`.
+The source archive includes the exact reference inputs used by the R regression
+suite in `tests/fixtures.tar.xz`. `R CMD check` runs the full suite offline.
+To repeat it from an installed package, install the source archive with
+`R CMD INSTALL --install-tests` and call
+`tools::testInstalledPackage("rkalos", types = "tests")`. A regular installation
+includes the smaller package-boundary test for `tinytest::test_package("rkalos")`.
 
 To reproduce the combined coverage report, set `KALOS_SOURCE` to a separate Kalos checkout
 at the revision in `core.lock.json` and `KALOS_OPENBLAS_ROOT` to the provider prefix.

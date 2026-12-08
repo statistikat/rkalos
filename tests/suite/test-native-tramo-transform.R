@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-fixture <- system.file("tinytest/fixtures/native/tramo-transform", package = "rkalos")
+fixture <- "fixtures/native/tramo-transform"
 read_capture <- function(file) utils::read.csv(file.path(fixture, file), colClasses = "character")
 cases <- read_capture("cases.csv")
 inputs <- read_capture("inputs.csv")

@@ -1,0 +1,192 @@
+---
+title: "Seasonal adjustment with Kalos and rkalos"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{Seasonal adjustment with Kalos and rkalos}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+How many passengers flew in December 1960 after accounting for the usual
+seasonal pattern? This vignette uses R's `AirPassengers` series to calculate
+an estimate, inspect the model behind it, and see how the estimate changes
+when an earlier model is carried forward. The observations are monthly totals
+in **thousands of passengers**, from January 1949 to December 1960.
+
+## How a dated R series reaches Kalos
+
+Kalos implements the statistical calculations in C++17. The rkalos package
+bundles a specific revision of the core and links it to LP64 OpenBLAS for
+linear algebra. Rcpp passes the core the observations, starting year,
+starting period and frequency of an R `ts`.
+Those dates matter. Moving the same values forward a month changes which
+weekday and holiday regressors line up with them. rkalos returns fitted
+series on their own time axes, along with model choices and diagnostics.
+
+The following calls identify the installed core, its numerical library, and
+the presets available for two fitting routes. This is also the information
+to record when comparing results across installations.
+
+```{r installed-engine}
+engine <- rkalos::core_version()
+engine[c("version", "commit", "provider", "blas_integer_bits")]
+
+routes <- rkalos::capabilities()
+routes$estimated_x13_fit$templates
+routes$tramo_seats_fit$quarterly_templates
+```
+
+## Fit the passenger series two ways
+
+**X-13 with X-11.** The RSA2c preset fits a regression with seasonal ARIMA
+errors. It can select a log transformation, calendar effects and dated
+outliers. X-11 uses successive moving-average passes on the preadjusted
+series to estimate the seasonality and trend. Kalos then returns the effects
+to the appropriate components.
+
+**TRAMO–SEATS.** TRAMO fits the regression and seasonal ARIMA model. SEATS
+derives models for the trend, seasonal and irregular components, then uses
+Wiener–Kolmogorov filters to estimate them. Here we use RSA3, which allows
+automatic ARIMA order selection. The two examples make different
+preprocessing choices as well as using different decompositions.
+
+```{r passenger-fits}
+passengers <- datasets::AirPassengers
+x13 <- rkalos::native_x13_estimated_fit(passengers, template = "RSA2c")
+seats <- rkalos::native_tramoseats_fit(passengers, template = "RSA3")
+stopifnot(x13$status == "available", seats$status == "ok")
+
+december <- function(series) {
+  as.numeric(stats::window(series, start = c(1960, 12), end = c(1960, 12)))
+}
+round(c(observed = december(passengers), X13 = december(x13$finalSA),
+        SEATS = december(seats$finalSA)), 2)
+```
+
+Both fits return `finalSA` for the adjusted series and `finalTrend` for the
+trend. The raw series has a recurring summer peak. The adjusted series
+retains shorter movements around the trend once the fit accounts for
+seasonality and calendar effects.
+
+```{r passenger-components, fig.width=7, fig.height=3.6, fig.alt="Monthly passenger totals show three summer peaks. The adjusted series fluctuates around a rising trend.", fig.cap="International airline passengers, January 1958 to December 1960. All three lines use thousands of passengers."}
+lines_to_plot <- cbind(Observed = passengers, Adjusted = x13$finalSA,
+                       Trend = x13$finalTrend)
+colors <- c("grey45", "#17655C", "#873C51")
+plot(stats::window(lines_to_plot, start = c(1958, 1)), plot.type = "single",
+     col = colors, lty = c(1, 1, 2), lwd = 2,
+     xlab = "Year", ylab = "Passengers (thousands)")
+legend("topleft", legend = colnames(lines_to_plot), col = colors,
+       lty = c(1, 1, 2), lwd = 2, bty = "n")
+```
+
+The fitted X-13 model records a working-day effect, a one-day Easter effect
+and an additive outlier in May 1951. The outlier date gives an analyst a
+specific observation to investigate. The Ljung–Box diagnostic tests for
+remaining autocorrelation in the model residuals.
+
+```{r inspect-fit}
+x13$model$calendar[c("working_days", "easter_duration")]
+x13$model$variables$name
+x13$residuals$lb
+```
+
+## Refresh an earlier model or repeat selection
+
+Suppose the previous release used observations through December 1959. Fit
+that release once. With another year of data available, compare two estimates
+of **December 1960** using exactly the same observations.
+
+```{r refresh}
+previous_data <- stats::window(passengers, end = c(1959, 12))
+previous <- rkalos::native_x13_estimated_fit(previous_data, "RSA2c")
+stopifnot(previous$status == "available")
+rkalos::native_x13_structure(previous)[c("orders", "log", "outliers")]
+
+refreshed <- rkalos::native_x13_refresh(passengers, previous)
+round(c(fixed_structure = december(refreshed$adjusted),
+        full_reselection = december(x13$finalSA)), 2)
+```
+
+The refresh carries forward the selected transformation, ARIMA orders, mean
+decision, calendar specification and dated outliers. It re-estimates the free
+coefficients and runs X-11 again. An automatic filter setting can still
+select a different length. Full reselection runs the original preset anew.
+Here the two estimates are
+**`r sprintf("%.2f", december(refreshed$adjusted))` thousand** under refresh and
+**`r sprintf("%.2f", december(x13$finalSA))` thousand** under full reselection.
+The new series must have the same frequency and start as the previous one.
+Historical observations may be revised.
+
+## Fit independent series in a batch
+
+A panel can contain different calendars and methods. Add quarterly UK gas
+consumption to the monthly passenger series. Each request supplies the
+arguments for its scalar fitting function. `fit_batch()` preserves the input
+order and names and returns a status for each request.
+
+```{r batch}
+jobs <- list(
+  passengers = list(method = "x13_estimated", series = passengers,
+                    template = "RSA2c"),
+  gas = list(method = "tramoseats", series = datasets::UKgas,
+             template = "RSA0")
+)
+panel <- rkalos::fit_batch(jobs)
+vapply(panel, function(entry) entry$status, character(1))
+stopifnot(identical(panel$passengers$value$finalSA, x13$finalSA))
+```
+
+A successful entry contains the ordinary fit in `value`. A numerical refusal
+has status `"refused"` and retains the returned fit record. An error has
+status `"error"` and carries a message in `error`. The caller can inspect
+these alongside completed series. A build with OpenMP can schedule eligible
+stock fits across workers. `rkalos::core_version()$parallel` reports the local
+thread configuration.
+
+## What the timing benchmarks measured
+
+### Waiting for one series
+
+These are historical **median elapsed milliseconds** to construct and fit
+one series through the Persephone3 R interface. The benchmark ran one fit
+at a time on macOS arm64 with R 4.5.2, one warm-up and five timed calls per
+configuration in randomized order. The Kalos runs used OpenBLAS 0.3.34 at
+one thread. The JDemetra+ 3.9.0 JVM stayed warm between calls.
+
+| Monthly series | Method and preset | Kalos, 1 thread | Kalos, 4 threads | JDemetra+ |
+|:---------------|:------------------|----------------:|-----------------:|----------:|
+| Austrian industry | X-13 RSA0 | 5.9 | 6.3 | 43.8 |
+| Austrian industry | X-13 RSA5c | 125.5 | 94.4 | 153.7 |
+| Croatian aviation | X-13 RSA5c | 1,197.7 | 1,043.0 | 1,396.9 |
+| Austrian industry | TRAMO–SEATS RSA4 | 23.7 | 23.5 | 64.2 |
+
+The four-thread RSA5c fit took about 94 ms on Austrian industrial
+production (252 months) and 1.04 s on Croatian air passengers (224 months).
+The number of observations alone gives little guidance on how long an
+automatic fit will take. [Full Eurostat benchmark by preset](https://github.com/statistikat/kalos/blob/76b81981b2a4e9529dad45b3465b500f3b29ee71/README.md#eurostat-benchmark-by-preset)
+
+### Finishing a panel
+
+A separate macOS arm64 benchmark submitted 949 requests across 73 monthly
+Eurostat series and 13 presets, with one OpenBLAS thread. Of these requests,
+937 yielded fits and 12 yielded refusals. The native phase took **36.80 s
+with one worker** and **11.20 s with six**. Across two isolated passes the
+median native phase was 3.29 times as fast with six workers. Including
+request preparation and R-side replay, the harness measured **47.68 s** and
+**22.13 s**, respectively. The harness measured preparation once per setting.
+For a release deadline, the broader timing includes work the user waits for
+after the core has finished fitting. [Batch benchmark and timing protocol](https://github.com/statistikat/kalos_development_info/blob/b78e65813bbf57407ca9fb212e9c393f1a957732/KALOS_PERFORMANCE_NEXT_STEPS.md#independent-series-batch-fitting)
+
+## How the numerical results are checked
+
+Kalos compares dated outputs and model decisions with captures from a pinned
+JDemetra+ reference. Across nine monthly X-13 fits (three inputs and three
+presets), all 45 checked residual diagnostic values matched exactly. A
+separate test of six complete monthly TRAMO–SEATS RSA0 series matched
+3,960 component values. These checks cover named presets, inputs and outputs.
+The batch benchmark separately compared native result bytes across worker
+counts. [X-13 reference comparisons](https://github.com/statistikat/kalos/blob/76b81981b2a4e9529dad45b3465b500f3b29ee71/docs/contracts/x13-estimated-templates.md#preprocessing-diagnostic-results)
+and [TRAMO–SEATS reference comparisons](https://github.com/statistikat/kalos/blob/76b81981b2a4e9529dad45b3465b500f3b29ee71/docs/contracts/tramo-seats-bridge-contract.md#original-monthly-series-through-rsa0)

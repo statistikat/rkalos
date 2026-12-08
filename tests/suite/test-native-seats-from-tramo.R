@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos")
+dir <- "fixtures/native/tramo-seats-bridge"
 cases <- function(file) {
   lines <- readLines(file.path(dir, file))
   split(lines, cumsum(startsWith(lines, "case ")))

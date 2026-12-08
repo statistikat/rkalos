@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-oracle <- system.file("tinytest/fixtures/native/tramo-seats-bridge/rsa0-x86_64.txt", package = "rkalos")
+oracle <- "fixtures/native/tramo-seats-bridge/rsa0-x86_64.txt"
 lines <- readLines(oracle)
 rows <- split(lines, cumsum(startsWith(lines, "case ")))
 points <- cases <- 0L

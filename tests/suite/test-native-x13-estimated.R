@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-directory <- system.file("tinytest/fixtures/native", package = "rkalos", mustWork = TRUE)
+directory <- "fixtures/native"
 cases <- fixture_named_rsa0_cases(file.path(directory, "x13-estimated-templates/templates-x86_64.txt"))
 diagnostics <- fixture_named_rsa0_cases(file.path(directory, "x13-estimated-templates/diagnostics-x86_64.txt"))
 tokens <- function(line) strsplit(line, " ", fixed = TRUE)[[1L]]
