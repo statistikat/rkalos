@@ -7,6 +7,12 @@ Coverage CI runs the R package tests and the matching Kalos C++ tests against th
 A lean R/Rcpp interface to [Kalos](https://github.com/statistikat/kalos), with
 committed core sources and an LP64 OpenBLAS CBLAS/LAPACKE provider. No Java is required.
 
+Work through an AirPassengers fit, compare two ways to update it, and fit a
+panel in [Seasonal adjustment with Kalos and rkalos](vignettes/kalos-and-rkalos.Rmd).
+In R, open the installed guide with `vignette("kalos-and-rkalos", package = "rkalos")`.
+When installing with `remotes::install_github()`, set `build_vignettes = TRUE`
+to include the guide.
+
 ```r
 rkalos::core_version()
 y <- ts(100 + sin(seq_len(120)/3), start=c(2000,1), frequency=12)
