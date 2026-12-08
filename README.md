@@ -106,9 +106,16 @@ difference count `d + bd` and its mean flag. Each test is reported
 independently, or as absent when the stationary sample is too short.
 
 Install 32-bit-integer (LP64) OpenBLAS with CBLAS and LAPACKE. On macOS,
-`brew install openblas` provides both interfaces. The source installer looks
-for the `openblas` module via `pkg-config`, then tries Homebrew on macOS and
-the compiler's default paths.
+`brew install openblas` provides both interfaces. Ubuntu and Debian package
+the LAPACKE headers and library separately. Install both development packages
+before running `R CMD build` or `R CMD INSTALL`:
+
+```sh
+sudo apt-get install libopenblas-pthread-dev liblapacke-dev pkg-config
+```
+
+The installer probes OpenBLAS first. On Linux it also checks for a separate
+`lapacke` library using `pkg-config` or the compiler's default paths.
 
 Set `KALOS_OPENBLAS_ROOT` to select a specific installation, such as the
 OpenBLAS 0.3.34 build used for qualification. For a custom layout, set

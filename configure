@@ -249,6 +249,12 @@ probe_openblas() {
     return 1
 }
 
+probe_pkg_config() {
+    capi_cppflags=$("$pkg_config" --cflags "$@" 2>> config.log) &&
+        capi_link=$("$pkg_config" --libs "$@" 2>> config.log) &&
+        probe_openblas "pkg-config ($*)"
+}
+
 find_openblas() {
     capi_cppflags=${KALOS_OPENBLAS_CPPFLAGS-}
     capi_link=${KALOS_OPENBLAS_LINK-}
@@ -264,9 +270,11 @@ find_openblas() {
     fi
 
     pkg_config=${PKG_CONFIG:-pkg-config}
-    if capi_cppflags=$("$pkg_config" --cflags openblas 2>> config.log) &&
-        capi_link=$("$pkg_config" --libs openblas 2>> config.log) &&
-        probe_openblas 'pkg-config'; then
+    if probe_pkg_config openblas; then
+        return 0
+    fi
+    # Ubuntu and Debian package the LAPACKE C interface separately.
+    if test "$platform" = Linux && probe_pkg_config lapacke openblas; then
         return 0
     fi
     if test "$platform" = Darwin; then
@@ -282,7 +290,15 @@ find_openblas() {
     fi
     capi_cppflags=''
     capi_link='-lopenblas'
-    probe_openblas 'system defaults'
+    if probe_openblas 'system defaults'; then
+        return 0
+    fi
+    if test "$platform" = Linux; then
+        capi_link='-llapacke -lopenblas'
+        probe_openblas 'system defaults (lapacke openblas)'
+        return
+    fi
+    return 1
 }
 
 if ! find_openblas; then
@@ -294,6 +310,8 @@ if ! find_openblas; then
          'installation; see config.log.' >&2
     if test "$platform" = Darwin; then
         echo "rkalos: With Homebrew, install the provider with 'brew install openblas'." >&2
+    elif test "$platform" = Linux; then
+        echo "rkalos: On Ubuntu or Debian, install the development packages with 'sudo apt-get install libopenblas-pthread-dev liblapacke-dev pkg-config'." >&2
     fi
     exit 1
 fi

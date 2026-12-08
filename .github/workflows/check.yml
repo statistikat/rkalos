@@ -98,3 +98,45 @@ jobs:
         with:
           name: r-check-${{ matrix.os }}-${{ matrix.serial }}
           path: check
+
+  ubuntu-system-openblas:
+    name: Ubuntu 24.04 system OpenBLAS and LAPACKE
+    runs-on: ubuntu-24.04
+    env:
+      MAKEFLAGS: -j2
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - name: Install distribution libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libopenblas-pthread-dev liblapacke-dev
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::Rcpp
+            any::knitr
+            any::rmarkdown
+            any::tinytest
+            any::jsonlite
+      - name: Build vignettes and check the archive against the numerical reference tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          R CMD build "$GITHUB_WORKSPACE"
+          R CMD check --no-manual rkalos_*.tar.gz
+          readelf -d rkalos.Rcheck/rkalos/libs/rkalos.so > linked-libraries.txt
+          grep -F 'Shared library: [libopenblas.so' linked-libraries.txt
+          grep -F 'Shared library: [liblapacke.so' linked-libraries.txt
+      - name: Verify the installed OpenBLAS fit
+        shell: Rscript {0}
+        run: |
+          library(rkalos, lib.loc = file.path(Sys.getenv("RUNNER_TEMP"), "rkalos.Rcheck"))
+          provider <- core_version()
+          stopifnot(provider$provider == "OpenBLAS", provider$blas_integer_bits == 32L)
+          fit <- native_tramoseats_fit(datasets::AirPassengers)
+          stopifnot(identical(fit$status, "ok"), identical(tsp(fit$finalSA), tsp(datasets::AirPassengers)))
