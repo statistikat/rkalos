@@ -75,8 +75,8 @@ multiply <- function(a, b) {
   for (i in seq_along(a)) out[i + seq_along(b) - 1L] <- out[i + seq_along(b) - 1L] + a[i] * b
   out
 }
-source(system.file("tinytest/helpers/fixtures.R", package = "rkalos"), local = TRUE)
-source_fixture(system.file("tinytest/fixtures/native/arma-fit-cases.R", package = "rkalos"), local = TRUE)
+source("tests/suite/helpers/fixtures.R", local = TRUE)
+source_fixture("inst/tinytest/fixtures/native/arma-fit-cases.R", local = TRUE)
 for (period in c(4L, 12L)) {
   p <- parameter_map(ar = c(NA_real_, -.2), ma = NA_real_, seasonal_ma = NA_real_,
     initial = list(ar = c(.4, -.2), ma = .25, seasonal_ma = -.3))

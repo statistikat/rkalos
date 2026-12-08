@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos")
+dir <- "fixtures/native/tramo-seats-bridge"
 files <- c("rsa3-x86_64.txt", "rsa3-additional-x86_64.txt", "rsa3-mean-retry-x86_64.txt",
            "rsa3-ref-retry-x86_64.txt")
 cases <- do.call(c, lapply(files, function(file) fixture_named_rsa0_cases(file.path(dir, file))))

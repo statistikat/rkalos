@@ -141,7 +141,12 @@ python3 tools/sync-core.py --verify
 
 Do not edit `src/kalos` or generated fixture snapshots. Change Kalos, commit it,
 then refresh and review `core.lock.json`. Verification needs no Git/network.
-Source installation never fetches core code. Tests live in `inst/tinytest`.
+The source archive includes the exact reference inputs used by the R regression
+suite in `tests/fixtures.tar.xz`. `R CMD check` runs the full suite offline.
+To repeat it from an installed package, install the source archive with
+`R CMD INSTALL --install-tests` and call
+`tools::testInstalledPackage("rkalos", types = "tests")`. A regular installation
+includes the smaller package-boundary test for `tinytest::test_package("rkalos")`.
 
 To reproduce the combined coverage report, set `KALOS_SOURCE` to a separate Kalos checkout
 at the revision in `core.lock.json` and `KALOS_OPENBLAS_ROOT` to the provider prefix.

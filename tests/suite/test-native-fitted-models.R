@@ -1,6 +1,6 @@
 source("helpers/fixtures.R", local = TRUE)
 local({
-  source_fixture(system.file("tinytest/fixtures/native/arma-fit-cases.R", package = "rkalos"), local = TRUE)
+  source_fixture("fixtures/native/arma-fit-cases.R", local = TRUE)
   setup <- rkalos::arma_objective_setup
   optimize <- rkalos::arma_optimize
   evaluate <- rkalos::arma_objective

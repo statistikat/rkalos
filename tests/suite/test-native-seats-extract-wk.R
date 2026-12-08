@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native/seats-wk-extraction", package = "rkalos")
+dir <- "fixtures/native/seats-wk-extraction"
 read <- function(file) utils::read.csv(file.path(dir, file), colClasses = "character")
 cases <- read("cases.csv")
 inputs <- read("inputs.csv")

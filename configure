@@ -43,6 +43,34 @@ if (cd "$probe_dir" && "$r_command" CMD SHLIB --preclean -o "probe$extension" pr
 else
     echo 'rkalos: OpenMP unavailable for this C++17 toolchain; using serial execution (see config.log).'
 fi
+
+# The core's reference arithmetic rounds a product before adding the next
+# term. Probe the R toolchain with runtime operands so constant folding
+# cannot mask fused multiply-add on machines which support it.
+cat > "$probe_dir/rounding.cpp" <<'EOF'
+extern "C" void rkalos_rounding_probe(double* x, double* result) {
+    *result = x[0] * x[1] + x[2];
+}
+EOF
+probe_rounding() {
+    cat > "$probe_dir/Makevars" <<EOF
+CXX_STD = CXX17
+PKG_CXXFLAGS = $fp_flags
+EOF
+    # (1 + 2^-27) * (1 - 2^-27) rounds to 1 in binary64. Subtracting
+    # 1 gives zero with separate operations and -2^-54 with a fused one.
+    (cd "$probe_dir" && "$r_command" CMD SHLIB --preclean -o "rounding$extension" rounding.cpp &&
+        "$r_command" --vanilla --slave -e 'dyn.load(paste0("rounding", .Platform$dynlib.ext)); stopifnot(.C("rkalos_rounding_probe", c(1 + 2^-27, 1 - 2^-27, -1), double(1))[[2]] == 0)') >> config.log 2>&1
+}
+fp_flags='-ffp-contract=off'
+if ! probe_rounding; then
+    fp_flags=''
+    if ! probe_rounding; then
+        echo 'rkalos: this C++17 toolchain could not produce the required separately rounded multiply and add. See config.log.' >&2
+        exit 1
+    fi
+fi
+
 # The vendored core links the OpenBLAS C API provider (src/kalos/backends),
 # the exact numerical surface the CMake-qualified core (and with it the JVM
 # oracle) is measured on: the LAPACKE/CBLAS headers and symbols must be
@@ -145,7 +173,7 @@ try_provider_link() {
     cat > "$probe_dir/Makevars" <<EOF
 CXX_STD = CXX17
 PKG_CPPFLAGS = $capi_cppflags
-PKG_CXXFLAGS = -ffp-contract=off $compile_omp
+PKG_CXXFLAGS = $fp_flags $compile_omp
 PKG_LIBS = $link_omp $capi_link $local_bind
 EOF
     # Keep the R invocation on one line for the Windows R.exe frontend.
@@ -282,6 +310,7 @@ capi_cppflags=$(escape_sed_replacement "$capi_cppflags")
 capi_link=$(escape_sed_replacement "$capi_link")
 for makevars in src/Makevars src/Makevars.win; do
     sed -e "s|@OPENMP_FLAGS@|$compile_omp|g" \
+        -e "s|@FP_CONTRACT_FLAGS@|$fp_flags|g" \
         -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
         -e "s|@KALOS_OPENBLAS_CPPFLAGS@|$capi_cppflags|g" \
         -e "s|@KALOS_OPENBLAS_LINK@|$capi_link|g" \

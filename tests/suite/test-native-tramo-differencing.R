@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native/tramo-differencing", package = "rkalos")
+dir <- "fixtures/native/tramo-differencing"
 read <- function(file) utils::read.csv(file.path(dir, file), colClasses = "character")
 cases <- read("cases.csv")
 inputs <- read("inputs.csv")

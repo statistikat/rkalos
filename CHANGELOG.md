@@ -1,6 +1,14 @@
 # Changelog
 
-## Development version
+## 0.1.1
+
+The package now includes a worked seasonal-adjustment vignette and checks
+floating-point rounding when configuring the C++17 compiler. The source
+archive contains the reference inputs needed to run the regression suite
+offline. Normal installations keep the native engine and the package-boundary
+test. Install with `--install-tests` to rerun the full suite from R.
+
+## Development versions
 
 Version 0.1.0.9061 adds `fit_batch()` for independent X-13 and TRAMO-SEATS
 requests. Automatic X-13 fits expose the candidate calendar scores and

@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos")
+dir <- "fixtures/native/tramo-seats-bridge"
 inputs <- fixture_named_rsa0_cases(file.path(dir, "rsa0-x86_64.txt"))
 oracle <- fixture_named_rsa0_cases(file.path(dir, "rsa0-doornik-hansen-x86_64.txt"))
 check <- function(actual, tokens, id) {

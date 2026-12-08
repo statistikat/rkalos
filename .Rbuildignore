@@ -2,9 +2,12 @@
 ^\.gitignore$
 ^\.github$
 ^IMPLEMENTATION_STATUS\.md$
+^adaption_in_the_implemetation_needed\.md$
 ^CHANGELOG\.md$
 ^core\.lock\.json$
 ^tools/migration$
 ^LICENSE\.md$
 ^config\.log$
 ^\.kalos-provider$
+^inst/tinytest/fixtures$
+^tools/r-test-inputs\.txt$

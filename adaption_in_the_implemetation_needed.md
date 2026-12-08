@@ -44,11 +44,11 @@ m8/m10/m10-s2 baselines in both lanes.
 
 ## P1 — Give automatic-fit selection tables the correct calendar
 
-**Fixed.** The automatic wrapper now derives observed and extended calendars from the same start and the effective core horizons. Selection metadata, B/C/D rows, cropped spans and original-domain metadata follow those calendars. In-sample finals keep the observed start. All **524** horizon assertions passed with both Homebrew and checksum-pinned OpenBLAS. They cover a year-crossing backcast, forecast-only selection and equality between vector and time-series inputs. [Calendar decoration](R/native_x13_automatic_fit.R) · [Horizon regressions](inst/tinytest/test-native-x13-horizon.R)
+**Fixed.** The automatic wrapper now derives observed and extended calendars from the same start and the effective core horizons. Selection metadata, B/C/D rows, cropped spans and original-domain metadata follow those calendars. In-sample finals keep the observed start. All **524** horizon assertions passed with both Homebrew and checksum-pinned OpenBLAS. They cover a year-crossing backcast, forecast-only selection and equality between vector and time-series inputs. [Calendar decoration](R/native_x13_automatic_fit.R) · [Horizon regressions](tests/suite/test-native-x13-horizon.R)
 
 ## P1 — Reject malformed inputs before integer conversion and allocation
 
-**Fixed.** The R boundary validates scalars and a univariate numeric series before coercion, checks supplied dates against a time series and uses a fixed twelve-filter decoder. The native boundary checks integer ranges, ordered one-based spans, unsigned budgets and extended lengths before calling the pinned core. Quarterly and other unsupported frequencies retain the monthly-only status. [R request](R/native_x13_automatic_fit.R) · [Native request](src/rcpp_x13_automatic.cpp) · [Regression tests](inst/tinytest/test-native-x13-automatic.R)
+**Fixed.** The R boundary validates scalars and a univariate numeric series before coercion, checks supplied dates against a time series and uses a fixed twelve-filter decoder. The native boundary checks integer ranges, ordered one-based spans, unsigned budgets and extended lengths before calling the pinned core. Quarterly and other unsupported frequencies retain the monthly-only status. [R request](R/native_x13_automatic_fit.R) · [Native request](src/rcpp_x13_automatic.cpp) · [Regression tests](tests/suite/test-native-x13-automatic.R)
 
 ## P1 — Provision and check the provider before package installation
 
@@ -56,7 +56,7 @@ m8/m10/m10-s2 baselines in both lanes.
 
 ## P2 — Provide a supported fit interface for Persephone
 
-**Fixed.** Both qualified fits are documented exports in version `0.1.0.9001`. Installed-package fixture tests invoke each export directly. The restricted-fit suite passed all **645** assertions. [Public interface](man/native_x13_fit.Rd) · [Restricted-fit tests](inst/tinytest/test-native-x13-fit.R) · [Automatic-fit tests](inst/tinytest/test-native-x13-horizon.R)
+**Fixed.** Both qualified fits are documented exports in version `0.1.0.9001`. Installed-package fixture tests invoke each export directly. The restricted-fit suite passed all **645** assertions. [Public interface](man/native_x13_fit.Rd) · [Restricted-fit tests](tests/suite/test-native-x13-fit.R) · [Automatic-fit tests](tests/suite/test-native-x13-horizon.R)
 
 ## Verification of the current fixes
 

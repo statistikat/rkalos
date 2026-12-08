@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-directory <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos", mustWork = TRUE)
+directory <- "fixtures/native/tramo-seats-bridge"
 panel <- function(suffix) fixture_named_rsa0_cases(file.path(directory, paste0("rsafull", suffix, "-x86_64.txt")))
 cases <- c(panel(""), panel("-late-calendar"))
 calendars <- c(panel("-calendar-effect"), panel("-late-calendar-effect"))

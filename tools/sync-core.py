@@ -28,6 +28,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
+import tempfile
 
 # Maintainer decision 2026-11-17: R packages declare the license solely in
 # DESCRIPTION ("License: GPL (>= 3)"), so the core's own license texts are
@@ -70,6 +71,53 @@ def merge_sectioned(snapshots):
     return grouped
 
 
+def packed_inputs(root, names):
+    checksums = []
+    for name in names:
+        data = (root / name).read_bytes()
+        checksums.append(f"{hashlib.md5(data).hexdigest()} fixtures/{name}")
+        # Column-wise order lets XZ compress repeating identifiers and row
+        # numbers separately from decimal values. Keep the original text.
+        if (name.endswith(".csv") and len(data) >= 65536 and data.isascii()
+                and data.endswith(b"\n") and b"\r" not in data):
+            rows = [row.split(b",") for row in data[:-1].split(b"\n")]
+            if len({len(row) for row in rows}) == 1 and all(rows[-1]):
+                data = b"\n".join(b",".join(column) for column in zip(*rows)) + b"\n"
+                name += ".columns"
+        yield f"fixtures/{name}", data
+    yield "fixture-checksums.txt", ("\n".join(checksums) + "\n").encode()
+
+
+def test_inputs(destination, *, write=False):
+    """Package the R regression suite's lossless inputs in stable path order."""
+    manifest = destination / "tools/r-test-inputs.txt"
+    if not manifest.exists():  # Python packages and historical snapshots.
+        return
+    names = [safe_path(name) for name in manifest.read_text().splitlines()]
+    if sorted(set(names)) != names:
+        raise ValueError(f"{manifest} must list distinct paths in sorted order")
+    root = destination / "inst/tinytest/fixtures"
+    archive = destination / "tests/fixtures.tar.xz"
+    if write:
+        with tempfile.TemporaryDirectory(dir=archive.parent) as temp:
+            path = Path(temp) / archive.name
+            with tarfile.open(path, "w:xz", format=tarfile.USTAR_FORMAT, preset=8) as bundle:
+                for name, data in packed_inputs(root, names):
+                    entry = tarfile.TarInfo(name)
+                    entry.size = len(data)
+                    bundle.addfile(entry, io.BytesIO(data))
+            path.replace(archive)
+    with tarfile.open(archive, "r:xz") as bundle:
+        for name, data in packed_inputs(root, names):
+            entry = bundle.next()
+            if entry is None or entry.name != name or not entry.isfile():
+                raise ValueError(f"Missing or unexpected fixture in {archive}: {name}")
+            if bundle.extractfile(entry).read() != data:
+                raise ValueError(f"Stale packaged fixture: {name}")
+        if bundle.next() is not None:
+            raise ValueError(f"Unexpected extra fixture in {archive}")
+
+
 def verify(destination):
     lock_path = destination / "core.lock.json"
     if not lock_path.exists():
@@ -88,6 +136,7 @@ def verify(destination):
             extra = sorted(actual.keys() - expected.keys())
             changed = sorted(p for p in actual.keys() & expected.keys() if actual[p] != expected[p])
             raise ValueError(f"Snapshot mismatch in {root}: missing={missing}, unexpected={extra}, changed={changed}")
+    test_inputs(destination)
     if lock["schema_version"] == 1:
         detail = ", ".join(
             f"{len(s['files'])} files in {s['directory']}" for s in lock["snapshots"])
@@ -170,18 +219,23 @@ def export(core, revision, kind, destination):
     previous_path.write_text(json.dumps(lock, indent=2) + "\n")
     if kind == "r":
         (destination / "inst/core.lock.json").write_bytes(previous_path.read_bytes())
+        test_inputs(destination, write=True)
     verify(destination)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--pack-test-inputs", action="store_true",
+                        help="Rebuild the R regression archive after changing tools/r-test-inputs.txt")
     parser.add_argument("--core", type=Path)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--kind", choices=["r", "python"])
     parser.add_argument("--destination", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
-    if args.verify:
+    if args.pack_test_inputs:
+        test_inputs(args.destination, write=True)
+    elif args.verify:
         verify(args.destination)
     else:
         if not args.core or not args.kind:

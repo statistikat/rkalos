@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native", package = "rkalos", mustWork = TRUE)
+dir <- "fixtures/native"
 read_panel <- function(directory, id) fixture_named_rsa0_cases(file.path(dir, directory, paste0(id, "-x86_64.txt")))
 oracle <- c(read_panel("combined-seasonality", "public"), read_panel("combined-seasonality", "fixed-x13"))
 input <- c(read_panel("tramo-seats-bridge", "rsa3"), read_panel("tramo-seats-bridge", "rsa3-ref-retry"))

@@ -4,7 +4,7 @@ local({
   identify <- rkalos::arma_identification
   setup <- rkalos::arma_objective_setup
   optimize <- rkalos::arma_optimize
-  fixture <- system.file("tinytest/fixtures/native/arma-fit-cases.R", package = "rkalos")
+  fixture <- "fixtures/native/arma-fit-cases.R"
   source_fixture(fixture, local = TRUE)
   for (period in c(4L, 12L)) for (a in c(-.6, 0, .4)) for (difference in c(0, 1e-6, .2)) {
     parameters <- parameter_map(ar = NA_real_, ma = NA_real_, initial = list(ar = a, ma = -a + difference))

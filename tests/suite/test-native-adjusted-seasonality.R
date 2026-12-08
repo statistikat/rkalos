@@ -1,5 +1,5 @@
 source("helpers/fixtures.R", local = TRUE)
-dir <- system.file("tinytest/fixtures/native", package = "rkalos", mustWork = TRUE)
+dir <- "fixtures/native"
 oracle <- fixture_named_rsa0_cases(file.path(dir, "adjusted-seasonality", "public-x86_64.txt"))
 tokens <- function(x) strsplit(x, " ", fixed = TRUE)[[1L]]
 keys <- list(qs = "diagnostics.seas-sa-qs", seasonal_f = "diagnostics.seas-sa-f")

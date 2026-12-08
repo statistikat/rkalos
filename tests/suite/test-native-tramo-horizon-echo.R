@@ -34,7 +34,7 @@ expect_identical(c(fit$effective_backcast, fit$effective_forecast), c(6L, 12L),
 
 # Supplied-model bridge route: one echo per fixture merge case, equal to the
 # fixture header horizons converted to months (fixture-derived, never typed).
-dir <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos")
+dir <- "fixtures/native/tramo-seats-bridge"
 cases <- function(file) {
   lines <- readLines(file.path(dir, file))
   split(lines, cumsum(startsWith(lines, "case ")))
