@@ -143,3 +143,4 @@ OBJECTS = RcppExports.o \
 all: $(SHLIB)
 $(OBJECTS): kalos/include/kalos/revision.hpp
 rcpp_parallel.o rcpp_seats.o rcpp_x13_automatic.o: batch_job.hpp
+rcpp_parallel.o rcpp_residual_trading_days_tests.o rcpp_x13_automatic.o: blas_threads.hpp Makevars
