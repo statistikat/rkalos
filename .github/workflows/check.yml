@@ -108,6 +108,7 @@ jobs:
         r: ['4.5.3', 'release']
     env:
       MAKEFLAGS: -j2
+      KALOS_BLAS_PROVIDER: openblas
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '2'
     steps:

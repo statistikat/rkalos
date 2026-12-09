@@ -1,9 +1,9 @@
 CXX_STD = CXX17
-PKG_CPPFLAGS = -Ikalos/include @KALOS_OPENBLAS_CPPFLAGS@
+PKG_CPPFLAGS = -Ikalos/include @KALOS_PROVIDER_CPPFLAGS@
 PKG_CXXFLAGS = @FP_CONTRACT_FLAGS@ @OPENMP_FLAGS@
-PKG_LIBS = @OPENMP_LINK@ @KALOS_OPENBLAS_LINK@ @KALOS_LOCAL_BIND@
+PKG_LIBS = @OPENMP_LINK@ @KALOS_PROVIDER_LINK@ @KALOS_LOCAL_BIND@
 OBJECTS = RcppExports.o \
-  kalos/backends/openblas.o \
+  @KALOS_PROVIDER_OBJECT@ \
   rcpp_adjusted_seasonality.o \
   rcpp_arma_objective.o \
   rcpp_diffuse_state_space.o \

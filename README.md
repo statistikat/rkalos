@@ -5,7 +5,7 @@
 Coverage CI runs the R package tests and the matching Kalos C++ tests against the same instrumented core objects. The workflow summary shows their combined line coverage and the downloadable Cobertura report gives line-level results.
 
 A lean R/Rcpp interface to [Kalos](https://github.com/statistikat/kalos), with
-committed core sources and an LP64 OpenBLAS CBLAS/LAPACKE provider. No Java is required.
+committed core sources and the LP64 BLAS and LAPACK configured by R. No Java is required.
 
 Work through an AirPassengers fit, compare two ways to update it, and fit a
 panel in [Seasonal adjustment with Kalos and rkalos](vignettes/kalos-and-rkalos.Rmd).
@@ -126,6 +126,18 @@ verified binary.
 
 ## Source installation
 
+C++17 and Rcpp are required. The default source build links using R’s
+`LAPACK_LIBS`, `BLAS_LIBS` and `FLIBS`. The library paths that R reports
+are available from `core_version()`. Configure probes OpenMP with the
+batch scheduler’s dynamic loop and selects serial execution if the probe
+fails. `KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
+
+### OpenBLAS comparison build
+
+Set `KALOS_BLAS_PROVIDER=openblas` to build against the standalone Kalos
+provider. Existing `KALOS_OPENBLAS_*` overrides also select this build.
+Set `KALOS_BLAS_PROVIDER=r` to use R’s libraries explicitly.
+
 Install 32-bit-integer (LP64) OpenBLAS with CBLAS and LAPACKE. On macOS,
 `brew install openblas` provides both interfaces. Ubuntu and Debian package
 the LAPACKE headers and library separately. Install both development packages
@@ -156,8 +168,7 @@ Kalos's `tools/build-openblas.py`.
 On arm64 CRAN R 4.5, GCC 16 and Homebrew OpenBLAS 0.3.34 passed the
 six-worker batch check with R's runtime. LLVM 23 requires a newer OpenMP
 dispatch ABI and selects serial execution with this R runtime.
-`KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
-Automatic X-13 and native batch fits temporarily use one OpenBLAS thread
+Automatic X-13 and native batch fits in this build temporarily use one OpenBLAS thread
 and restore the previous count on return.
 
 ## Core synchronization

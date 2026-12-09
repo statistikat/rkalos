@@ -9,9 +9,8 @@ Description: R bindings to the independent Kalos C++ engine for
     inference, prediction and X-11 primitives. For the monthly series and
     presets tested, X-13 and TRAMO/SEATS produce the same seasonally adjusted
     values as 'JDemetra+' within documented numerical tolerances.
-    Bundled core sources are built against the OpenBLAS C API (CBLAS/LAPACKE)
-    provider used for these comparisons. Set KALOS_OPENBLAS_ROOT if the
-    required provider is installed in a non-standard location.
+    Bundled core sources use the BLAS and LAPACK configured by R by default.
+    An OpenBLAS C API build is available for comparison with the qualified core.
     Qualified monthly seasonal-adjustment routes include restricted and
     automatic X-13 fits and additive RSA0 TRAMO/SEATS fits.
 License: GPL (>= 3)
@@ -21,9 +20,7 @@ Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports: Rcpp, stats
 LinkingTo: Rcpp
-SystemRequirements: C++17, OpenMP (optional), OpenBLAS C API (cblas.h and
-    lapacke.h with linkable CBLAS/LAPACKE symbols; KALOS_OPENBLAS_ROOT points
-    at a non-standard installation)
+SystemRequirements: C++17, OpenMP (optional), OpenBLAS C API (optional)
 Suggests: tinytest, jsonlite, knitr, rmarkdown
 VignetteBuilder: knitr
 Roxygen: list(roclets = "rd")
