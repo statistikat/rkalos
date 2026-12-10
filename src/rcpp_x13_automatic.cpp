@@ -13,18 +13,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-// The qualified oracle surface runs BLAS kernels single-threaded: OpenBLAS
-// reduces wide kernels in schedule-dependent order, and inside an R process
-// a second OpenBLAS (R's own BLAS) can oversubscribe the pool; the pinned
-// JVM oracle and C++ qualification are both measured per-kernel serial.
-extern "C" int openblas_get_num_threads(void);
-extern "C" void openblas_set_num_threads(int);
+#include "blas_threads.hpp"
 namespace {
-struct ScopedSingleBlas {
-    const int previous = openblas_get_num_threads();
-    ScopedSingleBlas() { openblas_set_num_threads(1); }
-    ~ScopedSingleBlas() { openblas_set_num_threads(previous); }
-};
 
 // The REQUIRED sigma policy arrives as NULL (unset — the fit then answers the
 // pinned fail-closed status, never a default) or the policy name string.
@@ -692,7 +682,7 @@ SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
                 Rcpp::_["msr_policy"]=msr_name,Rcpp::_["mode"]=mode,
                 Rcpp::_["backcast"]=request.backcast,Rcpp::_["forecast"]=request.forecast)),
         Rcpp::_["scope"]="automatic_spec_x13_fit_only",Rcpp::_["backend"]="native");
-    const ScopedSingleBlas worker;
+    [[maybe_unused]] const ScopedSingleBlas worker;
     Rcpp::CharacterVector filters(seasonal);
     return rkalos_batch::submit(defer,
         [request = std::move(request)] { return kalos::x13_automatic_fit(request); },
@@ -704,7 +694,7 @@ SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
 // [[Rcpp::export(name = ".native_x13_estimated_fit", rng = false)]]
 SEXP native_x13_estimated_fit(const std::vector<double>& observations, int year, int period,
                                     const std::string& preset, int frequency = 12, bool defer = false) {
-    const ScopedSingleBlas worker;
+    [[maybe_unused]] const ScopedSingleBlas worker;
     return rkalos_batch::submit(defer, [=] {
         if (preset == "RSA0") return kalos::x13_estimated_rsa0_at_frequency(observations, year, period, frequency);
         if (preset == "RSA1") return kalos::x13_estimated_rsa1_at_frequency(observations, year, period, frequency);

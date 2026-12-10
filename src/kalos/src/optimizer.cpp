@@ -1,4 +1,5 @@
 #include "kalos/optimizer.hpp"
+#include "kalos/linear_algebra.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -132,6 +133,67 @@ bool feasible_direction(const OptimizationResult& result, const std::vector<doub
     return norm_inf(direction) > 0;
 }
 
+// A projected direction can run out of resolvable objective decrease
+// near a boundary. Use the qualified central stencil widths to build a local
+// quadratic in the interior coordinates. Keep one-sided coordinates fixed.
+std::vector<double> local_newton_direction(Evaluator& evaluate, const OptimizationResult& result) {
+    std::vector<std::size_t> free;
+    for (std::size_t j = 0; j < result.coordinates.size(); ++j)
+        if (result.difference_schemes[j] == "central") free.push_back(j);
+    const auto n = free.size();
+    // Two axial probes per diagonal and four per off-diagonal, plus the trial.
+    const auto required = static_cast<int>(2*n*n + 1);
+    if (n == 0 || evaluate.control.max_evaluations - result.evaluations < required) return {};
+
+    const auto sample = [&](std::size_t i, double di, std::size_t j, double dj) {
+        auto point = result.coordinates;
+        point[i] += di;
+        point[j] += dj;
+        const auto value = evaluate(point);
+        return value.status == "available" ? value.value : missing;
+    };
+    DenseMatrix curvature(n, n), rhs(n, 1);
+    const double current = result.final.value;
+    for (std::size_t row = 0; row < n; ++row) {
+        const auto i = free[row];
+        const double hi = result.difference_steps[i];
+        const double up = sample(i, hi, i, 0), down = sample(i, -hi, i, 0);
+        const double diagonal = 2 * (0.5*up + 0.5*down - current) / (hi*hi);
+        if (!std::isfinite(diagonal) || diagonal <= 0) return {};
+        curvature(row, row) = diagonal;
+        rhs(row, 0) = -result.gradient[i];
+        for (std::size_t col = 0; col < row; ++col) {
+            const auto j = free[col];
+            const double hj = result.difference_steps[j];
+            const double pp = sample(i, hi, j, hj), mp = sample(i, -hi, j, hj);
+            const double pm = sample(i, hi, j, -hj), mm = sample(i, -hi, j, -hj);
+            const double cross = ((pp - mp) - (pm - mm)) / (4*hi*hj);
+            if (!std::isfinite(cross)) return {};
+            curvature(row, col) = curvature(col, row) = cross;
+        }
+    }
+
+    std::vector<double> direction(result.coordinates.size(), 0);
+    try {
+        const auto factor = cholesky_factor(curvature);
+        const auto solution = cholesky_solve(factor, rhs);
+        for (std::size_t row = 0; row < n; ++row) {
+            const auto i = free[row];
+            const double step = solution(row, 0);
+            if (!std::isfinite(step) || std::abs(step) > result.difference_steps[i]) return {};
+            direction[i] = step;
+        }
+    } catch (const std::invalid_argument&) {
+        // A non-positive-definite stencil does not supply a local minimum.
+        return {};
+    } catch (const std::overflow_error&) {
+        return {};
+    }
+    const double length = norm_inf(direction);
+    if (length == 0 || length > evaluate.control.max_step) return {};
+    return direction;
+}
+
 bool stationary(const OptimizationResult& r, double tolerance) {
     for (std::size_t j=0; j<r.gradient.size(); ++j) {
         if (!std::isfinite(r.gradient[j]) || !std::isfinite(r.gradient_error[j]) ||
@@ -232,6 +294,9 @@ OptimizationResult minimize_bfgs(const ObjectiveFunction& objective,
             const auto slope = dot(direction, result.gradient);
             if (!std::isfinite(slope) || slope >= 0) { result.status="direction_failure"; return result; }
             alpha = 1;
+            bool tried_recovery = false;
+            const double resolution = 16 * std::numeric_limits<double>::epsilon()
+                * std::max(1.0, std::abs(result.final.value));
             for (int line = 0; line < control.max_line_search; ++line, alpha *= .5) {
                 bool moved = false;
                 for (std::size_t j = 0; j < n; ++j) {
@@ -245,6 +310,29 @@ OptimizationResult minimize_bfgs(const ObjectiveFunction& objective,
                     static_cast<long double>(result.final.value) + control.armijo * alpha * slope) {
                     accepted = true;
                     break;
+                }
+                // Use a remaining line-search trial for a curvature-based
+                // step once further halving is below objective resolution.
+                if (search == 1 && !tried_recovery && line + 1 < control.max_line_search &&
+                    trial.status == "available" && std::abs(trial.value - result.final.value) <= resolution &&
+                    -alpha*slope <= resolution) {
+                    tried_recovery = true;
+                    const auto recovery = local_newton_direction(evaluate, result);
+                    const auto recovery_slope = dot(recovery, result.gradient);
+                    if (std::isfinite(recovery_slope) && recovery_slope < 0) {
+                        for (std::size_t j = 0; j < n; ++j)
+                            proposal[j] = result.coordinates[j] + recovery[j];
+                        if (proposal != result.coordinates) {
+                            ++line;
+                            trial = evaluate(proposal);
+                            if (trial.status == "available" && static_cast<long double>(trial.value) <=
+                                static_cast<long double>(result.final.value) + control.armijo*recovery_slope) {
+                                alpha = 1;
+                                accepted = true;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }

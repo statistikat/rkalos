@@ -4,8 +4,7 @@
 #include "batch_job.hpp"
 #include "kalos/batch_fit.hpp"
 
-extern "C" int openblas_get_num_threads(void);
-extern "C" void openblas_set_num_threads(int);
+#include "blas_threads.hpp"
 
 // [[Rcpp::export(name = ".native_parallel_info")]]
 Rcpp::List native_parallel_info() {
@@ -36,11 +35,7 @@ Rcpp::List native_fit_batch(Rcpp::List requests) {
     // workers can write into the same result.
     std::set<rkalos_batch::Job*> unique(jobs.begin(), jobs.end());
     if (unique.size() != jobs.size()) Rcpp::stop("Duplicate native batch job.");
-    struct RestoreBlas {
-        int threads = openblas_get_num_threads();
-        ~RestoreBlas() { openblas_set_num_threads(threads); }
-    } restore;
-    openblas_set_num_threads(1);
+    [[maybe_unused]] const ScopedSingleBlas blas;
     auto outcomes = kalos::fit_batch(jobs.size(), [&](std::size_t i) {
         jobs[i]->fit();
         return true;

@@ -71,7 +71,56 @@ if ! probe_rounding; then
     fi
 fi
 
-# The vendored core links the OpenBLAS C API provider (src/kalos/backends),
+escape_sed_replacement() {
+    printf '%s' "$1" | sed 's/[\\&|]/\\&/g'
+}
+write_makevars() {
+    for makevars in src/Makevars src/Makevars.win; do
+        sed -e "s|@OPENMP_FLAGS@|$compile_omp|g" \
+            -e "s|@FP_CONTRACT_FLAGS@|$fp_flags|g" \
+            -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
+            -e "s|@KALOS_PROVIDER_CPPFLAGS@|$(escape_sed_replacement "$capi_cppflags")|g" \
+            -e "s|@KALOS_PROVIDER_LINK@|$(escape_sed_replacement "$capi_link")|g" \
+            -e "s|@KALOS_LOCAL_BIND@|$local_bind|g" \
+            -e "s|@KALOS_PROVIDER_OBJECT@|$provider_object|g" \
+            "$makevars.in" > "$makevars"
+    done
+}
+
+# Keep explicit OpenBLAS build settings working for existing consumers.
+blas_provider=${KALOS_BLAS_PROVIDER-}
+if test -z "$blas_provider"; then
+    if test -n "${KALOS_OPENBLAS_ROOT-}${KALOS_OPENBLAS_CPPFLAGS-}${KALOS_OPENBLAS_LINK-}"; then
+        blas_provider=openblas
+    else
+        blas_provider=r
+    fi
+fi
+case "$blas_provider" in
+    r)
+        compile_omp=$openmp_flags
+        link_omp=$openmp_flags
+        capi_cppflags=''
+        capi_link='$(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS)'
+        provider_object=lapack_r.o
+        local_bind=''
+        # On macOS, libRblas can re-export Accelerate. Bind to the R library
+        # so the package follows R's choice of BLAS implementation.
+        if test "$platform" = Darwin; then
+            local_bind='-Wl,-no_implicit_dylibs'
+        fi
+        write_makevars
+        echo "rkalos: using R's configured BLAS and LAPACK."
+        exit 0
+        ;;
+    openblas) ;;
+    *)
+        echo 'rkalos: KALOS_BLAS_PROVIDER must be r or openblas.' >&2
+        exit 1
+        ;;
+esac
+
+# For the OpenBLAS build, the vendored core links the C API provider (src/kalos/backends),
 # the exact numerical surface the CMake-qualified core (and with it the JVM
 # oracle) is measured on: the LAPACKE/CBLAS headers and symbols must be
 # reachable at build and load time. KALOS_OPENBLAS_CPPFLAGS/KALOS_OPENBLAS_LINK
@@ -321,17 +370,6 @@ if test -n "$local_bind"; then
          'LAPACK symbols (no in-process interposition).'
 fi
 
-escape_sed_replacement() {
-    printf '%s' "$1" | sed 's/[\\&|]/\\&/g'
-}
-capi_cppflags=$(escape_sed_replacement "$capi_cppflags")
-capi_link=$(escape_sed_replacement "$capi_link")
-for makevars in src/Makevars src/Makevars.win; do
-    sed -e "s|@OPENMP_FLAGS@|$compile_omp|g" \
-        -e "s|@FP_CONTRACT_FLAGS@|$fp_flags|g" \
-        -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
-        -e "s|@KALOS_OPENBLAS_CPPFLAGS@|$capi_cppflags|g" \
-        -e "s|@KALOS_OPENBLAS_LINK@|$capi_link|g" \
-        -e "s|@KALOS_LOCAL_BIND@|$local_bind|g" \
-        "$makevars.in" > "$makevars"
-done
+capi_cppflags="-DRKALOS_USE_OPENBLAS $capi_cppflags"
+provider_object=kalos/backends/openblas.o
+write_makevars

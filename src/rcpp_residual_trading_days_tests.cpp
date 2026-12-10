@@ -2,18 +2,8 @@
 #include "kalos/residual_trading_days_tests.hpp"
 #include <stdexcept>
 #include <vector>
-// The qualified oracle surface runs BLAS kernels single-threaded: OpenBLAS
-// reduces wide kernels in schedule-dependent order, and inside an R process
-// a second OpenBLAS (R's own BLAS) can oversubscribe the pool; the pinned
-// JVM oracle and C++ qualification are both measured per-kernel serial.
-extern "C" int openblas_get_num_threads(void);
-extern "C" void openblas_set_num_threads(int);
+#include "blas_threads.hpp"
 namespace {
-struct ScopedSingleBlas {
-    const int previous = openblas_get_num_threads();
-    ScopedSingleBlas() { openblas_set_num_threads(1); }
-    ~ScopedSingleBlas() { openblas_set_num_threads(previous); }
-};
 Rcpp::List statistic(const kalos::TradingDaysFTest& test) {
     return Rcpp::List::create(Rcpp::_["value"] = test.statistic, Rcpp::_["pvalue"] = test.p_value);
 }
@@ -31,7 +21,7 @@ Rcpp::List native_residual_trading_days_tests(const std::vector<double>& sa,
         const std::vector<double>& irregular, int start_year, int start_month, int frequency) {
     if (sa.empty() || irregular.empty())
         throw std::invalid_argument("the residual trading-day test needs both component series");
-    const ScopedSingleBlas worker;
+    [[maybe_unused]] const ScopedSingleBlas worker;
     const auto tests = kalos::residual_trading_days_tests(sa, start_year, start_month,
                                                           irregular, start_year, start_month, frequency);
     return Rcpp::List::create(Rcpp::_["td-sa-all"] = statistic(tests.sa_all),

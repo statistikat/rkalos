@@ -16,6 +16,15 @@ jobs:
             serial: false
           - os: ubuntu-latest
             serial: true
+          - os: ubuntu-latest
+            serial: false
+            r_blas: true
+          - os: macos-latest
+            serial: false
+            r_blas: true
+          - os: windows-latest
+            serial: false
+            r_blas: true
     runs-on: ${{ matrix.os }}
     env:
       JAVA_HOME: __KALOS_NO_JAVA__
@@ -30,14 +39,22 @@ jobs:
         with:
           use-public-rspm: true
       - uses: r-lib/actions/setup-pandoc@v2
+      - name: Select Accelerate in R
+        if: matrix.r_blas && runner.os == 'macOS'
+        shell: bash
+        run: |
+          r_lib="$(R RHOME)/lib"
+          test -f "$r_lib/libRblas.vecLib.dylib"
+          sudo ln -sfn libRblas.vecLib.dylib "$r_lib/libRblas.dylib"
       - name: Fetch the locked OpenBLAS recipe
+        if: matrix.r_blas != true
         uses: actions/checkout@v5
         with:
           repository: statistikat/kalos
           ref: 3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c
           path: .kalos-provider
       - name: Build the pinned LP64 provider
-        if: runner.os != 'Windows'
+        if: matrix.r_blas != true && runner.os != 'Windows'
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -48,13 +65,13 @@ jobs:
           python .kalos-provider/tools/build-openblas.py --prefix "$RUNNER_TEMP/openblas" --jobs 2
           echo "KALOS_OPENBLAS_ROOT=$RUNNER_TEMP/openblas" >> "$GITHUB_ENV"
       - name: Set up UCRT build tools for OpenBLAS
-        if: runner.os == 'Windows'
+        if: matrix.r_blas != true && runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
           install: make mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-python
       - name: Build the pinned Windows LP64 provider
-        if: runner.os == 'Windows'
+        if: matrix.r_blas != true && runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           prefix="$(cygpath -m "$RUNNER_TEMP")/openblas"
@@ -88,15 +105,22 @@ jobs:
           stopifnot(identical(fit$status, "ok"), identical(tsp(fit$finalSA), tsp(datasets::AirPassengers)))
           stopifnot(!any(c("rJava", "rjd3toolkit", "rjd3x13", "rjd3tramoseats") %in% loadedNamespaces()))
           provider <- core_version()
-          stopifnot(provider$provider == "OpenBLAS", provider$blas_integer_bits == 32L,
-                    grepl("0.3.34", provider$provider_version, fixed=TRUE))
+          stopifnot(provider$blas_integer_bits == 32L)
+          if ("${{ matrix.r_blas }}" == "true") {
+            stopifnot(provider$provider == "R-configured BLAS/LAPACK")
+            if (Sys.info()[["sysname"]] == "Darwin")
+              stopifnot(grepl("Accelerate[.]framework|libRblas[.]vecLib", provider$BLAS))
+          } else {
+            stopifnot(provider$provider == "OpenBLAS",
+                      grepl("0.3.34", provider$provider_version, fixed=TRUE))
+          }
           info <- provider$parallel
           if ("${{ matrix.serial }}" == "true") stopifnot(!info$compiled, info$probe_threads == 1L)
           if (Sys.info()[["sysname"]] == "Linux" && "${{ matrix.serial }}" == "false") stopifnot(info$probe_threads > 1L)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r-check-${{ matrix.os }}-${{ matrix.serial }}
+          name: r-check-${{ matrix.os }}-${{ matrix.serial }}${{ matrix.r_blas && '-r-blas' || '' }}
           path: check
 
   ubuntu-system-openblas:
@@ -108,6 +132,7 @@ jobs:
         r: ['4.5.3', 'release']
     env:
       MAKEFLAGS: -j2
+      KALOS_BLAS_PROVIDER: openblas
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '2'
     steps:
