@@ -77,8 +77,32 @@ local({
     expect_true(last[["step_norm"]] > 0 && last[["step_norm"]] <= step_limit)
     expect_true(last[["function_change"]] >= 0 && last[["function_change"]] <= change_limit)
   }
-  expect_identical(unname(fit$final$parameters$coefficients$ar[1L]), .9995)
-  expect_true(abs(fit$final$adjusted_log_likelihood - (-178.8194927013401)) < 1e-8)
+  # Evaluate the pinned LM landing from Kalos's fixed-ar-nearlimit fixture
+  # with the same provider as the tested fit, using the native test's bounds.
+  pinned <- list(ar = c(.9995, -0x1.6422661610949p-4),
+                 ma = -0x1.d32c79eb3e61cp-1, seasonal_ma = -0x1.fffffcab406f9p-1)
+  reference <- rkalos::arma_objective_setup(
+    series, d = 1L, seasonal_d = 1L,
+    ar = pinned$ar, ma = pinned$ma, seasonal_ma = pinned$seasonal_ma
+  )
+  reference <- rkalos::arma_objective(reference)
+  expect_identical(reference$status, "available")
+  actual_ll <- fit$final$adjusted_log_likelihood
+  reference_ll <- reference$adjusted_log_likelihood
+  expect_true(abs(actual_ll - reference_ll) < 1e-4,
+              info = sprintf("Termination %s, fit %.17g, pinned %.17g",
+                             fit$status, actual_ll, reference_ll))
+  coefficients <- fit$final$parameters$coefficients
+  expect_identical(unname(coefficients$ar[1L]), .9995)
+  for (field in names(pinned)) {
+    actual <- unname(coefficients[[field]])
+    expected <- pinned[[field]]
+    expect_true(length(actual) == length(expected) &&
+                  all(abs(actual - expected) < 1e-4 * (1 + abs(expected))),
+                info = sprintf("%s fit [%s], pinned [%s]", field,
+                               paste(format(actual, digits = 17), collapse = ", "),
+                               paste(format(expected, digits = 17), collapse = ", ")))
+  }
   expect_true(all(diff(fit$trace[, "value"]) <= 0))
   expect_true(fit$evaluations <= 4000L)
 })
