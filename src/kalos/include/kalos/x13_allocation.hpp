@@ -105,6 +105,7 @@ struct X13PreadjustInput {
 struct X13Preadjustment {
     std::vector<double> a1,a6,a7,a8,a8t,a8s,a8i,a9,a9u,a9cal,a9sa,a9ser,out;
     std::vector<double> a1a,a1b; // empty under zero horizons
+    bool log=false; // determines the scale of the deterministic effects
     std::string status; // "available", "unsupported:<reason>" or "failed:arima_forecasts"
 };
 // Fixed-coefficient preadjustment. Throws std::invalid_argument on shape

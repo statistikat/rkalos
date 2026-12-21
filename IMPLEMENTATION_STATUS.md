@@ -4,6 +4,22 @@ Updated **2026-11-29**. Persephone uses the independent rkalos package.
 The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
 [kalos](../kalos/IMPLEMENTATION_STATUS.md).
 
+## Joint information and non-log pseudo-additive fits
+
+The joint profile result and its nested ARMA information previously exposed
+the objective's two row vectors by reference. An in-place attribute write
+to a returned vector changed the serialized input. The information adapter
+now copies the two maps before publishing them. The gapped log ARMA tests
+check row contents, independent storage where memory profiling is available,
+and byte identity before and after the independent oracle. The historical
+intermittent failure at the 0e064dd pin did not recur in baseline stress
+runs. Its exact trigger remains unconfirmed.
+
+Kalos f73a57a restores level effects additively for non-log pseudo-additive
+fits. The quick and noout outputs preserve X-11 D11, D12 and D13 on the
+observed span. This intentionally differs from the collapsed reference
+finals. The residual trading-day tests continue to use raw X-11 tables.
+
 ## The m31/m32 input-series correction: the residual trading-day F-test attach now tests X-11's raw d11/d13 over the observed domain — the rsa2c fold is the sole mover, every calendar-free route measured bit-identical (2026-11-29)
 
 Version `0.1.0.9041` fixes a CONSUMER-SIDE INPUT MIS-SELECTION: the X-13
