@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Updated the bundled Kalos core to `d64423d`. Automatic X-13 fits with
+  many regressors now apply QR reflectors to four columns at a time,
+  preserving the order of arithmetic within each column.
+
 ## 0.1.1
 
 The package now includes a worked seasonal-adjustment vignette and checks

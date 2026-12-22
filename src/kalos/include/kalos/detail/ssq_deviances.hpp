@@ -32,6 +32,11 @@
 
 namespace kalos::detail {
 
+// Apply a nonzero Householder reflector to the next 'columns' columns.
+// The active window starts at the diagonal in column-major QR storage.
+void pinned_apply_reflector(double* diagonal, std::size_t stride, std::size_t length,
+                            std::size_t columns, double beta);
+
 // Pinned DataPointer.norm2 (LAPACK dnrm2 scaling, order-sensitive), used by
 // Reflector.larfg; the dcmpg-guarded scale comparison treats NaN specially.
 inline double pinned_data_norm2(const double* p, std::size_t n) {
