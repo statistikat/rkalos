@@ -114,6 +114,10 @@ kalos::X13Preadjustment rebuild_preadjustment(SEXP value) {
     if(TYPEOF(status)!=STRSXP || Rf_xlength(status)!=1 || STRING_ELT(status,0)==NA_STRING)
         throw std::invalid_argument(shape);
     kalos::X13Preadjustment pre;
+    const SEXP log=named(value,"log",shape);
+    if(TYPEOF(log)!=LGLSXP || Rf_xlength(log)!=1 || LOGICAL(log)[0]==NA_LOGICAL)
+        throw std::invalid_argument(shape);
+    pre.log=LOGICAL(log)[0]==TRUE;
     pre.status=Rcpp::as<std::string>(status);
     const SEXP tables=named(value,"tables",shape);
     const std::array<const char*,13> names={"a1","a6","a7","a8","a8t","a8s","a8i","a9",

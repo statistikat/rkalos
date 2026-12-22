@@ -701,6 +701,17 @@ local({
     fields <- regmatches(id, regexec("^(.*)_([^_]+)_([0-9]+)_([0-9]+)$", id))[[1L]]
     result <- fit_case(fields[2L], mode = modes[[fields[3L]]], backcast = as.integer(fields[4L]),
                        forecast = as.integer(fields[5L]))
+    if (fields[3L] == "PseudoAdditive" && fields[2L] %in% c("quick", "noout")) {
+      components <- c(finalSA="d11", finalTrend="d12", finalIrregular="d13")
+      for (name in names(components)) {
+        key <- components[[name]]
+        raw <- result$results[[key]]
+        observed <- stats::window(raw, start=stats::start(result$finalSA), end=stats::end(result$finalSA))
+        expect_identical(observed, result[[name]], info=id)
+        expect_identical(observed, result$finals$tables[[paste0(key,"final")]], info=id)
+      }
+      expect_true(all(is.finite(unlist(result$finals$tables))), info=id)
+    }
     test <- result$diagnostics$combined_seasonality
     lines <- panel[[header]]
     expect_identical(test$summary, sub("^summary ", "", lines[startsWith(lines, "summary ")]), info = id)

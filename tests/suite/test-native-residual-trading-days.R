@@ -396,19 +396,8 @@ local({
     info = 'the restricted-route no-echo zero-horizon table is the full observation span')
 })
 local({
-  # The input-selection half, zero-composition corner (consequence of the
-  # m31/m32 correction): the 'quick' golden request under mode
-  # 'pseudo_additive' delivers an available fit whose published ADDITIVE
-  # composition collapses — identically-zero finalSA and finalIrregular (the
-  # route's own published finals, witnessed by the D8 panel of
-  # test-native-x13-automatic.R). The pre-9041 attach read exactly those
-  # collapsed finals, the pinned machine declined the zero component, and the
-  # fields stayed absent. The reference reads X-11's RAW d11/d13 tables, which
-  # for this request are a real decomposition, so the fields now compute —
-  # from the observation-span slice of the RAW tables (wiring and captured
-  # words pinned below). This is the documented D8 collapse of the DELIVERED
-  # composition, not a defect of the raw tables; the attach's own decline
-  # path for genuinely untestable inputs stays in the first half above.
+  # Level pseudo-additive fits preserve X-11 factors when the deterministic
+  # offsets vanish. TD diagnostics must still consume the raw tables.
   primitive <- getFromNamespace('native_residual_trading_days_tests', 'rkalos')
   td_components <- getFromNamespace('.x13_td_components', 'rkalos')
   attach <- getFromNamespace('.attach_td_tests', 'rkalos')
@@ -447,11 +436,13 @@ local({
       check_mu = TRUE, accept_airline = FALSE, ur_limit = 0.95),
     regression = list(mean_test_initial = 1.96, mean_test_final = 1, tsig = 1),
     mode = 'pseudo_additive', frequency = 12L, start_period = start[2L], first_year = start[1L])
-  expect_identical(fit$status, 'available', info = 'the zero-composition fit is still delivered')
-  expect_true(all(as.numeric(fit$finalSA) == 0) && all(as.numeric(fit$finalIrregular) == 0),
-    info = 'the route publishes the collapsed additive composition')
-  expect_false(is.null(fit$diagnostics$td.ftest.sa),
-    info = 'the RAW-table input is testable even where the delivered composition collapsed')
+  expect_identical(fit$status, 'available')
+  expect_identical(fit$finalSA, fit$results$d11)
+  expect_identical(fit$finalTrend, fit$results$d12)
+  expect_identical(fit$finalIrregular, fit$results$d13)
+  expect_identical(fit$finals$tables$d16, fit$results$d10)
+  expect_true(all(is.finite(unlist(fit$finals$tables))))
+  expect_false(is.null(fit$diagnostics$td.ftest.sa))
   expect_false(is.null(fit$diagnostics$td.ftest.i), info = 'both td names attach here')
   quick_td <- td_components(fit)
   stopifnot(!is.null(quick_td))
@@ -459,15 +450,15 @@ local({
                              as.integer(stats::start(fit$finalSA)[1L]),
                              as.integer(stats::start(fit$finalSA)[2L]))
   expect_identical(fit$diagnostics$td.ftest.sa[c('value', 'pvalue')], quick_expected[['td-sa-all']],
-    info = 'zero-composition td.ftest.sa wiring identical to the primitive on the RAW slice')
+    info = 'pseudo-additive td.ftest.sa wiring identical to the primitive on the RAW slice')
   expect_identical(fit$diagnostics$td.ftest.i[c('value', 'pvalue')], quick_expected[['td-i-all']],
-    info = 'zero-composition td.ftest.i wiring identical to the primitive on the RAW slice')
+    info = 'pseudo-additive td.ftest.i wiring identical to the primitive on the RAW slice')
   # Captured words of this corner (m32 native capture on the 9040 lane,
   # levels input — the fit's preadjustment log flag is FALSE).
   expect_true(abs(fit$diagnostics$td.ftest.sa$value - 1.4013874070094325) <=
-                1e-12 * (1 + 1.4013874070094325), info = 'zero-composition td-sa F tuple')
+                1e-12 * (1 + 1.4013874070094325), info = 'pseudo-additive td-sa F tuple')
   expect_true(abs(fit$diagnostics$td.ftest.i$value - 1.7872141165946491) <=
-                1e-12 * (1 + 1.7872141165946491), info = 'zero-composition td-i F tuple')
+                1e-12 * (1 + 1.7872141165946491), info = 'pseudo-additive td-i F tuple')
 })
 
 # Optional diagnostics must ignore tables from a different domain, including

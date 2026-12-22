@@ -83,6 +83,7 @@ void require(bool condition, const char* message) {
 } // namespace
 X13Preadjustment x13_preadjust(const X13PreadjustInput& input) {
     X13Preadjustment out;
+    out.log=input.log;
     const std::size_t n=input.input.size();
     require(n>0, "x13 preadjust requires a non-empty series");
     require(input.backcast>=0&&input.forecast>=0,
@@ -230,13 +231,29 @@ X13Finals x13_restore(const X13RestoreInput& input) {
         return std::vector<double>(v.begin()+nb, v.begin()+nb+n); };
     const X11DecompositionMode mode=input.mode;
     const std::vector<double>& a1=input.pre.a1;
-    const std::vector<double> t21=invOp(mode, invOp(mode, input.pre.a6, input.pre.a7),
+    // A level model supplies offsets (neutral zero), even when X-11
+    // returns pseudo-additive seasonal and irregular ratios (neutral one).
+    const bool level_pseudo=mode==X11DecompositionMode::pseudo_additive && !input.pre.log;
+    const auto effect=level_pseudo ? X11DecompositionMode::additive : mode;
+    const std::vector<double> t21=invOp(effect, invOp(effect, input.pre.a6, input.pre.a7),
         input.pre.a9cal);
-    const std::vector<double> t16=invOp(mode, invOp(mode, input.d10, input.pre.a8s), t21);
-    const std::vector<double> t11=invOp(mode,
-        invOp(mode, invOp(mode, input.d11, input.pre.a8t), input.pre.a8i), input.pre.a9sa);
-    const std::vector<double> t12=invOp(mode, input.d12, input.pre.a8t);
-    const std::vector<double> t13=invOp(mode, input.d13, input.pre.a8i);
+    std::vector<double> t16=invOp(effect, invOp(effect, input.d10, input.pre.a8s), t21);
+    const std::vector<double> t11=invOp(effect,
+        invOp(effect, invOp(effect, input.d11, input.pre.a8t), input.pre.a8i), input.pre.a9sa);
+    const std::vector<double> t12=invOp(effect, input.d12, input.pre.a8t);
+    std::vector<double> t13=invOp(effect, input.d13, input.pre.a8i);
+    if (level_pseudo) {
+        for (std::size_t i=0;i<m;++i) {
+            // Preserve the original factors exactly when nothing is restored.
+            const double seasonal=input.pre.a8s[i]+t21[i];
+            const bool same_trend=input.pre.a8t[i]==0.;
+            require(t12[i]!=0., "pseudo-additive restoration requires a nonzero trend");
+            t16[i]=same_trend && seasonal==0. ? input.d10[i]
+                : 1.+(input.d12[i]*(input.d10[i]-1.)+seasonal)/t12[i];
+            t13[i]=same_trend && input.pre.a8i[i]==0. && input.pre.a9sa[i]==0.
+                ? input.d13[i] : t11[i]/t12[i];
+        }
+    }
     if (nf>0) { // the pinned dom(a1a) != null branch
         out.d11a=std::vector<double>(t11.end()-nf, t11.end());
         out.d12a=std::vector<double>(t12.end()-nf, t12.end());
@@ -253,6 +270,21 @@ X13Finals x13_restore(const X13RestoreInput& input) {
     out.d18=f18; out.d16=f16; out.d11final=f11; out.d12final=f12; out.d13final=f13;
     const std::vector<double> a8i=mid(input.pre.a8i),c17=mid(input.c17),
         d12=mid(input.d12),d13=mid(input.d13);
+    if (level_pseudo) {
+        // C17 replacement removes the irregular in level units.
+        out.e1=op(effect,a1,a8i);
+        out.e2=op(effect,f11,a8i);
+        out.e3=correct(d13,c17,1.);
+        out.e11=out.e2;
+        for (std::size_t i=0;i<n;++i) if (c17[i]==0.) {
+            const double irregular=input.d11[nb+i]-d12[i];
+            out.e1[i]-=irregular;
+            out.e2[i]=f12[i];
+            out.e11[i]=f12[i]+irregular;
+        }
+        out.status="available";
+        return out;
+    }
     const std::vector<double> v28=op(mode, a1, a8i);
     const std::vector<double> v24b=op(mode, f11, a8i);
     out.e1=correct(v28, c17, op(mode, a1, f13));

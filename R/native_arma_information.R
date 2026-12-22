@@ -49,7 +49,12 @@ native_arma_information_labels <- function(result, objective) {
   }
   result$regression_information <- regression
   result$objective <- "negative_concentrated_log_likelihood_without_constant_observation_Jacobian"
-  result$adjustment <- objective$adjustment
+  # Keep the published row maps independent of the reusable objective,
+  # including when a native consumer edits the returned vectors in place.
+  adjustment <- objective$adjustment
+  adjustment$local_rows <- adjustment$local_rows[]
+  adjustment$source_rows <- adjustment$source_rows[]
+  result$adjustment <- adjustment
   structure(result, class = "persephone_native_arma_information")
 }
 
@@ -103,7 +108,7 @@ native_regression_information <- function(objective,
     result$arma_coefficients <- information$coefficients
     result$arma_covariance <- information$covariance
     result$arma_information_status <- information$status
-    result$adjustment <- objective$adjustment
+    result$adjustment <- information$adjustment
     return(structure(result,class="persephone_native_regression_information"))
   }
   information <- native_arma_information(objective,coordinates,control,

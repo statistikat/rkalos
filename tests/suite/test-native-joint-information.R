@@ -17,6 +17,26 @@ local({
     fit <- optimize(context,control=list(max_iterations=200L,max_evaluations=4000L))
     original <- serialize(context,NULL)
     result <- joint(context,fit$coordinates)
+    expect_identical(serialize(context,NULL),original,info=ca$id)
+    if (ca$id %in% c("4-arma-gaps-log", "12-arma-gaps-log")) {
+      # Check the two five-gap maps independently of the serialized size.
+      rows <- which(!is.na(ca$arguments$series[ca$rows]))
+      expect_identical(context$adjustment$local_rows, rows, info=ca$id)
+      expect_identical(context$adjustment$source_rows, ca$rows[rows], info=ca$id)
+      for (a in list(result$adjustment, result$arma_information$adjustment)) {
+        expect_identical(a, unserialize(original)$adjustment, info=ca$id)
+        if (isTRUE(base::capabilities("profmem"))) {
+          for (field in c("local_rows", "source_rows")) {
+            # An in-place native write to a returned map must not reach the input.
+            input <- tracemem(context$adjustment[[field]])
+            output <- tracemem(a[[field]])
+            untracemem(context$adjustment[[field]])
+            untracemem(a[[field]])
+            expect_false(identical(input, output), info=paste(ca$id, field))
+          }
+        }
+      }
+    }
     expect_identical(result$status,"available",info=ca$id)
     expect_true(result$available && result$propagates_ARMA_uncertainty)
     expect_identical(result$method,"joint_profile_ml")
@@ -50,7 +70,7 @@ local({
     expect_equal(result$standard_errors,sqrt(diag(result$covariance)),tolerance=0)
     expect_true(result$evaluations==result$arma_information$evaluations+result$sensitivity_evaluations)
     expect_true(all(is.finite(result$sensitivity_error)) && all(result$sensitivity_error>=0))
-    expect_identical(serialize(context,NULL),original)
+    expect_identical(serialize(context,NULL),original,info=ca$id)
     expect_identical(unserialize(serialize(result,NULL)),result)
   }
   ca <- cases[["4-ar-complete-none"]];context <- do.call(setup,ca$arguments)
