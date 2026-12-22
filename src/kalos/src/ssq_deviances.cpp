@@ -27,6 +27,53 @@
 #include <limits>
 
 namespace kalos::detail {
+
+void pinned_apply_reflector(double* diagonal, std::size_t stride, std::size_t length,
+                            std::size_t columns, double beta) {
+    const double* v = diagonal;
+    const auto update = [=](double* x, double s) {
+        if (s != 0.0) { // dcmpl ifeq: a NaN s still applies
+            x[0] -= s;
+            const double c = -s * beta;
+            for (std::size_t t = 1; t < length; ++t) {
+                x[t] += c * v[t];
+            }
+        }
+    };
+
+    // Interleave independent columns to hide the latency of each sum.
+    // Keep the pinned row order within every sum, including the scalar tail.
+    std::size_t j = 0;
+    for (; j + 4 <= columns; j += 4) {
+        double* x0 = diagonal + (j + 1) * stride;
+        double* x1 = x0 + stride;
+        double* x2 = x1 + stride;
+        double* x3 = x2 + stride;
+        double s0 = x0[0] / beta;
+        double s1 = x1[0] / beta;
+        double s2 = x2[0] / beta;
+        double s3 = x3[0] / beta;
+        for (std::size_t t = 1; t < length; ++t) {
+            s0 += x0[t] * v[t];
+            s1 += x1[t] * v[t];
+            s2 += x2[t] * v[t];
+            s3 += x3[t] * v[t];
+        }
+        update(x0, s0);
+        update(x1, s1);
+        update(x2, s2);
+        update(x3, s3);
+    }
+    for (; j < columns; ++j) {
+        double* x = diagonal + (j + 1) * stride;
+        double s = x[0] / beta;
+        for (std::size_t t = 1; t < length; ++t) {
+            s += x[t] * v[t];
+        }
+        update(x, s);
+    }
+}
+
 namespace {
 
 // jdplus.toolkit.base.api.math.Constants.
@@ -788,22 +835,7 @@ struct hwp_n {
     // Reflector.lapply over the trailing columns k + 1..n - 1 of the current
     // window (rows k..m - 1), the reflector reading its own storage tail.
     void lapply(std::size_t k, std::size_t len) {
-        const std::size_t xstart = k * (m + 1);
-        const double b = beta[k];
-        for (std::size_t j = k + 1; j < n; ++j) {
-            const std::size_t cpos = j * m + k;
-            double s = qr[cpos] / b;
-            for (std::size_t t = 1; t < len; ++t) {
-                s += qr[cpos + t] * qr[xstart + t];
-            }
-            if (s != 0.0) { // dcmpl ifeq: a NaN s applies
-                qr[cpos] -= s;
-                const double c = -s * b;
-                for (std::size_t t = 1; t < len; ++t) {
-                    qr[cpos + t] += c * qr[xstart + t];
-                }
-            }
-        }
+        pinned_apply_reflector(qr.data() + k * (m + 1), m, len, n - k - 1, beta[k]);
     }
 
     void decompose(const std::vector<std::vector<double>>& xcols, std::size_t nfixed_) {
