@@ -177,13 +177,13 @@ Rcpp::List refine_payload(const kalos::ArmaRefinement& r) {
         bp[static_cast<R_xlen_t>(i)]=m.bp;bq[static_cast<R_xlen_t>(i)]=m.bq;
         bic[static_cast<R_xlen_t>(i)]=m.bic;loglik[static_cast<R_xlen_t>(i)]=m.log_likelihood;
     }
-    Rcpp::Nullable<Rcpp::List> differencing=Rcpp::Nullable<Rcpp::List>(R_NilValue);
+    Rcpp::RObject differencing=R_NilValue;
     if(r.differencing) {
         const auto& d=*r.differencing;
-        differencing=Rcpp::Nullable<Rcpp::List>(Rcpp::List::create(Rcpp::_["d"]=d.d,
+        differencing=Rcpp::List::create(Rcpp::_["d"]=d.d,
             Rcpp::_["seasonal_d"]=d.seasonal_d,Rcpp::_["mean_correction"]=d.mean_correction,
             Rcpp::_["t_mean"]=d.t_mean,Rcpp::_["ml_used"]=d.ml_used,
-            Rcpp::_["nextstep_calls"]=d.nextstep_calls));
+            Rcpp::_["nextstep_calls"]=d.nextstep_calls);
     }
     return Rcpp::List::create(Rcpp::_["p"]=r.p,Rcpp::_["q"]=r.q,Rcpp::_["bp"]=r.bp,
         Rcpp::_["bq"]=r.bq,Rcpp::_["d"]=r.d,Rcpp::_["seasonal_d"]=r.seasonal_d,
@@ -235,41 +235,35 @@ Rcpp::List cascade_round(const kalos::AutoCascadeRoundRecord& r) {
         Rcpp::_["asy_diagonal"]=kalos_x13_rcpp::reals_out(r.asy_diagonal),
         Rcpp::_["cascade_ok"]=r.cascade_ok);
 }
+// Own each temporary list until List::create has installed it in the parent.
+// Nullable only borrows a pointer, which can go stale on the next R allocation.
+template<class T>
+Rcpp::RObject optional_payload(const std::optional<T>& value, Rcpp::List (*wrap)(const T&)) {
+    if (!value) return R_NilValue;
+    return wrap(*value);
+}
+
 // One decision-chain entry: the stage/round tags, the pinned scalar echoes and
 // the consumed unit's qualified record (R NULL when the stage carries no
 // payload). The vocabulary mirrors the chain struct of
 // docs/contracts/x13-automatic-pipeline-contract.md verbatim.
 Rcpp::List decision_record(const kalos::AutoDecisionRecord& entry) {
-    Rcpp::Nullable<Rcpp::List> transformation=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.transformation)transformation=Rcpp::Nullable<Rcpp::List>(
-        transformation_payload(*entry.transformation));
-    Rcpp::Nullable<Rcpp::List> mean=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.mean)mean=Rcpp::Nullable<Rcpp::List>(mean_payload(*entry.mean));
-    Rcpp::Nullable<Rcpp::List> outliers=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.outliers)outliers=Rcpp::Nullable<Rcpp::List>(outliers_payload(*entry.outliers));
-    Rcpp::Nullable<Rcpp::List> regtest=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.regtest)regtest=Rcpp::Nullable<Rcpp::List>(regtest_payload(*entry.regtest));
-    Rcpp::Nullable<Rcpp::List> accept=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.accept)accept=Rcpp::Nullable<Rcpp::List>(accept_payload(*entry.accept));
-    Rcpp::Nullable<Rcpp::List> refine=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.refine)refine=Rcpp::Nullable<Rcpp::List>(refine_payload(*entry.refine));
-    Rcpp::Nullable<Rcpp::List> pass2=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.pass2)pass2=Rcpp::Nullable<Rcpp::List>(pass2_payload(*entry.pass2));
-    Rcpp::Nullable<Rcpp::List> unitroots=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.unitroots)unitroots=Rcpp::Nullable<Rcpp::List>(unitroots_payload(*entry.unitroots));
-    Rcpp::Nullable<Rcpp::List> matest=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.matest)matest=Rcpp::Nullable<Rcpp::List>(matest_payload(*entry.matest));
-    Rcpp::Nullable<Rcpp::List> meanrule=Rcpp::Nullable<Rcpp::List>(R_NilValue);
-    if(entry.meanrule)meanrule=Rcpp::Nullable<Rcpp::List>(meanrule_payload(*entry.meanrule));
     Rcpp::List cascade;
     for(const auto& round : entry.cascade)cascade.push_back(cascade_round(round));
     Rcpp::List result=Rcpp::List::create(Rcpp::_["stage"]=entry.stage,Rcpp::_["round"]=entry.round,
         Rcpp::_["scalars"]=scalars_vector(entry.scalars),
         Rcpp::_["notes"]=Rcpp::CharacterVector(entry.notes.begin(),entry.notes.end()),
-        Rcpp::_["transformation"]=transformation,Rcpp::_["mean"]=mean,
-        Rcpp::_["outliers"]=outliers,Rcpp::_["regtest"]=regtest,Rcpp::_["accept"]=accept,
-        Rcpp::_["refine"]=refine,Rcpp::_["pass2"]=pass2,Rcpp::_["unitroots"]=unitroots,
-        Rcpp::_["matest"]=matest,Rcpp::_["meanrule"]=meanrule,Rcpp::_["cascade"]=cascade);
+        Rcpp::_["transformation"]=optional_payload(entry.transformation, transformation_payload),
+        Rcpp::_["mean"]=optional_payload(entry.mean, mean_payload),
+        Rcpp::_["outliers"]=optional_payload(entry.outliers, outliers_payload),
+        Rcpp::_["regtest"]=optional_payload(entry.regtest, regtest_payload),
+        Rcpp::_["accept"]=optional_payload(entry.accept, accept_payload),
+        Rcpp::_["refine"]=optional_payload(entry.refine, refine_payload),
+        Rcpp::_["pass2"]=optional_payload(entry.pass2, pass2_payload),
+        Rcpp::_["unitroots"]=optional_payload(entry.unitroots, unitroots_payload),
+        Rcpp::_["matest"]=optional_payload(entry.matest, matest_payload),
+        Rcpp::_["meanrule"]=optional_payload(entry.meanrule, meanrule_payload),
+        Rcpp::_["cascade"]=cascade);
     // Include the no-effect model as row one for both modules. The Easter
     // record indexes its first non-baseline candidate at zero (none is -1).
     if (entry.atd || entry.eas) {
