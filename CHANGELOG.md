@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Updated the bundled Kalos core to `34405b7`. Automatic X-13 fits now
+  use packed QR for wide designs, evaluate independent optimizer probes
+  in parallel and score groups of outlier candidates together. Sparse
+  covariance calculations speed up forecast standard errors.
+
 - Fixed intermittent corruption of X-13 decision records, nested differencing
   details and the restricted fit’s sigma policy when R collected temporary
   objects during scalar or batch result construction.
