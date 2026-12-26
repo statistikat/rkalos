@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed intermittent corruption of X-13 decision records, nested differencing
+  details and the restricted fit’s sigma policy when R collected temporary
+  objects during scalar or batch result construction.
+
 - Updated the bundled Kalos core to `d64423d`. Automatic X-13 fits with
   many regressors now apply QR reflectors to four columns at a time,
   preserving the order of arithmetic within each column.

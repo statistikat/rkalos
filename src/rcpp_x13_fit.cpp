@@ -51,10 +51,9 @@ Rcpp::List native_x13_fit(SEXP values,SEXP variables_list,SEXP log,SEXP frequenc
     request.backcast=Rcpp::as<int>(backcast);
     request.forecast=Rcpp::as<int>(forecast);
     const auto result=kalos::x13_fit(request);
-    const Rcpp::Nullable<Rcpp::CharacterVector> sigma_field=result.sigma_set
-        ? Rcpp::Nullable<Rcpp::CharacterVector>(
-            Rcpp::wrap(std::string(kalos_x11_rcpp::policy_name(result.sigma))))
-        : Rcpp::Nullable<Rcpp::CharacterVector>(R_NilValue);
+    const Rcpp::RObject sigma_field=result.sigma_set
+        ? Rcpp::wrap(std::string(kalos_x11_rcpp::policy_name(result.sigma)))
+        : R_NilValue;
     Rcpp::List out=Rcpp::List::create(Rcpp::_["schema_version"]=1,
         Rcpp::_["type"]="x13_fit",Rcpp::_["status"]=result.status,
         // The provenance echo is complete whether or not the run completed,
