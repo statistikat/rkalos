@@ -4,6 +4,7 @@
 #include "kalos/numerics.hpp"
 
 #include <algorithm>
+#include <cfenv>
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
@@ -50,6 +51,71 @@ void sandwich(const std::vector<double>& a, std::vector<double>& p,
     }
 }
 
+bool all_finite(const std::vector<double>& v) {
+    return std::all_of(v.begin(), v.end(), [](double x) { return std::isfinite(x); });
+}
+
+// Most rows of the companion transition are single shifts. Index the nonzeros
+// of this fit's T in increasing lag order, preserving both product reductions.
+// With round-to-nearest and sums starting at +0, omitted zero products cannot
+// affect a finite sum. Keep dense products for other modes and for 0 * Inf/NaN.
+class Transition {
+public:
+    Transition(const std::vector<double>& t, std::size_t n) : t_(t), n_(n) {
+        if (std::fegetround() != FE_TONEAREST || !all_finite(t)) return;
+        offsets_.reserve(n + 1);
+        indices_.reserve(2 * n);
+        for (std::size_t i = 0; i < n; ++i) {
+            offsets_.push_back(indices_.size());
+            for (std::size_t k = 0; k < n; ++k)
+                if (t[i + n * k] != 0.) indices_.push_back(k);
+        }
+        offsets_.push_back(indices_.size());
+    }
+
+    bool sparse() const { return !offsets_.empty(); }
+
+    void propagate_state(std::vector<double>& state, std::vector<double>& next) const {
+        if (sparse() && all_finite(state)) multiply(state.data(), next.data());
+        else matrix_times_vector(t_, n_, state, next);
+        state.swap(next);
+    }
+
+    void propagate_covariance(std::vector<double>& p, std::vector<double>& tp) const {
+        if (!sparse() || !all_finite(p)) return sandwich(t_, p, n_, tp);
+        for (std::size_t j = 0; j < n_; ++j)
+            multiply(p.data() + n_ * j, tp.data() + n_ * j);
+        // Even finite inputs may have overflowed in the first product.
+        if (!all_finite(tp)) return sandwich(t_, p, n_, tp);
+        std::fill(p.begin(), p.end(), 0.);
+        for (std::size_t j = 0; j < n_; ++j) {
+            double* const out = p.data() + n_ * j;
+            for (std::size_t q = offsets_[j]; q < offsets_[j + 1]; ++q) {
+                const std::size_t k = indices_[q];
+                const double b = t_[j + n_ * k];
+                const double* const column = tp.data() + n_ * k;
+                for (std::size_t i = 0; i < n_; ++i) out[i] += column[i] * b;
+            }
+        }
+    }
+
+private:
+    void multiply(const double* x, double* y) const {
+        for (std::size_t i = 0; i < n_; ++i) {
+            double sum = 0.;
+            for (std::size_t q = offsets_[i]; q < offsets_[i + 1]; ++q) {
+                const std::size_t k = indices_[q];
+                sum += t_[i + n_ * k] * x[k];
+            }
+            y[i] = sum;
+        }
+    }
+
+    const std::vector<double>& t_;
+    const std::size_t n_;
+    std::vector<std::size_t> offsets_, indices_;
+};
+
 void symmetrize(std::vector<double>& p, std::size_t n) {
     for (std::size_t j = 0; j < n; ++j)
         for (std::size_t i = 0; i < j; ++i) {
@@ -67,6 +133,9 @@ double maximum_abs(const std::vector<double>& p) {
 // Gauss-Jordan solution of the (M^2) x (M^2) Lyapunov system with partial
 // pivoting; b is consumed, the solution returned.
 std::vector<double> solve_linear(std::vector<double> a, std::vector<double> b, std::size_t n) {
+    std::vector<std::size_t> rows(n);
+    std::vector<double> factors(n);
+    const bool nearest = std::fegetround() == FE_TONEAREST;
     for (std::size_t col = 0; col < n; ++col) {
         std::size_t pivot = col;
         double best = std::fabs(a[col + n * col]);
@@ -77,18 +146,32 @@ std::vector<double> solve_linear(std::vector<double> a, std::vector<double> b, s
             }
         if (!(best > 0.) || !std::isfinite(best))
             throw std::domain_error("stationary Lyapunov system is singular");
-        if (pivot != col)
-            for (std::size_t k = 0; k < n; ++k) std::swap(a[col + n * k], a[pivot + n * k]);
+        std::swap(a[col + n * col], a[pivot + n * col]);
         std::swap(b[col], b[pivot]);
         const double diagonal = a[col + n * col];
-        for (std::size_t k = 0; k < n; ++k) a[col + n * k] /= diagonal;
         b[col] /= diagonal;
+        std::size_t count = 0;
+        bool finite_factors = true;
         for (std::size_t row = 0; row < n; ++row) {
             if (row == col) continue;
             const double factor = a[row + n * col];
             if (factor == 0.) continue;
-            for (std::size_t k = 0; k < n; ++k) a[row + n * k] -= factor * a[col + n * k];
+            rows[count] = row;
+            factors[count++] = factor;
+            if (!std::isfinite(factor)) finite_factors = false;
             b[row] -= factor * b[col];
+        }
+        // Only later columns participate in subsequent pivots. Apply the row
+        // swap and elimination one column at a time, in the same pivot order.
+        // Either sign of a zero in a future pivot column is skipped above.
+        for (std::size_t k = col + 1; k < n; ++k) {
+            double* const column = a.data() + n * k;
+            if (pivot != col) std::swap(column[col], column[pivot]);
+            column[col] /= diagonal;
+            const double value = column[col];
+            if (nearest && finite_factors && value == 0.) continue;
+            for (std::size_t j = 0; j < count; ++j)
+                column[rows[j]] -= factors[j] * value;
         }
     }
     return b;
@@ -197,8 +280,7 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     } catch (const std::domain_error&) {
         return std::nullopt;
     }
-    if (!std::all_of(pstat.begin(), pstat.end(), [](double v) { return std::isfinite(v); }))
-        return std::nullopt;
+    if (!all_finite(pstat)) return std::nullopt;
     std::vector<double> pm(nn * nn, 0.), pc(nn * nn, 0.);
     for (std::size_t i = 0; i < mm; ++i)
         for (std::size_t j = 0; j < mm; ++j)
@@ -208,15 +290,15 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     std::vector<double> x(nn, 0.);
     std::vector<std::vector<double>> xs(p, std::vector<double>(nn, 0.));
     std::vector<double> zm(nn), zc(nn), gain0(nn), next_state(nn), ap(nn * nn);
-    const auto propagate_state = [&](std::vector<double>& state) {
-        matrix_times_vector(t, nn, state, next_state);
-        state.swap(next_state);
-    };
+    const Transition transition(t, nn);
+    // Once the diffuse component is exactly zero it stays zero. Only the
+    // finite component receives the innovation loading.
+    bool diffuse = k > 0 || !transition.sparse();
     const auto propagate_covariance = [&] {
-        sandwich(t, pm, nn, ap);
-        sandwich(t, pc, nn, ap);
+        if (diffuse) transition.propagate_covariance(pm, ap);
+        transition.propagate_covariance(pc, ap);
         for (std::size_t j = 0; j < nn * nn; ++j) pc[j] += loading[j];
-        symmetrize(pm, nn);
+        if (diffuse) symmetrize(pm, nn);
         symmetrize(pc, nn);
     };
 
@@ -225,11 +307,11 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     // update with its branch thresholds, rank-annihilation kill, propagation
     // by T and symmetrization order).
     for (std::size_t step = 0; step < n; ++step) {
-        matrix_times_vector(pm, nn, z, zm);
+        if (diffuse) matrix_times_vector(pm, nn, z, zm);
         matrix_times_vector(pc, nn, z, zc);
         double a = 0., b = 0.;
         for (std::size_t i = 0; i < nn; ++i) {
-            a += z[i] * zm[i];
+            if (diffuse) a += z[i] * zm[i];
             b += z[i] * zc[i];
         }
         if (a > 1e-12) {
@@ -241,15 +323,15 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
                     pc[i + nn * j] -= (zm[i] * zc[j] + zc[i] * zm[j]) * inverse;
                     pc[i + nn * j] += scaled * zm[i] * zm[j];
                 }
-            if (maximum_abs(pm) < 1e-9) std::fill(pm.begin(), pm.end(), 0.);
-        } else {
-            if (maximum_abs(pm) < 1e-9) std::fill(pm.begin(), pm.end(), 0.);  // rank annihilated
-            if (b > 1e-14) {
-                for (std::size_t i = 0; i < nn; ++i) gain0[i] = zc[i] / b;
-                for (std::size_t j = 0; j < nn; ++j)
-                    for (std::size_t i = 0; i < nn; ++i)
-                        pc[i + nn * j] -= zc[i] * zc[j] / b;
-            } else std::fill(gain0.begin(), gain0.end(), 0.);
+        } else if (b > 1e-14) {
+            for (std::size_t i = 0; i < nn; ++i) gain0[i] = zc[i] / b;
+            for (std::size_t j = 0; j < nn; ++j)
+                for (std::size_t i = 0; i < nn; ++i)
+                    pc[i + nn * j] -= zc[i] * zc[j] / b;
+        } else std::fill(gain0.begin(), gain0.end(), 0.);
+        if (diffuse && maximum_abs(pm) < 1e-9) {
+            std::fill(pm.begin(), pm.end(), 0.);
+            diffuse = !transition.sparse();
         }
         for (std::size_t j = 0; j < p; ++j) {
             std::vector<double>& state = xs[j];
@@ -257,16 +339,18 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
             for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * state[i];
             const double innovation = columns[j][step] - prediction;
             for (std::size_t i = 0; i < nn; ++i) state[i] += gain0[i] * innovation;
-            propagate_state(state);
+            transition.propagate_state(state, next_state);
         }
         double prediction = 0.;
         for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * x[i];
         const double innovation = response[step] - prediction;
         for (std::size_t i = 0; i < nn; ++i) x[i] += gain0[i] * innovation;
-        propagate_state(x);
+        transition.propagate_state(x, next_state);
         propagate_covariance();
     }
 
+    // Future rows never read the diffuse component, even for short histories.
+    diffuse = false;
     // Future rows: predict-only response; the columns record their
     // sensitivities on the prior states and propagate under T alone (the
     // JVM FastDkFilter skips the gain where the response is missing).
@@ -286,7 +370,7 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
             for (std::size_t i = 0; i < nn; ++i) prediction += z[i] * state[i];
             s[j] = columns[j][n + static_cast<std::size_t>(h) - 1] - prediction;
             forecast += s[j] * coefficients[j];
-            propagate_state(state);
+            transition.propagate_state(state, next_state);
         }
         for (std::size_t i = 0; i < p; ++i)
             for (std::size_t j = 0; j < p; ++j) variance += s[i] * covariance[i * p + j] * s[j];
@@ -300,7 +384,7 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
         if (!std::isfinite(error)) return std::nullopt;
         errors[static_cast<std::size_t>(h) - 1] = error;
         if (h < months) {  // the predict-only response step for the next row
-            propagate_state(x);
+            transition.propagate_state(x, next_state);
             propagate_covariance();
         }
     }

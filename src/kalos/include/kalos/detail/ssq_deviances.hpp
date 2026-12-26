@@ -24,6 +24,7 @@
 // stored by SarimaModel, the negation from the Kalos convention happening in
 // the caller).
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -184,6 +185,13 @@ public:
         int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
         PinnedComputerShape shape = PinnedComputerShape::Full,
         PinnedRegressionDiagnostics* diagnostics = nullptr);
+
+    // Two finite-difference probes of the same model. Each lane owns its
+    // filter, design, pivot sequence and solve, including failures.
+    std::array<std::optional<PinnedMachinePoint>, 2> evaluate_pair(
+        const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
+        int period, const std::vector<std::vector<double>>& design,
+        const std::vector<double>& first, const std::vector<double>& second);
 
 private:
     struct Storage;

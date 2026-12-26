@@ -21,6 +21,10 @@ endforeach()
 set_target_properties(kalos PROPERTIES SOURCES "${core_objects}" LINKER_LANGUAGE CXX)
 target_link_options(kalos INTERFACE --coverage)
 
+# Match covr's -O0 core when computing the bitwise QR reference. Under
+# directed rounding, GCC can round the optimized reference differently.
+target_compile_options(test_ssq_reflector PRIVATE -O0)
+
 # This suite calls header-only SEATS filters directly. Its translation unit
 # owns those counters, even though the implementations are package headers.
 target_compile_options(test_seats_linear_filters PRIVATE -O0 --coverage)

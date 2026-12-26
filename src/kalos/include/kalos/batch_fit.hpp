@@ -11,16 +11,12 @@ namespace kalos {
 template <typename Result>
 using BatchFitOutcome = std::variant<std::exception_ptr, Result>;
 
-// Fit independent inputs indexed [0, count). The callable must be safe to
-// invoke concurrently and use native data only. Keep host API calls on the
-// calling thread, and configure the BLAS provider to use one thread before
-// running concurrent fits. Kalos does not change process-wide BLAS settings.
-//
-// Outcomes follow input order. A fitting exception occupies that input's
-// slot and the other fits still run. The interrupt callback runs on the
-// calling thread between bounded groups, and its exceptions propagate.
-template <typename Fit>
-auto fit_batch(std::size_t count, const Fit& fit, const Interrupt& interrupt = {}) {
+namespace detail {
+
+enum class BatchSchedule { Dynamic, Static };
+
+template <BatchSchedule Schedule, typename Fit>
+auto fit_batch_impl(std::size_t count, const Fit& fit, const Interrupt& interrupt = {}) {
     using Result = std::decay_t<std::invoke_result_t<const Fit&, std::size_t>>;
     std::vector<BatchFitOutcome<Result>> outcomes(count);
     if (count == 0) return outcomes;
@@ -44,10 +40,19 @@ auto fit_batch(std::size_t count, const Fit& fit, const Interrupt& interrupt = {
             const auto width = static_cast<int>(std::min(group_size, count - first));
 #pragma omp parallel num_threads(team)
             {
-                const detail::ParallelFloatingEnvironment environment(caller_environment);
+                const ParallelFloatingEnvironment environment(caller_environment);
+                if constexpr (Schedule == BatchSchedule::Static) {
+                    // Same-model perturbations have similar work. Assign them
+                    // once and join at the end of the parallel region.
+#pragma omp for schedule(static) nowait
+                    for (int offset = 0; offset < width; ++offset) {
+                        if (environment.ready()) run(first + offset);
+                    }
+                } else {
 #pragma omp for schedule(dynamic, 1)
-                for (int offset = 0; offset < width; ++offset) {
-                    if (environment.ready()) run(first + offset);
+                    for (int offset = 0; offset < width; ++offset) {
+                        if (environment.ready()) run(first + offset);
+                    }
                 }
             }
             for (int offset = 0; offset < width; ++offset) {
@@ -67,6 +72,21 @@ auto fit_batch(std::size_t count, const Fit& fit, const Interrupt& interrupt = {
     }
     if (interrupt && !in_parallel_region()) interrupt();
     return outcomes;
+}
+
+} // namespace detail
+
+// Fit independent inputs indexed [0, count). The callable must be safe to
+// invoke concurrently and use native data only. Keep host API calls on the
+// calling thread, and configure the BLAS provider to use one thread before
+// running concurrent fits. Kalos does not change process-wide BLAS settings.
+//
+// Outcomes follow input order. A fitting exception occupies that input's
+// slot and the other fits still run. The interrupt callback runs on the
+// calling thread between bounded groups, and its exceptions propagate.
+template <typename Fit>
+auto fit_batch(std::size_t count, const Fit& fit, const Interrupt& interrupt = {}) {
+    return detail::fit_batch_impl<detail::BatchSchedule::Dynamic>(count, fit, interrupt);
 }
 
 } // namespace kalos
