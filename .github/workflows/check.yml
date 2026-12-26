@@ -94,6 +94,9 @@ jobs:
             any::rcmdcheck
           dependencies: '"hard"'
       - run: python tools/sync-core.py --verify
+      - name: Check R BLAS with a single OpenMP runtime
+        if: matrix.r_blas && runner.os == 'macOS'
+        run: sh tools/check-macos-openmp.sh
       - name: Check archive
         shell: Rscript {0}
         run: rcmdcheck::rcmdcheck(args="--no-manual", error_on="error", check_dir="check")

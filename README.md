@@ -132,6 +132,23 @@ are available from `core_version()`. Configure probes OpenMP with the
 batch scheduler’s dynamic loop and selects serial execution if the probe
 fails. `KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
 
+### macOS runtime checks
+
+When R ships `libomp.dylib`, configure tests the selected compiler against
+that runtime. Loading a second copy from Homebrew can crash R during a fit.
+If the compiler needs newer OpenMP symbols, the R BLAS build checks a
+serial link. If that still loads two runtimes, installation stops. Check
+`config.log` and remove conflicting OpenMP linker flags from your Makevars.
+Run `sh tools/check-macos-openmp.sh` from the source checkout to test the
+selected toolchain and the serial fallback. After installation,
+`core_version()$parallel` reports the active mode.
+
+GCC can use `libstdc++` while a prebuilt Rcpp uses `libc++`. When configure
+cannot confirm a matching C++ runtime, it disables Rcpp's demangling of
+exception type names and stack traces. In the tested mixed-runtime build,
+invalid external regressors raised an R condition with the original message
+and the `C++Error` class. The specific C++ type name was unavailable.
+
 ### OpenBLAS comparison build
 
 Set `KALOS_BLAS_PROVIDER=openblas` to build against the standalone Kalos
