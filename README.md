@@ -107,22 +107,21 @@ independently, or as absent when the stationary sample is too short.
 
 ## Ubuntu 24.04 binary for R 4.5.3
 
-On amd64, download the file ending in `_R-4.5.3_ubuntu-24.04_amd64.tar.gz`
-from [GitHub Releases](https://github.com/statistikat/rkalos/releases).
-Install the runtime libraries and Rcpp, then install the downloaded binary.
+The Ubuntu amd64 binary uses system OpenBLAS and LAPACKE. For 0.9.1,
+download and unzip the `rkalos-R-4.5.3-ubuntu-24.04-amd64` artifact from
+the [R package workflow](https://github.com/statistikat/rkalos/actions/workflows/check.yml)
+for the desired commit. Install the runtime libraries and Rcpp first.
 
 ```sh
 sudo apt-get install libopenblas0-pthread liblapacke libgomp1
 Rscript -e 'if (!requireNamespace("Rcpp", quietly = TRUE)) install.packages("Rcpp", repos = "https://cloud.r-project.org")'
-R CMD INSTALL rkalos_0.9.0_R-4.5.3_ubuntu-24.04_amd64.tar.gz
+R CMD INSTALL rkalos_0.9.1_R-4.5.3_ubuntu-24.04_amd64.tar.gz
 ```
 
-For a branch build, download the `rkalos-R-4.5.3-ubuntu-24.04-amd64`
-artifact from the **R package** Actions run and unzip it first. CI installs
-the binary into a fresh R library and fits AirPassengers before uploading it.
-Version 0.9.0 publishes when the package checks pass on `main`. For later
-versions, pushing a tag matching `v<DESCRIPTION version>` publishes the
-verified binary.
+CI installs the binary into a fresh R library and fits AirPassengers before
+uploading it. For versions after 0.9.0, publication to
+[GitHub Releases](https://github.com/statistikat/rkalos/releases) requires
+a tag matching `v<DESCRIPTION version>`.
 
 ## Source installation
 
