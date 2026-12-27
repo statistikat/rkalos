@@ -11,6 +11,9 @@ A named list. The entries \code{restricted_fit},
   \code{automatic_fit}, \code{estimated_x13_fit},
   \code{tramo_preprocessing}, and \code{tramo_seats_fit} describe the
   supported inputs and outputs for the corresponding fit functions.
+  For these seasonal-adjustment fits, \code{frequencies} lists the supported
+  periods per year. The legacy \code{frequency} field retains the monthly
+  value of 12. Standalone TRAMO preprocessing requires monthly data.
   \code{primitives} lists the individual numerical operations. The
   top-level \code{fit} flag refers to unrestricted fitting.
 }

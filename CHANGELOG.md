@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fit capabilities now list monthly and quarterly frequencies and distinguish
+  the calendar tests for all seven TRAMO–SEATS templates. Automatic X-13
+  frequency errors identify both supported frequencies.
+- The optimizer can certify convergence near a stationary AR(1) boundary
+  using the analytic score when finite differences fail.
+
 ## 0.9.1
 
 - Source builds use R's configured BLAS and LAPACK by default. The

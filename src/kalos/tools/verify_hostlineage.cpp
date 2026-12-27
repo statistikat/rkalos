@@ -37,7 +37,7 @@
 // objects (tmp_opencode/kalos-ci4-fix/hl_proof/). The same harness proves
 // kernel-vs-original-C equality (0 mismatches / 17M points, all kernels).
 //
-// Build (repo tools are standalone; no CMake target):
+// Standalone build (also registered in CTest):
 //   c++ -O2 -DNDEBUG -ffp-contract=off -std=gnu++17 -I include
 //       src/hostlineage.cpp src/hostlineage_tables.cpp
 //       tools/verify_hostlineage.cpp -o verify_hostlineage -lm
@@ -125,7 +125,7 @@ struct Sha256 {
     for (int i = 0; i < 8; ++i) tail[i] = uint8_t(bitslen >> (56 - 8 * i));
     update(tail, 8);
     char out[65];
-    for (int i = 0; i < 8; ++i) std::sprintf(out + 8 * i, "%08x", h[i]);
+    for (int i = 0; i < 8; ++i) std::snprintf(out + 8 * i, 9, "%08x", h[i]);
     out[64] = 0;
     return out;
   }
@@ -148,6 +148,17 @@ uint64_t bits(double x) {
   std::memcpy(&u, &x, 8);
   return u;
 }
+// Invalid operations produce the default quiet NaN with opposite signs
+// on AArch64 and x86. Use the original x86 sign only for that word when
+// neither input supplied a NaN. Keep payloads, propagated NaNs, signed
+// zeros and all other words exact in both the vectors and the grids.
+uint64_t kat_bits(double result, double x, double y = 0.0) {
+  const uint64_t word = bits(result);
+  if (word == 0x7ff8000000000000ULL && !std::isnan(x) && !std::isnan(y))
+    return 0xfff8000000000000ULL;
+  return word;
+}
+
 double frombits(uint64_t u) {
   double x;
   std::memcpy(&x, &u, 8);
@@ -166,6 +177,12 @@ uint64_t rnd() {
   return z ^ (z >> 31);
 }
 double rnd_uniform() { return (rnd() >> 11) * 0x1.0p-53; }
+// The pinned sequence draws the exponent before the mantissa. C++17
+// leaves the order of the arguments of ldexp unspecified.
+double rnd_scaled(double offset, int range, int minimum) {
+  const int exponent = static_cast<int>(rnd() % range) + minimum;
+  return std::ldexp(offset + rnd_uniform(), exponent);
+}
 // Log-uniform positive double in (0, 2^1023]: random exponent+mantissa with
 // the top exponent bit masked off (never inf, never NaN; subnormals occur).
 double rnd_loguniform_pos() { return frombits(rnd() & 0x7FEFFFFFFFFFFFFFULL); }
@@ -184,9 +201,8 @@ struct KernelReport {
   unsigned long long bad = 0;
   Sha256 hash;
   explicit KernelReport(const char* n) : name(n) {}
-  void feed(double r) {
+  void feed(uint64_t u) {
     ++checked;
-    uint64_t u = bits(r);
     hash.update(&u, 8);
   }
   void note(bool ok, double a, double b, double got, double want) {
@@ -218,7 +234,7 @@ double (*const h_atan2)(double, double) = std::atan2;
   do {                                                                   \
     double g_ = (kern)(x);                                               \
     if (g_kat) {                                                         \
-      (rep).feed(g_);                                                    \
+      (rep).feed(kat_bits(g_, (x)));                                     \
     } else {                                                             \
       double h_ = (host)(x);                                             \
       bool ok_ = bits(g_) == bits(h_) ||                                 \
@@ -230,7 +246,7 @@ double (*const h_atan2)(double, double) = std::atan2;
   do {                                                                   \
     double g_ = (kern)((x), (y));                                        \
     if (g_kat) {                                                         \
-      (rep).feed(g_);                                                    \
+      (rep).feed(kat_bits(g_, (x), (y)));                                \
     } else {                                                             \
       double h_ = (host)((x), (y));                                      \
       bool ok_ = bits(g_) == bits(h_) ||                                 \
@@ -265,8 +281,7 @@ void battery_sincos() {
     CHECK1(rep_cos, glibc_cos, h_cos, -x);
   }
   for (unsigned long long i = 0; i < 2'000'000; ++i) {  // branred path
-    int e = (int)(rnd() % 2100) - 1075;
-    double x = std::ldexp(1.0 + rnd_uniform(), e);
+    double x = rnd_scaled(1.0, 2100, -1075);
     CHECK1(rep_sin, glibc_sin, h_sin, x);
     CHECK1(rep_cos, glibc_cos, h_cos, x);
   }
@@ -326,8 +341,8 @@ void battery_log() {
     CHECK1(rep_log, glibc_log, h_log, x);
   }
   for (unsigned long long i = 0; i < 1'000'000; ++i) {  // near-1 branch
-    double x = 1.0 + (rnd_uniform() < 0.5 ? 1 : -1) *
-                         std::ldexp(rnd_uniform(), (int)(rnd() % 27) - 27);
+    const int sign = rnd_uniform() < 0.5 ? 1 : -1;
+    double x = 1.0 + sign * rnd_scaled(0.0, 27, -27);
     CHECK1(rep_log, glibc_log, h_log, x);
   }
   CHECK1(rep_log, glibc_log, h_log, 0.0);
@@ -351,7 +366,7 @@ void battery_pow() {
   }
   // Integer exponents over a log-sweep of bases (preparation / ucarima pow).
   for (unsigned long long i = 0; i < 1'500'000; ++i) {
-    double base = std::ldexp(1.0 + rnd_uniform(), (int)(rnd() % 600) - 300);
+    double base = rnd_scaled(1.0, 600, -300);
     double y = (double)((long long)(rnd() % 4000) - 2000);
     CHECK2(rep_pow, glibc_pow, h_pow, base, y);
     CHECK2(rep_pow, glibc_pow, h_pow, -base, y);
@@ -359,15 +374,15 @@ void battery_pow() {
   // Non-integer exponents, |y| in the special-case-free band.
   for (unsigned long long i = 0; i < 2'000'000; ++i) {
     double base = rnd_loguniform_pos();
-    double y = (rnd_uniform() < 0.5 ? 1 : -1) *
-               std::ldexp(rnd_uniform(), (int)(rnd() % 70) - 60);
+    const int sign = rnd_uniform() < 0.5 ? 1 : -1;
+    double y = sign * rnd_scaled(0.0, 70, -60);
     CHECK2(rep_pow, glibc_pow, h_pow, base, y);
     CHECK2(rep_pow, glibc_pow, h_pow, -base, y);
   }
   // Near-1 bases with large exponents (exp-branch and scale specials).
   for (unsigned long long i = 0; i < 1'000'000; ++i) {
-    double base = 1.0 + (rnd_uniform() < 0.5 ? 1 : -1) *
-                            std::ldexp(rnd_uniform(), (int)(rnd() % 40) - 40);
+    const int sign = rnd_uniform() < 0.5 ? 1 : -1;
+    double base = 1.0 + sign * rnd_scaled(0.0, 40, -40);
     double y = (double)((long long)(rnd() % 4000000) - 2000000);
     CHECK2(rep_pow, glibc_pow, h_pow, base, y);
   }
@@ -394,7 +409,7 @@ void battery_hypot() {
     CHECK2(rep_hypot, glibc_hypot, h_hypot, x, y);
   }
   for (unsigned long long i = 0; i < 2'000'000; ++i) {  // ratio sweep
-    double ax = std::ldexp(1.0 + rnd_uniform(), (int)(rnd() % 2048) - 1074);
+    double ax = rnd_scaled(1.0, 2048, -1074);
     double r = rnd_uniform();  // ay/ax in [0,1): crosses the EPS band
     double ay = ax * r;
     CHECK2(rep_hypot, glibc_hypot, h_hypot, ax, ay);
@@ -411,13 +426,15 @@ void battery_hypot() {
 
 void battery_atan2() {
   for (unsigned long long i = 0; i < 3'000'000; ++i) {
-    double y = rnd_loguniform_pos() * ((rnd() & 1) ? 1 : -1);
-    double x = rnd_loguniform_pos() * ((rnd() & 1) ? 1 : -1);
+    double y = rnd_loguniform_pos();
+    if (!(rnd() & 1)) y = -y;
+    double x = rnd_loguniform_pos();
+    if (!(rnd() & 1)) x = -x;
     CHECK2(rep_atan2, glibc_atan2, h_atan2, y, x);
   }
   for (unsigned long long i = 0; i < 2'000'000; ++i) {  // extreme ratios
-    double y = std::ldexp(1.0 + rnd_uniform(), (int)(rnd() % 2100) - 1050);
-    double x = std::ldexp(1.0 + rnd_uniform(), (int)(rnd() % 2100) - 1050);
+    double y = rnd_scaled(1.0, 2100, -1050);
+    double x = rnd_scaled(1.0, 2100, -1050);
     CHECK2(rep_atan2, glibc_atan2, h_atan2, y, x);
     CHECK2(rep_atan2, glibc_atan2, h_atan2, -y, -x);
   }
@@ -446,12 +463,13 @@ void battery_asinacos() {
   dense_1arg(rep_acos, glibc_acos, h_acos, -1.5, 1.5, 4'000'000);
   dense_1arg(rep_asin, glibc_asin, h_asin, -1.5, 1.5, 4'000'000);
   for (unsigned long long i = 0; i < 2'000'000; ++i) {  // segment-boundary bands
-    double x = (rnd() & 1 ? 1.0 : -1.0) * (0.125 + rnd_uniform() * 0.875);
+    const double sign = rnd() & 1 ? 1.0 : -1.0;
+    double x = sign * (0.125 + rnd_uniform() * 0.875);
     CHECK1(rep_acos, glibc_acos, h_acos, x);
     CHECK1(rep_asin, glibc_asin, h_asin, x);
   }
   for (unsigned long long i = 0; i < 400'000; ++i) {  // just inside +-1
-    double x = 1.0 - std::ldexp(rnd_uniform(), (int)(rnd() % 53) - 53);
+    double x = 1.0 - rnd_scaled(0.0, 53, -53);
     CHECK1(rep_acos, glibc_acos, h_acos, x);
     CHECK1(rep_asin, glibc_asin, h_asin, -x);
   }
@@ -536,15 +554,15 @@ void replay_census(const char* path) {
 // docs/contracts/x13-automatic-pipeline-contract.md).
 
 uint64_t kat_eval(const char* sym, double a, double b) {
-  if (!std::strcmp(sym, "sin")) return bits(glibc_sin(a));
-  if (!std::strcmp(sym, "cos")) return bits(glibc_cos(a));
-  if (!std::strcmp(sym, "exp")) return bits(glibc_exp(a));
-  if (!std::strcmp(sym, "log")) return bits(glibc_log(a));
-  if (!std::strcmp(sym, "pow")) return bits(glibc_pow(a, b));
-  if (!std::strcmp(sym, "hypot")) return bits(glibc_hypot(a, b));
-  if (!std::strcmp(sym, "atan2")) return bits(glibc_atan2(a, b));
-  if (!std::strcmp(sym, "acos")) return bits(glibc_acos(a));
-  if (!std::strcmp(sym, "asin")) return bits(glibc_asin(a));
+  if (!std::strcmp(sym, "sin")) return kat_bits(glibc_sin(a), a);
+  if (!std::strcmp(sym, "cos")) return kat_bits(glibc_cos(a), a);
+  if (!std::strcmp(sym, "exp")) return kat_bits(glibc_exp(a), a);
+  if (!std::strcmp(sym, "log")) return kat_bits(glibc_log(a), a);
+  if (!std::strcmp(sym, "pow")) return kat_bits(glibc_pow(a, b), a, b);
+  if (!std::strcmp(sym, "hypot")) return kat_bits(glibc_hypot(a, b), a, b);
+  if (!std::strcmp(sym, "atan2")) return kat_bits(glibc_atan2(a, b), a, b);
+  if (!std::strcmp(sym, "acos")) return kat_bits(glibc_acos(a), a);
+  if (!std::strcmp(sym, "asin")) return kat_bits(glibc_asin(a), a);
   std::printf("kat: unknown kernel %s\n", sym);
   std::exit(2);
 }
@@ -630,6 +648,22 @@ const KatDigest kKatDigests[] = {
 bool g_print_kat = false;
 
 void run_kat(unsigned long long& fails) {
+  // Exercise both signs on every host and guard the exact comparison for
+  // explicit NaNs, payloads, signed zero and adjacent finite values.
+  const double quiet = frombits(0x7ff8000000000000ULL);
+  const double negative = frombits(0xfff8000000000000ULL);
+  const double payload = frombits(0x7ff8000000001234ULL);
+  if (kat_bits(quiet, INFINITY) != bits(negative) ||
+      kat_bits(negative, INFINITY) != bits(negative) ||
+      kat_bits(quiet, quiet) != bits(quiet) ||
+      kat_bits(quiet, 1.0, quiet) != bits(quiet) ||
+      kat_bits(payload, 1.0) != bits(payload) ||
+      kat_bits(payload, payload) != bits(payload) ||
+      kat_bits(0.0, 1.0) == kat_bits(-0.0, 1.0) ||
+      kat_bits(1.0, 1.0) == kat_bits(nexttoward_up(1.0), 1.0)) {
+    std::printf("kat: comparison changed a protected output bit\n");
+    ++fails;
+  }
   if (g_print_kat) {
     std::printf("// --print-kat: paste over kKatVecs and kKatDigests\n");
     for (const KatVec& v : kKatVecs)

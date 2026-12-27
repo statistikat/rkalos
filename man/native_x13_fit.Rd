@@ -3,7 +3,7 @@
 \name{native_x13_fit_automatic}
 \alias{native_x13_fit_automatic}
 \alias{native_x13_fit}
-\title{Seasonally adjust a monthly series with a custom X-13 specification}
+\title{Seasonally adjust a monthly or quarterly series with a custom X-13 specification}
 \usage{
 native_x13_fit_automatic(
   series,
@@ -51,8 +51,8 @@ native_x13_fit(
 )
 }
 \arguments{
-\item{series}{Complete finite univariate monthly \code{ts} or numeric
-vector in observation order.}
+\item{series}{Complete finite monthly or quarterly observations as a
+univariate \code{ts} or numeric vector in observation order.}
 
 \item{transform}{Named list with \code{aicc}, the adjustment to the
 log-model AICc for the log-versus-level comparison.}
@@ -87,10 +87,10 @@ when seasonal filter selection uses the moving seasonality ratio.}
 
 \item{backcast, forecast}{Extension counts before and after the data.
 \code{native_x13_fit()} requires zero. For the automatic fit, positive
-counts denote months and negative counts denote years.}
+counts denote periods and negative counts denote years.}
 
-\item{frequency, start_period, first_year}{Calendar frequency (12) and
-first month (1–12) and year. For a numeric vector, supply
+\item{frequency, start_period, first_year}{Calendar frequency (4 or 12),
+first quarter (1–4) or month (1–12), and year. For a numeric vector, supply
 \code{frequency} and \code{start_period}, and supply \code{first_year}
 for the automatic fit. The fixed fit dates a vector from year 1.
 For a \code{ts}, these can be read from the series. Explicit calendar
@@ -137,10 +137,11 @@ Use \code{"undefined"} to leave the assignment unspecified.}
 
 \item{log}{Whether to use logs for preadjustment. Requires positive data.}
 
-\item{seasonal}{Fixed seasonal filter names, one for each of the 12
-calendar months, chosen from \code{"stable"}, \code{"s3x1"},
+\item{seasonal}{Fixed seasonal filter names, one per month or quarter.
+Choose from \code{"stable"}, \code{"s3x1"},
 \code{"s3x3"}, \code{"s3x5"}, \code{"s3x9"}, and \code{"s3x15"}.
-If named, use \code{"1"} through \code{"12"}.}
+If named, use \code{"1"} through \code{"4"} for quarters or
+\code{"1"} through \code{"12"} for months.}
 
 \item{trend_length}{Odd Henderson filter length of at least five.}
 }
@@ -231,6 +232,9 @@ fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),
   trend_length = 13L)
 fit$status
 head(fit$finalSA)
+quarterly <- native_x13_fit(UKgas, seasonal = rep("s3x9", 4),
+  trend_length = 5L)
+head(quarterly$finalSA)
 }
 \seealso{
 \code{\link{native_x13_estimated_fit}}, \code{\link{capabilities}}

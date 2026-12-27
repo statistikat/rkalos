@@ -166,8 +166,8 @@ native_x13_fit_automatic_product <- function(series,transform,automodel,outliers
     return(native_external_fit(series, spec, "x13", td, user, td_test, control, stock))
   }
   y <- as.numeric(series)
-  # The raw selection parser requires a nonempty vector. The monthly decoder
-  # always has twelve filters; the core refuses other frequencies first.
+  # Provide a nonempty filter vector even for unsupported frequencies.
+  # The core checks frequency before it checks the filter count.
   seasonal <- rep("msr", if (f == 4L) 4L else 12L)
   result<-.native_x13_fit_automatic(y,f,start_period,first_year,
     tr$aicc,am$max_d,am$max_bd,am$ub1,am$ub2,am$cancel,am$precision,am$models_count,

@@ -106,3 +106,16 @@ local({
   expect_true(all(diff(fit$trace[, "value"]) <= 0))
   expect_true(fit$evaluations <= 4000L)
 })
+
+local({
+  # The public example places the optimum closer to one than a difference step.
+  y <- ts(100 + sin(seq_len(120) / 3), start = c(2000, 1), frequency = 12)
+  objective <- rkalos::arma_objective_setup(y, ar = NA_real_, initial = list(ar = 0.2))
+  fit <- rkalos::arma_optimize(objective)
+  expect_identical(fit$status, "converged_gradient")
+  expect_true(fit$converged && fit$success)
+  expect_true(abs(fit$final$parameters$coefficients$ar - 0.9999973335004856) < 1e-12)
+  expect_identical(unname(fit$difference_schemes), "analytic_ar1")
+  expect_true(abs(fit$gradient) + fit$gradient_error <= fit$control$gradient_tolerance)
+  expect_true(fit$final$value < fit$initial$value)
+})

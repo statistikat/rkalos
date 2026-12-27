@@ -1,4 +1,8 @@
-# rkalos implementation changes needed
+# rkalos implementation review archive
+
+All five November review items were resolved. The original findings and
+checks below document that review. See the [README](README.md) for current
+capabilities and the [core lock](core.lock.json) for the bundled revision.
 
 Implementation checked 2026-11-23 on macOS ARM64. Development version `0.1.0.9001` uses the existing Kalos snapshot `0e064dd`.
 Refreshed 2026-11-27 at commit `7ae3949`, version `0.1.0.9032`, core `6fee68c`; all five review items remain fixed and were re-certified through every subsequent re-pin. The historical verification section is retained as recorded.
@@ -40,7 +44,7 @@ m8/m10/m10-s2 baselines in both lanes.
 
 ## P1 — Fix the X-11 adapter build
 
-**Fixed.** The B, C and D pass adapters call the qualified table converter. A clean source archive installed and loaded. All **4,162** B/C/D assertions passed. The build uses the core’s unfused floating-point setting, and the R test reader preserves binary64 values from the frozen decimal fixtures. [B adapter](src/rcpp_x11_b_pass.cpp) · [Fixture reader](inst/tinytest/helpers/fixtures.R)
+**Fixed.** The B, C and D pass adapters call the qualified table converter. A clean source archive installed and loaded. All **4,162** B/C/D assertions passed. The build uses the core’s unfused floating-point setting, and the R test reader preserves binary64 values from the frozen decimal fixtures. [B adapter](src/rcpp_x11_b_pass.cpp) · [Fixture reader](tests/suite/helpers/fixtures.R)
 
 ## P1 — Give automatic-fit selection tables the correct calendar
 
