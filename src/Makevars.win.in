@@ -1,5 +1,5 @@
 CXX_STD = CXX17
-PKG_CPPFLAGS = -Ikalos/include @KALOS_PROVIDER_CPPFLAGS@
+PKG_CPPFLAGS = -Ikalos/include @KALOS_PROVIDER_CPPFLAGS@ @RKALOS_RCPP_FLAGS@
 PKG_CXXFLAGS = @FP_CONTRACT_FLAGS@ @OPENMP_FLAGS@
 PKG_LIBS = @OPENMP_LINK@ @KALOS_PROVIDER_LINK@ @KALOS_LOCAL_BIND@
 OBJECTS = RcppExports.o \
@@ -141,6 +141,6 @@ OBJECTS = RcppExports.o \
 
 # Every wrapper and vendored translation unit must agree on core structure layouts.
 all: $(SHLIB)
-$(OBJECTS): kalos/include/kalos/revision.hpp
+$(OBJECTS): kalos/include/kalos/revision.hpp Makevars.win
 rcpp_parallel.o rcpp_seats.o rcpp_x13_automatic.o: batch_job.hpp
-rcpp_parallel.o rcpp_residual_trading_days_tests.o rcpp_x13_automatic.o: blas_threads.hpp Makevars.win
+rcpp_parallel.o rcpp_residual_trading_days_tests.o rcpp_x13_automatic.o: blas_threads.hpp

@@ -107,22 +107,21 @@ independently, or as absent when the stationary sample is too short.
 
 ## Ubuntu 24.04 binary for R 4.5.3
 
-On amd64, download the file ending in `_R-4.5.3_ubuntu-24.04_amd64.tar.gz`
-from [GitHub Releases](https://github.com/statistikat/rkalos/releases).
-Install the runtime libraries and Rcpp, then install the downloaded binary.
+The Ubuntu amd64 binary uses system OpenBLAS and LAPACKE. For 0.9.1,
+download and unzip the `rkalos-R-4.5.3-ubuntu-24.04-amd64` artifact from
+the [R package workflow](https://github.com/statistikat/rkalos/actions/workflows/check.yml)
+for the desired commit. Install the runtime libraries and Rcpp first.
 
 ```sh
 sudo apt-get install libopenblas0-pthread liblapacke libgomp1
 Rscript -e 'if (!requireNamespace("Rcpp", quietly = TRUE)) install.packages("Rcpp", repos = "https://cloud.r-project.org")'
-R CMD INSTALL rkalos_0.9.0_R-4.5.3_ubuntu-24.04_amd64.tar.gz
+R CMD INSTALL rkalos_0.9.1_R-4.5.3_ubuntu-24.04_amd64.tar.gz
 ```
 
-For a branch build, download the `rkalos-R-4.5.3-ubuntu-24.04-amd64`
-artifact from the **R package** Actions run and unzip it first. CI installs
-the binary into a fresh R library and fits AirPassengers before uploading it.
-Version 0.9.0 publishes when the package checks pass on `main`. For later
-versions, pushing a tag matching `v<DESCRIPTION version>` publishes the
-verified binary.
+CI installs the binary into a fresh R library and fits AirPassengers before
+uploading it. For versions after 0.9.0, publication to
+[GitHub Releases](https://github.com/statistikat/rkalos/releases) requires
+a tag matching `v<DESCRIPTION version>`.
 
 ## Source installation
 
@@ -131,6 +130,23 @@ C++17 and Rcpp are required. The default source build links using R’s
 are available from `core_version()`. Configure probes OpenMP with the
 batch scheduler’s dynamic loop and selects serial execution if the probe
 fails. `KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
+
+### macOS runtime checks
+
+When R ships `libomp.dylib`, configure tests the selected compiler against
+that runtime. Loading a second copy from Homebrew can crash R during a fit.
+If the compiler needs newer OpenMP symbols, the R BLAS build checks a
+serial link. If that still loads two runtimes, installation stops. Check
+`config.log` and remove conflicting OpenMP linker flags from your Makevars.
+Run `sh tools/check-macos-openmp.sh` from the source checkout to test the
+selected toolchain and the serial fallback. After installation,
+`core_version()$parallel` reports the active mode.
+
+GCC can use `libstdc++` while a prebuilt Rcpp uses `libc++`. When configure
+cannot confirm a matching C++ runtime, it disables Rcpp's demangling of
+exception type names and stack traces. In the tested mixed-runtime build,
+invalid external regressors raised an R condition with the original message
+and the `C++Error` class. The specific C++ type name was unavailable.
 
 ### OpenBLAS comparison build
 

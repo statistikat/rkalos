@@ -1,7 +1,7 @@
 Package: rkalos
 Type: Package
 Title: R Interface to the Kalos Time Series Engine
-Version: 0.9.0
+Version: 0.9.1
 Authors@R: person("Alexander", "Kowarik", email = "alexander.kowarik@statistik.gv.at",
     role = c("aut", "cre"), comment = c(ORCID = "0000-0001-8598-4130"))
 Description: R bindings to the independent Kalos C++ engine for

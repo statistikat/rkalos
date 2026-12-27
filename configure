@@ -10,40 +10,8 @@ platform=$(uname -s)
 probe_dir=".rkalos-openmp-$$"
 mkdir "$probe_dir"
 trap 'rm -rf "$probe_dir"' EXIT HUP INT QUIT TERM
-cat > "$probe_dir/Makevars" <<'EOF'
-CXX_STD = CXX17
-PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS)
-PKG_LIBS = $(SHLIB_OPENMP_CXXFLAGS)
-EOF
-cat > "$probe_dir/probe.cpp" <<'EOF'
-#ifndef _OPENMP
-#error OpenMP is not enabled for the selected C++17 compiler
-#endif
-#include <omp.h>
-static_assert(__cplusplus >= 201703L, "C++17 is required");
-extern "C" void rkalos_openmp_probe(int* output) {
-    int result = 0;
-    const int count = omp_get_max_threads() > 1 ? 2 : 1;
-#pragma omp parallel num_threads(count) reduction(+:result)
-    {
-        // Match the native batch scheduler. A simple parallel region can
-        // link even when the runtime lacks this compiler's dispatch ABI.
-#pragma omp for schedule(dynamic, 1)
-        for (int i = 0; i < 8; ++i) result += omp_get_num_threads();
-    }
-    *output = result;
-}
-EOF
 extension=$("$r_command" --vanilla --slave -e 'cat(.Platform$dynlib.ext)')
-openmp_flags=''
-if (cd "$probe_dir" && "$r_command" CMD SHLIB --preclean -o "probe$extension" probe.cpp &&
-    "$r_command" --vanilla --slave -e 'dyn.load(paste0("probe", .Platform$dynlib.ext)); stopifnot(.C("rkalos_openmp_probe", integer(1))[[1]] >= 1L)') > config.log 2>&1; then
-    openmp_flags='$(SHLIB_OPENMP_CXXFLAGS)'
-    echo 'rkalos: C++17 OpenMP compile/link/runtime check passed.'
-else
-    echo 'rkalos: OpenMP unavailable for this C++17 toolchain; using serial execution (see config.log).'
-fi
-
+: > config.log
 # The core's reference arithmetic rounds a product before adding the next
 # term. Probe the R toolchain with runtime operands so constant folding
 # cannot mask fused multiply-add on machines which support it.
@@ -59,7 +27,10 @@ PKG_CXXFLAGS = $fp_flags
 EOF
     # (1 + 2^-27) * (1 - 2^-27) rounds to 1 in binary64. Subtracting
     # 1 gives zero with separate operations and -2^-54 with a fused one.
-    (cd "$probe_dir" && "$r_command" CMD SHLIB --preclean -o "rounding$extension" rounding.cpp &&
+    # --preclean removes the object, but make can leave the old library in
+    # place when a retry rebuilds the object in the same timestamp tick.
+    (cd "$probe_dir" && rm -f "rounding$extension" &&
+        "$r_command" CMD SHLIB --preclean -o "rounding$extension" rounding.cpp &&
         "$r_command" --vanilla --slave -e 'dyn.load(paste0("rounding", .Platform$dynlib.ext)); stopifnot(.C("rkalos_rounding_probe", c(1 + 2^-27, 1 - 2^-27, -1), double(1))[[2]] == 0)') >> config.log 2>&1
 }
 fp_flags='-ffp-contract=off'
@@ -71,6 +42,27 @@ if ! probe_rounding; then
     fi
 fi
 
+# Rcpp's demangle callable passes std::string in both directions. On macOS
+# a GCC package and a binary Rcpp can use incompatible string layouts.
+# Keep Rcpp's normal error handling, but omit C++ type names and stack
+# demangling when the two libraries cannot safely exchange strings.
+rcpp_flags=''
+if test "$platform" = Darwin; then
+    cxx_runtime() {
+        otool -L "$1" 2>>config.log | sed -nE 's|^[[:space:]]*.*/(lib(std)?c\+\+)\..*|\1|p' | sort -u
+    }
+    rcpp_lib=$("$r_command" --vanilla --slave -e 'invisible(loadNamespace("Rcpp")); cat(getLoadedDLLs()[["Rcpp"]][["path"]])')
+    rcpp_runtime=$(cxx_runtime "$rcpp_lib")
+    package_runtime=$(cxx_runtime "$probe_dir/rounding$extension")
+    case "$package_runtime/$rcpp_runtime" in
+        libc++/libc++|libstdc++/libstdc++) ;;
+        *)
+            rcpp_flags='-DRCPP_NO_RTTI -DRCPP_DEMANGLER_ENABLED=0'
+            echo "rkalos: disabling Rcpp exception demangling (package: ${package_runtime:-unknown}, Rcpp: ${rcpp_runtime:-unknown})."
+            ;;
+    esac
+fi
+
 escape_sed_replacement() {
     printf '%s' "$1" | sed 's/[\\&|]/\\&/g'
 }
@@ -80,6 +72,7 @@ write_makevars() {
             -e "s|@FP_CONTRACT_FLAGS@|$fp_flags|g" \
             -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
             -e "s|@KALOS_PROVIDER_CPPFLAGS@|$(escape_sed_replacement "$capi_cppflags")|g" \
+            -e "s|@RKALOS_RCPP_FLAGS@|$rcpp_flags|g" \
             -e "s|@KALOS_PROVIDER_LINK@|$(escape_sed_replacement "$capi_link")|g" \
             -e "s|@KALOS_LOCAL_BIND@|$local_bind|g" \
             -e "s|@KALOS_PROVIDER_OBJECT@|$provider_object|g" \
@@ -96,10 +89,110 @@ if test -z "$blas_provider"; then
         blas_provider=r
     fi
 fi
+cat > "$probe_dir/runtime.hpp" <<'EOF'
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#include <cstring>
+#include <cstdio>
+
+// Check the images loaded by an ordinary R process before either OpenMP
+// runtime starts a team.
+static bool openmp_image(const char* path) {
+    const char* file = std::strrchr(path, '/');
+    file = file ? file + 1 : path;
+    return std::strncmp(file, "libomp.", 7) == 0 ||
+           std::strncmp(file, "libgomp.", 8) == 0 ||
+           std::strncmp(file, "libiomp5.", 9) == 0;
+}
+static bool single_openmp_runtime() {
+    unsigned count = 0;
+    for (unsigned i = 0; i < _dyld_image_count(); ++i) {
+        const char* image = _dyld_get_image_name(i);
+        if (image && openmp_image(image)) {
+            ++count;
+            std::fprintf(stderr, "OpenMP image: %s\n", image);
+        }
+    }
+    return count < 2;
+}
+#endif
+EOF
+cat > "$probe_dir/probe.cpp" <<'EOF'
+#include "runtime.hpp"
+#ifdef RKALOS_SERIAL_PROBE
+#ifdef _OPENMP
+#error Compiler still enables OpenMP with the package OpenMP flags removed
+#endif
+extern "C" void rkalos_openmp_probe(int* output) {
+    *output = single_openmp_runtime();
+}
+#else
+#ifndef _OPENMP
+#error OpenMP is not enabled for the selected C++17 compiler
+#endif
+#include <omp.h>
+static_assert(__cplusplus >= 201703L, "C++17 is required");
+extern "C" void rkalos_openmp_probe(int* output) {
+#ifdef __APPLE__
+    if (!single_openmp_runtime()) { *output = 0; return; }
+#endif
+    int result = 0;
+    const int count = omp_get_max_threads() > 1 ? 2 : 1;
+#pragma omp parallel num_threads(count) reduction(+:result)
+    {
+        // Match the native batch scheduler. A simple parallel region can
+        // link even when the runtime lacks this compiler's dispatch ABI.
+#pragma omp for schedule(dynamic, 1)
+        for (int i = 0; i < 8; ++i) result += omp_get_num_threads();
+    }
+    *output = result;
+}
+#endif
+EOF
+probe_openmp() {
+    cat > "$probe_dir/Makevars" <<EOF
+CXX_STD = CXX17
+PKG_CXXFLAGS = $fp_flags $compile_omp $1
+PKG_LIBS = $link_omp $probe_libs
+EOF
+    (cd "$probe_dir" && rm -f "probe$extension" &&
+        "$r_command" CMD SHLIB --preclean -o "probe$extension" probe.cpp &&
+        "$r_command" --vanilla --slave -e "${preload_omp}"'dyn.load(paste0("probe", .Platform$dynlib.ext)); stopifnot(.C("rkalos_openmp_probe", integer(1))[[1]] >= 1L)') >> config.log 2>&1
+}
+
+compile_omp='$(SHLIB_OPENMP_CXXFLAGS)'
+link_omp=$compile_omp
+probe_libs=''
+preload_omp=''
+if test "$platform" = Darwin; then
+    # R may need its own runtime later. Load it first to expose conflicts
+    # even when the probe process starts with no OpenMP libraries.
+    if test -f "$R_HOME/lib/libomp.dylib"; then
+        preload_omp='dyn.load(file.path(R.home("lib"), "libomp.dylib")); '
+        link_omp='"$(R_HOME)/lib/libomp.dylib"'
+    fi
+    if test "$blas_provider" = r; then
+        probe_libs='$(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS) -Wl,-no_implicit_dylibs'
+    fi
+fi
+if probe_openmp ''; then
+    echo 'rkalos: C++17 OpenMP compile/link/runtime check passed.'
+else
+    compile_omp=''
+    link_omp=''
+    if test "$platform" = Darwin && test "$blas_provider" = r &&
+        ! probe_openmp '-DRKALOS_SERIAL_PROBE'; then
+        tail -n 40 config.log >&2
+        echo "rkalos: cannot load R's BLAS/LAPACK with a single OpenMP runtime even in serial mode. Check Makevars and config.log." >&2
+        exit 1
+    fi
+    echo 'rkalos: OpenMP unavailable for this C++17 toolchain; using serial execution (see config.log).'
+fi
+openmp_flags=$compile_omp
+openmp_link=$link_omp
+
 case "$blas_provider" in
     r)
-        compile_omp=$openmp_flags
-        link_omp=$openmp_flags
         capi_cppflags=''
         capi_link='$(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS)'
         provider_object=lapack_r.o
@@ -131,34 +224,15 @@ esac
 cat > "$probe_dir/capi.cpp" <<'EOF'
 #include <cblas.h>
 #include <lapacke.h>
+#include "runtime.hpp"
 #ifdef __APPLE__
-#include <mach-o/dyld.h>
 #include <dlfcn.h>
-#include <cstring>
-#include <cstdio>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
-
-// Check the images loaded by an ordinary R process before either OpenMP
-// runtime starts a team. Keep the provider's runtime for the link retry.
-static bool openmp_image(const char* path) {
-    const char* file = std::strrchr(path, '/');
-    file = file ? file + 1 : path;
-    return std::strncmp(file, "libomp.", 7) == 0 ||
-           std::strncmp(file, "libgomp.", 8) == 0 ||
-           std::strncmp(file, "libiomp5.", 9) == 0;
-}
-static bool single_openmp_runtime() {
-    unsigned count = 0;
-    for (unsigned i = 0; i < _dyld_image_count(); ++i) {
-        const char* image = _dyld_get_image_name(i);
-        if (image && openmp_image(image)) {
-            ++count;
-            std::fprintf(stderr, "OpenMP image: %s\n", image);
-        }
-    }
-    if (count < 2) return true;
+// Keep the provider's runtime for the link retry.
+static bool openblas_runtime_ok() {
+    if (single_openmp_runtime()) return true;
     Dl_info blas{}, runtime{}, probe{};
     dladdr(reinterpret_cast<void*>(&single_openmp_runtime), &probe);
     if (dladdr(reinterpret_cast<void*>(&openblas_get_config), &blas) &&
@@ -185,7 +259,7 @@ static bool single_openmp_runtime() {
 static_assert(sizeof(lapack_int) == 4 && sizeof(blasint) == 4, "LP64 OpenBLAS required");
 extern "C" void rkalos_capi_probe(int* output) {
 #ifdef __APPLE__
-    if (!single_openmp_runtime()) { *output = 0; return; }
+    if (!openblas_runtime_ok()) { *output = 0; return; }
 #ifdef _OPENMP
     int team = 0;
 #pragma omp parallel num_threads(2) reduction(+:team)
@@ -228,19 +302,16 @@ EOF
     # Keep the R invocation on one line for the Windows R.exe frontend.
     # Only the Darwin probe preloads R's copy of the OpenMP runtime.
     capi_test='dyn.load(paste0("capi", .Platform$dynlib.ext)); stopifnot(.C("rkalos_capi_probe", integer(1))[[1]] == 1L)'
-    if test "$platform" = Darwin; then
-        capi_test='omp <- file.path(R.home("lib"), "libomp.dylib"); if (file.exists(omp)) dyn.load(omp); '"$capi_test"
-    fi
-    (cd "$probe_dir" && rm -f provider-omp provider-dylib &&
+    (cd "$probe_dir" && rm -f provider-omp provider-dylib "capi$extension" &&
         "$r_command" CMD SHLIB --preclean -o "capi$extension" capi.cpp &&
-        "$r_command" --vanilla --slave -e "$capi_test") >> config.log 2>&1
+        "$r_command" --vanilla --slave -e "$preload_omp$capi_test") >> config.log 2>&1
 }
 
 probe_openblas() {
     provider=$1
     printf '\nOpenBLAS candidate: %s\n' "$provider" >> config.log
     compile_omp=$openmp_flags
-    link_omp=$openmp_flags
+    link_omp=$openmp_link
     set -- ''
     # On ELF, bind statically linked LAPACK symbols within the package.
     if test "$platform" != Darwin; then

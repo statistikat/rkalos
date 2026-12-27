@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
+
+- Source builds use R's configured BLAS and LAPACK by default. The
+  optional OpenBLAS build remains available. The BFGS convergence check
+  now handles rounding differences with Apple Accelerate.
+
+- macOS builds check for conflicting OpenMP runtimes and fall back to
+  serial execution when necessary. Native exceptions now reach R as
+  catchable errors when GCC and Rcpp use different C++ standard libraries.
+
+- Fixed handling of non-log pseudo-additive X-13 components and protected
+  reusable ARMA objective row maps during information calculations.
 
 - Updated the bundled Kalos core to `34405b7`. Automatic X-13 fits now
   use packed QR for wide designs, evaluate independent optimizer probes
