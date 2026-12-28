@@ -110,8 +110,12 @@ expect_error(fit_users("RSA3", x[-1, ]), "backcasts")
 
 # The promotion regressor changes the level/log decision. Joint rejection
 # of the two leading columns must retain the promo's allocation and name.
-set.seed(419)
-promo <- rnorm(180)
+# Replay the exact input used by JDemetra+ 3.9.0 (set.seed(419), rnorm(180)
+# on R 4.5.2 arm64 macOS). Last-bit differences in regenerated normal draws
+# can move the optimized adjustment by more than the absolute tolerance.
+source("helpers/fixtures.R", local = TRUE)
+promotion <- read_numeric_fixture("helpers/tramo-promo.csv", c("promo", "sa"))
+promo <- promotion$promo
 promoted <- AirPassengers + 15 * promo[13:156]
 selection <- list(regressors = cbind(x, promo = promo), unallocated = c(FALSE, FALSE, TRUE),
                   calendar = list(tested_td = 2L, test = "Joint_F"))
@@ -120,8 +124,12 @@ with_promo <- native_tramoseats_fit(promoted, "RSA1", backcast = 12L, forecast =
 expect_false(with_promo$model$log)
 expect_identical(names(with_promo$model$regressor_coefficients), "promo")
 close_to(with_promo$model$regressor_coefficients, 15.7509433839439)
-close_to(with_promo$finalSA[c(1, 43, 51, 144)],
-         c(129.336713705411, 198.2764974247, 224.63889091246, 495.381155086678))
+expect_identical(with_promo$model$outliers$position, 135L)
+promo_only <- native_tramoseats_fit(promoted, "RSA1", backcast = 12L, forecast = 24L,
+    control = list(regressors = cbind(promo = promo), unallocated = TRUE))
+expect_identical(with_promo$finalSA, promo_only$finalSA)
+promo_error <- max(abs(as.numeric(with_promo$finalSA) - promotion$sa[13:156]))
+expect_true(promo_error < 1e-8, info = sprintf("Maximum promotion adjustment error %.12g", promo_error))
 adjusted <- native_tramoseats_fit(UKgas, "RSA3", control = list(calendar = list(adjust = "LeapYear")))
 close_to(adjusted$finalSA[c(1, 43, 51, 108)],
          c(126.623740438542, 305.879519318615, 267.798022825384, 720.734366668902))
