@@ -49,6 +49,9 @@ struct TransformationDecisionRequest {
     std::vector<std::vector<double>> level_columns;
     std::vector<std::vector<double>> log_columns;
     std::vector<double> log_preadjust_factors;
+    // Fixed regression effects are removed on each branch's modelling scale.
+    std::vector<double> fixed_effect;
+    bool initial_level_transformed = false;
 };
 
 // One branch as the pinned module leaves it after ModelDescription.estimate

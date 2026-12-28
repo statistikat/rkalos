@@ -49,7 +49,7 @@ capabilities <- function() {
                   frequencies = c(4L, 12L), arguments = c("td", "user", "td_test", "control"),
                   estimation = "native_concentrated_regarima"),
                 tramo_preprocessing = list(available = TRUE, templates = c("TR1", "TR3", "TRfull"), aliases = c("RSA1", "RSA3", "RSAfull"), frequency = 12L,
-                  minimum_observations = 24L, complete_finite_input_only = TRUE,
+                  minimum_observations = 24L, complete_finite_input_only = FALSE,
                   by_template = list(TR1 = list(residuals = c("tsres", "ser", "lb", "doornikhansen")),
                     TR3 = list(residuals = c("tsres", "ser", "lb", "doornikhansen"), identification = "reference_retries",
                                seasonal_restart = TRUE, fast_mean_refit = TRUE),
@@ -61,12 +61,12 @@ capabilities <- function() {
                   aliases = c("TR0", "TR1", "TR2", "TR3", "TR4", "TR5", "TRfull"),
                   quarterly_templates = names(templates), by_template = templates,
                   series_forecast_stdev = TRUE, residuals = residuals,
-                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = TRUE,
+                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = FALSE,
                   mode = c("additive", "multiplicative"),
                   entry_point = "native_tramoseats_fit"),
                 estimated_x13_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2c"),
                   quarterly_templates = c("RSA0", "RSA1", "RSA2c"),
-                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = TRUE, forecast = 12L, backcast = 0L,
+                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = FALSE, forecast = 12L, backcast = 0L,
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   series_forecast_stdev = TRUE, entry_point = "native_x13_estimated_fit"),
                 combined_seasonality = list(getter = "diagnostics.seas-si-combined",
@@ -130,7 +130,7 @@ capabilities <- function() {
                   ),
                   outliers = list(
                     types = c("AO", "LS", "TC", "SO"), # the pinned factory order subset
-                    span = "full estimation domain only (a narrower span is refused)",
+                    span = "full estimation domain by default, or an inclusive pair of observed positions",
                     max_round_max_outliers_tcrate = "required request data"
                   ),
                   ami = list(kernel_options = "required request data: precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit"),
@@ -151,7 +151,7 @@ capabilities <- function() {
                   ),
                   monthly_only = FALSE, quarterly_templates = c("RSA3", "RSA4", "RSA5c"),
                   frequency = 12L, frequencies = frequencies,
-                  complete_finite_input_only = TRUE, # missing-value interpolation is not part of the automatic description build
+                  complete_finite_input_only = FALSE,
                   residuals = c("tsres", "ser", "lb", "doornikhansen"), # final-model public diagnostics of an available fit (M7 cutover: the nine-case double-JVM oracle plus the R-boundary pin test-native-x13-automatic-diagnostics.R; the Doornik-Hansen arm is the bridge capture domain); additive field, schema stays 3L
                   deferred = "calendar and user-variable detection answer 'unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)'; automatic-trading-days detection runs the core's pinned ATD machine at the requested td_clustering (the day_clustering ordinal 0 = td2 ... 8 = td7, default 0 = td2; the clustering pass-through of the 21-I stage-3 envelope amendment, ruling (c) 2026-11-28) and the core's default estimation tolerance (21-I stage 1) and easter detection runs the core's pinned EasterDetectionModule battery at the decoder's default candidate durations and estimation tolerance (21-I stage 2)",
                   qualification = "13-case pinned JVM oracle, decision-bit exact end to end at the core tier (21-H.3); re-pinned at the R boundary in test-native-x13-automatic.R; horizons qualified on the 4-case 21-H.4 horizon capture in test-native-x13-horizon.R (bit decisions, transcribed table bands)",

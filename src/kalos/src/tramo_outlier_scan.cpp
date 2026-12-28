@@ -250,7 +250,6 @@ TramoOutlierScanDecision scan_tramo_outliers(const TramoOutlierScanRequest& requ
     }
     if (need_optimize) {
         SarimaEstimationRequest warm{};
-        machine::set_scan_warm_design(warm, z, missing_at, request.mean, user_columns);
         warm.blocks[0].initial.assign(static_cast<std::size_t>(p), 0.0);
         warm.blocks[0].fixed.assign(static_cast<std::size_t>(p), 0);
         warm.blocks[1].initial.assign(static_cast<std::size_t>(q), 0.0);
@@ -262,6 +261,7 @@ TramoOutlierScanDecision scan_tramo_outliers(const TramoOutlierScanRequest& requ
         warm.period = kPeriod;
         warm.d = d;
         warm.seasonal_d = bd;
+        machine::set_scan_warm_design(warm, z, missing_at, request.mean, user_columns, dly, xcols);
         warm.control = EstimationControl{request.precision, 1e-4, true, false, true, true,
             EstimationStartingPoint::HannanRissanen,
             EstimationSolver::PinnedLevenbergMarquardt};

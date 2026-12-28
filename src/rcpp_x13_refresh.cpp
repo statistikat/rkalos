@@ -1,6 +1,7 @@
 #include "rcpp_x11_selection_records.hpp"
 #include "kalos/outlier_scoring.hpp"
 #include "kalos/x13_allocation.hpp"
+#include "kalos/x13_automatic.hpp"
 #include "kalos/x13_estimated_calendar.hpp"
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,7 @@
 // free SARIMA and regression coefficients at exactly the selected orders.
 Rcpp::List external_regarima(std::vector<double>, Rcpp::NumericMatrix,
                             Rcpp::IntegerVector, int, int, int);
+kalos::X11Options rkalos_x11_refresh_options(int frequency, SEXP controls);
 
 // [[Rcpp::export(name = ".native_x13_refresh")]]
 Rcpp::List x13_refresh(std::vector<double> y, int frequency, int year, int period,
@@ -87,18 +89,36 @@ Rcpp::List x13_refresh(std::vector<double> y, int frequency, int year, int perio
     // allocations, including returning AO/TC/LS effects to published SA.
     auto adjusted = x13_preadjust(pre);
     if (adjusted.status != "available") Rcpp::stop(adjusted.status);
-    const auto mode = pre.log ? X11DecompositionMode::multiplicative : X11DecompositionMode::additive;
+    const auto mode = x11.containsElementNamed("mode")
+        ? kalos_x11_rcpp::parse_mode(x11["mode"], "mode")
+        : pre.log ? X11DecompositionMode::multiplicative : X11DecompositionMode::additive;
     MaskedSeries series;
     series.values = adjusted.out;
     series.missing.resize(series.values.size());
+    X11Options options;
+    if (x11.containsElementNamed("control"))
+        options = rkalos_x11_refresh_options(frequency, x11["control"]);
     auto selection = x11_selection_pass(series, frequency, first + 1, kalos_x11_rcpp::requests(x11["seasonal"]),
         Rcpp::as<int>(x11["trend_length"]), kalos_x11_rcpp::parse_policy(Rcpp::as<std::string>(x11["sigma"]), "refresh"),
         kalos_x11_rcpp::parse_msr_policy(Rcpp::as<std::string>(x11["msr_policy"])),
-        Rcpp::as<double>(x11["lower_sigma"]), Rcpp::as<double>(x11["upper_sigma"]), nb, nf, mode);
+        Rcpp::as<double>(x11["lower_sigma"]), Rcpp::as<double>(x11["upper_sigma"]), nb, nf, mode, {}, options);
     if (selection.status != "available") Rcpp::stop(selection.status);
-    const auto& data = selection.d;
-    auto finals = x13_restore({std::move(adjusted), data.d10.values, data.d11.values,
-        data.d12.values, data.d13.values, selection.c.c17.values, mode, nb, nf});
+    X13RestoreInput restore;
+    restore.pre = std::move(adjusted);
+    restore.mode = mode;
+    restore.backcast = nb;
+    restore.forecast = nf;
+    restore.c17 = std::move(selection.c.c17.values);
+    if (mode == X11DecompositionMode::log_additive) {
+        kalos::detail::x13_log_additive_results(selection, options, frequency, first+1, restore.pre.out,
+                                                 restore.d10, restore.d11, restore.d12, restore.d13);
+    } else {
+        restore.d10 = std::move(selection.d.d10.values);
+        restore.d11 = std::move(selection.d.d11.values);
+        restore.d12 = std::move(selection.d.d12.values);
+        restore.d13 = std::move(selection.d.d13.values);
+    }
+    auto finals = x13_restore(restore);
     if (finals.status != "available") Rcpp::stop(finals.status);
     return Rcpp::List::create(Rcpp::_["adjusted"] = finals.d11final,
         Rcpp::_["arima"] = parameters, Rcpp::_["regression"] = beta);

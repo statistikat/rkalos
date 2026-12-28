@@ -147,7 +147,7 @@ native_x13_fit_automatic_product <- function(series,transform,automodel,outliers
   start <- c(first_year, start_period)
   backcast <- calendar_int(backcast, "backcast")
   forecast <- calendar_int(forecast, "forecast")
-  if (length(td) || length(user) || length(control)) {
+  if (length(td) || length(user) || has_fixed_terms(control)) {
     stock_arguments <- setdiff(names(formals(native_x13_fit_automatic)), c("td", "user", "td_test", "control"))
     args <- mget(stock_arguments, envir = environment(), inherits = FALSE)
     if (sigma_defaulted) args$sigma <- NULL
@@ -155,8 +155,9 @@ native_x13_fit_automatic_product <- function(series,transform,automodel,outliers
     template <- if (!trading_days) "rsa3" else if (td_clustering == 8L) "rsa5c" else "rsa4"
     spec <- list(template = template, forecast = forecast, backcast = backcast, sigma_policy = sigma,
                  lower_sigma = lower_sigma, upper_sigma = upper_sigma, msr_policy = msr_policy)
-    stock <- function(y, template, external_td) {
+    stock <- function(y, template, external_td, options) {
       args$series <- y
+      args$control <- options
       if (external_td) {
         args$trading_days <- FALSE
         args$td_clustering <- 0L
@@ -176,21 +177,40 @@ native_x13_fit_automatic_product <- function(series,transform,automodel,outliers
     ou$tcrate,mi$precision,mi$mean_precision,mi$va,mi$reduce_va,mi$ljung_box_limit,
     mi$check_mu,mi$accept_airline,mi$ur_limit,rg$mean_test_initial,rg$mean_test_final,
     rg$tsig,calendar,easter,trading_days,user_variables,td_clustering,seasonal,sigma,lower_sigma,
-    upper_sigma,msr_policy,mode,as.integer(backcast),as.integer(forecast), defer = defer)
+    upper_sigma,msr_policy,mode,as.integer(backcast),as.integer(forecast), defer = defer, control = control)
   finish <- function(result) {
     result$sigma_provenance<-provenance
     result <- date_estimated_x13_result(result, series, start, f)
     if (length(result$residuals$tsres)) { # the estimated route's dating convention (native_x13_estimated_fit.R)
-      first <- as.double(start[1L]) * f + start[2L] - 1L + result$model$d + f * result$model$bd
+      last <- if (length(control$estimation)) control$estimation[2L] else length(series)
+      first <- as.double(start[1L]) * f + start[2L] - 1L + last - length(result$residuals$tsres)
       result$residuals$tsres <- stats::ts(result$residuals$tsres,
         start = c(first %/% f, first %% f + 1), frequency = f)
     }
+    if (identical(control$preprocessing, FALSE)) result$model <- NULL
     structure(result, class = "persephone_native_x13_automatic_fit")
   }
   if (defer) list(task = result, finish = finish) else finish(result)
 }
 
 date_estimated_x13_result <- function(result, series, start, f) {
+  specified <- result$model$specified_calendar
+  if (length(specified$terms)) {
+    calendar <- result$model$calendar
+    selected <- result$model$selected_calendar
+    fitted <- calendar$coefficients
+    if (length(selected$terms)) fitted <- setNames(selected$coefficients, selected$terms)
+    # Free specified columns precede selected variables in the covariance.
+    # Fixed entries do not consume a covariance row.
+    terms <- c(specified$terms, names(fitted))
+    fixed <- c(specified$fixed, rep(FALSE, length(fitted)))
+    coefficients <- c(specified$coefficients, unname(fitted))
+    order <- if (all(specified$fixed)) order(match(terms, c("td", "lp", "easter"))) else seq_along(terms)
+    calendar$coefficients <- setNames(coefficients[order], terms[order])
+    calendar$fixed <- fixed[order]
+    result$model$calendar <- calendar
+    result$model$specified_calendar <- result$model$selected_calendar <- NULL
+  }
   y <- as.numeric(series)
   ordinal <- as.double(start[1L]) * f + start[2L] - 1L
   extended_ordinal <- ordinal - result$effective_backcast
@@ -258,7 +278,7 @@ date_estimated_x13_result <- function(result, series, start, f) {
     td <- .x13_td_components(result)
     result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
                                            isTRUE(result$preadjustment$log), frequency = f)
-    result$series <- observed_ts(y)
+    result$series <- if (anyNA(y)) result$preadjustment$tables$a1 else observed_ts(y)
   } else {
     result$records_only<-if(grepl("^failed:",result$status))
       "the machine threw inside the pinned calc body; the decision chain kept "

@@ -1,10 +1,13 @@
 #include "kalos/tramo_tr0.hpp"
 #include "kalos/calendar_generation.hpp"
 #include "kalos/detail/fdlibm.hpp"
+#include "kalos/detail/missing_airline.hpp"
 #include "kalos/detail/seats_exact_forecasts.hpp"
 #include "kalos/outlier_scoring.hpp"
 #include "kalos/tramo_seats_bridge.hpp"
+#include "sarima_forecast_uncertainty.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -39,13 +42,17 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
     if (n > static_cast<std::size_t>(std::numeric_limits<int>::max() - months))
         throw std::length_error("tramo_selected_forecast_errors: extended domain exceeds the index range");
     const auto differencing_order = static_cast<long long>(model.d) + static_cast<long long>(model.frequency) * model.bd;
-    if (differencing_order != static_cast<long long>(n) - fit.ls_eff)
+    if (differencing_order != static_cast<long long>(fit.builder.estimation_length) - fit.ls_eff - fit.cl_nmissing)
         throw std::invalid_argument("tramo_selected_forecast_errors: invalid effective sample size");
     const auto covariance_size = fit.covariance.covariance.size();
     const bool square = p ? covariance_size / p == p && covariance_size % p == 0 : covariance_size == 0;
-    if (p != fit.variables.size() + fit.calendar.coefficients.size() + static_cast<std::size_t>(fit.mean) || p >= n ||
+    const auto& fixed = fit.calendar.fixed;
+    const auto fixed_count = std::count(fixed.begin(), fixed.end(), true);
+    if ((!fixed.empty() && fixed.size() != fit.calendar.coefficients.size()) ||
+        p + fixed_count != fit.variables.size() + fit.calendar.coefficients.size() + static_cast<std::size_t>(fit.mean) || p >= n ||
         fit.covariance.n != p || !square ||
-        static_cast<std::size_t>(fit.ls_npar) != fit.parameters.size() + p + 1)
+        fit.fixed_arma_parameters > fit.parameters.size() ||
+        static_cast<std::size_t>(fit.ls_npar) != fit.parameters.size() - fit.fixed_arma_parameters + p + 1)
         throw std::invalid_argument("tramo_selected_forecast_errors: invalid fitted coefficients or covariance");
 
     if (months == 0) return {"no_requested_predictions", {}};
@@ -83,6 +90,12 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
     // A unit drift integrates a column of ones on the differenced domain.
     const auto length = n + months;
     std::vector<Vector> data{fit.builder.interpolated};
+    const bool restricted = fit.builder.estimation_length < fit.builder.domain_length;
+    if (!restricted && (model.d + model.bd) % 2)
+        detail::conditional_missing_levels(data.front(), {fit.builder.missing.begin(), fit.builder.missing.end()}, fit.log);
+    const auto factors = tramo_period_factors(fit.builder.preadjustment,
+        {model.start_year, model.start_month, model.frequency, static_cast<int>(length)});
+    if (!factors.empty()) for (std::size_t i = 0; i < n; ++i) data.front()[i] *= factors[i];
     if (fit.log) for (auto& value : data.front()) value = detail::fdlibm_log(value);
     if (fit.mean) {
         auto& drift = data.emplace_back(length);
@@ -95,15 +108,43 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
         {model.start_year, model.start_month, model.frequency, static_cast<int>(length)});
     if (calendar.size() != fit.calendar.coefficients.size())
         throw std::invalid_argument("tramo_selected_forecast_errors: inconsistent calendar design");
-    for (auto& column : calendar) data.push_back(std::move(column));
+    for (std::size_t j = 0; j < calendar.size(); ++j) {
+        if (fixed.empty() || !fixed[j]) data.push_back(std::move(calendar[j]));
+        else {
+            // The regression forecast standard errors precede restoration
+            // of any fixed effects. These columns have no sampling variance.
+            for (std::size_t i = 0; i < n; ++i)
+                data.front()[i] -= calendar[j][i] * fit.calendar.coefficients[j];
+        }
+    }
     for (const auto& effect : fit.variables) {
         auto& column = data.emplace_back(length);
         fill_outlier_column(static_cast<OutlierType>(effect.type), effect.position, model.frequency, effect.tc_rate, column);
     }
+    if (restricted && fit.cl_nmissing) {
+        // The ARIMA fit uses the estimation sample, but conditional
+        // interpolation for the forecast uses all available observations.
+        Vector response = std::move(data.front());
+        data.erase(data.begin());
+        for (auto index : fit.builder.missing) response.at(index) = std::numeric_limits<double>::quiet_NaN();
+        auto errors = detail::sarima_forecast_uncertainty(response, data, model.phi, model.bphi,
+            model.theta, model.btheta, model.d, model.bd, fit.regression_coefficients,
+            fit.covariance.covariance, model.innovation_variance, fit.log, months, model.frequency);
+        if (!errors) return {"covariance_range", {}};
+        if (!factors.empty() && fit.log)
+            for (int h = 0; h < months; ++h) (*errors)[h] /= factors[n + h];
+        return {"available", std::move(*errors)};
+    }
+    for (auto index : fit.builder.missing)
+        data.emplace_back(length, 0.).at(index) = (model.d + model.bd) % 2 ? -1. : 1.;
+    const auto columns = data.size() - 1;
+    const auto& joint = fit.cl_nmissing ? fit.prediction_covariance : fit.covariance.covariance;
+    if (joint.size() != columns * columns)
+        throw std::invalid_argument("tramo_selected_forecast_errors: inconsistent prediction covariance");
     std::vector<Vector> states;
     for (const auto& column : data) states.push_back(initial_state(column, difference.c, dim));
 
-    Vector errors(months), gain(dim), sensitivity(p);
+    Vector errors(months), gain(dim), sensitivity(columns);
     for (std::size_t t = degree; t < length; ++t) {
         const double variance = covariance.get(0, 0);
         if (!(variance > 0) || !std::isfinite(variance)) return {"covariance_range", {}};
@@ -116,16 +157,17 @@ tramo_tr0_forecast_errors_result tramo_selected_forecast_errors(const TramoFitRe
             xf::add_xaxt(covariance, -1 / variance, gain);
         } else {
             double total = model.innovation_variance * variance;
-            for (std::size_t j = 0; j < p; ++j) sensitivity[j] = data[j + 1][t] - states[j + 1][0];
-            for (std::size_t i = 0; i < p; ++i)
-                for (std::size_t j = 0; j < p; ++j)
-                    total += sensitivity[i] * fit.covariance.covariance[i * p + j] * sensitivity[j];
+            for (std::size_t j = 0; j < columns; ++j) sensitivity[j] = data[j + 1][t] - states[j + 1][0];
+            for (std::size_t i = 0; i < columns; ++i)
+                for (std::size_t j = 0; j < columns; ++j)
+                    total += sensitivity[i] * joint[i * columns + j] * sensitivity[j];
             double error = std::sqrt(total);
             if (fit.log) {
-                const double location = states[0][0] + std::inner_product(sensitivity.begin(), sensitivity.end(),
+                const double location = states[0][0] + std::inner_product(sensitivity.begin(), sensitivity.begin() + p,
                                                                    fit.regression_coefficients.begin(), 0.0);
                 const double log_variance = error * error;
                 error = detail::fdlibm_exp(location + 0.5 * log_variance) * std::sqrt(detail::fdlibm_exp(log_variance) - 1);
+                if (!factors.empty()) error /= factors[t];
             }
             if (!std::isfinite(error)) return {"covariance_range", {}};
             errors[t - n] = error;

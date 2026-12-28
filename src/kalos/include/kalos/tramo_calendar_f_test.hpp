@@ -2,9 +2,12 @@
 #define KALOS_TRAMO_CALENDAR_F_TEST_HPP
 
 #include "kalos/tramo_differencing_battery.hpp"
+#include "kalos/tramo_model_builder.hpp"
 
 #include <array>
+#include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace kalos {
@@ -20,14 +23,47 @@ struct TramoCalendarFCandidate {
     double lower_probability;
 };
 
-enum class TramoTradingDays { None, WorkingDays, TradingDays };
+enum class TramoTradingDays { None, WorkingDays, TradingDays, TD2c, TD3, TD3c, TD4 };
+int tramo_trading_days_dimension(TramoTradingDays days);
+
+// User columns precede calendar terms in the regression and keep the same
+// dated design through selection, forecasting and SEATS extraction.
+struct TramoRegressors {
+    long long first_period = 0; // year * frequency + zero-based position
+    std::vector<std::vector<double>> columns;
+    // Undefined effects participate in estimation but stay in the SEATS input.
+    std::vector<bool> unallocated;
+};
 
 struct TramoStockCalendar {
     TramoTradingDays trading_days = TramoTradingDays::None;
     bool leap_year = false;
     bool easter = false;
     int easter_end_position = 0;
+    int easter_duration = 6;
+    bool julian = false;
+    bool length_of_period = false; // when LP is enabled, use full month length
+    bool test_days = true, test_easter = true;
+    std::shared_ptr<const TramoRegressors> regressors{};
+    tramo_lop preadjustment = tramo_lop::none;
+    // Number of leading external columns tested as one trading-day variable.
+    int tested_td = 0;
+    int stock_day = 0;
+    void remove_trading_days();
+    std::size_t regressor_count() const { return regressors ? regressors->columns.size() : 0; }
 };
+
+struct TramoCalendarControl {
+    TramoStockCalendar terms;
+    bool automatic = false;
+    bool joint_test = false;
+    double significance = 0.01;
+    std::vector<double> fixed_parameters{};
+    bool auto_adjust = false;
+    enum class Selection { FTest, Aicc, Bic } selection = Selection::FTest;
+};
+
+TramoCalendarControl tramo_template_calendar(const std::string& name);
 
 struct TramoTestedCalendar {
     TramoStockCalendar selection;
@@ -37,16 +73,27 @@ struct TramoTestedCalendar {
 TramoTestedCalendar tramo_test_initial_calendar(const std::vector<double>& estimation_series,
     int year, int month, TramoTradingDays trading_days, bool seasonal, bool test_mean, bool mean, int period = 12);
 
+// Each candidate carries the same ARIMA orders and prespecified columns.
+TramoTestedCalendar tramo_test_initial_calendar(const std::vector<double>& estimation_series,
+    int year, int month, const TramoCalendarControl& calendar, const TramoOrders& orders,
+    bool test_mean, bool mean, int period, const std::vector<std::vector<double>>& manual,
+    const std::vector<int>& missing = {});
+
 struct TramoFittedCalendar {
     TramoStockCalendar selection;
-    std::vector<double> coefficients; // TD contrasts, leap year, then Easter
+    std::vector<double> coefficients; // User terms, TD contrasts, leap year, then Easter
+    std::vector<bool> fixed{}; // If present, one flag per coefficient. Only free columns enter the covariance.
 };
 
 struct calendar_domain;
+// Multipliers applied before logging a series. An empty vector means no adjustment.
+std::vector<double> tramo_period_factors(tramo_lop type, const calendar_domain& domain);
 std::vector<std::vector<double>> tramo_stock_calendar_columns(const TramoStockCalendar& selection,
     const calendar_domain& domain);
+std::vector<double> tramo_user_effect(const TramoFittedCalendar& fit, const calendar_domain& domain);
 
-std::vector<double> tramo_stock_calendar_effect(const TramoFittedCalendar& fit, const calendar_domain& domain);
+std::vector<double> tramo_stock_calendar_effect(const TramoFittedCalendar& fit, const calendar_domain& domain,
+    bool include_regressors = false);
 
 // Original-series scale of the public cal and cal_f getters.
 std::vector<double> tramo_stock_calendar_effect_original_scale(const TramoFittedCalendar& fit,

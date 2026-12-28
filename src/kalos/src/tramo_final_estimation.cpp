@@ -16,11 +16,11 @@
 #include <vector>
 
 #include "kalos/detail/fdlibm.hpp"
+#include "kalos/detail/missing_airline.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/detail/ucarima_engine.hpp"
 #include "kalos/estimation_control.hpp"
 #include "kalos/final_information.hpp"
-#include "kalos/hannan_rissanen.hpp"
 #include "kalos/regression_likelihood.hpp"
 
 namespace kalos {
@@ -336,26 +336,6 @@ std::vector<double> est_family_series(TramoEstFamily family, int n) {
     return y;
 }
 
-// SarimaMapping2-style HannanRissanen start in JVM coordinates
-// ([phi | bphi | theta | btheta], AR blocks negated from the Kalos
-// convention); the mirror of the scan machine's hr_to_jvm.
-std::vector<double> hr_start_to_jvm(const std::array<std::vector<double>, 4>& c) {
-    std::vector<double> jvm;
-    for (const double v : c[0]) {
-        jvm.push_back(-v);
-    }
-    for (const double v : c[1]) {
-        jvm.push_back(-v);
-    }
-    for (const double v : c[2]) {
-        jvm.push_back(v);
-    }
-    for (const double v : c[3]) {
-        jvm.push_back(v);
-    }
-    return jvm;
-}
-
 TramoFinalEstimatorRunResult run_final_estimator(
     const TramoFinalEstimatorRunRequest& request, const std::vector<double>* observations,
     const std::vector<std::vector<double>>& regressors) {
@@ -415,6 +395,11 @@ TramoFinalEstimatorRunResult run_final_estimator(
             refuse("regression columns must be finite and span the model series");
     }
     const auto& y = observations ? *observations : family_series;
+    const auto m = request.missing.size();
+    if (m && (request.missing.front() < 0 || request.missing.back() >= n ||
+              !std::is_sorted(request.missing.begin(), request.missing.end()) ||
+              std::adjacent_find(request.missing.begin(), request.missing.end()) != request.missing.end()))
+        refuse("invalid missing positions");
 
     const auto differencing = [&] {
         return detail::pinned_differencing_polynomial(period, orders.d, orders.bd);
@@ -433,8 +418,12 @@ TramoFinalEstimatorRunResult run_final_estimator(
         cl_ssq = cl_logdet = cl_loglik = 0.0;
         reporting = {};
         cl_coefs.clear();
+        result.missing_corrections.clear();
+        result.prediction_covariance.clear();
         covariance_diagonal.clear();
         result.landing_information.clear();
+        result.landing_score.clear();
+        result.landing_covariance.clear();
     };
     auto set_specification = [&] {
         pars.clear(); // arima_ := null; parameters() reads empty
@@ -487,6 +476,12 @@ TramoFinalEstimatorRunResult run_final_estimator(
         const int dly_size = n - orders.d - period * orders.bd;
         const auto dly = detail::pinned_backfilter_apply(differencing(), y);
         std::vector<std::vector<double>> design_cols; // machine (differenced-domain) view
+        for (auto index : request.missing) {
+            std::vector<double> indicator(y.size());
+            // RegArmaModel inserts the reversed difference polynomial.
+            indicator[index] = (orders.d + orders.bd) % 2 ? -1. : 1.;
+            design_cols.push_back(detail::pinned_backfilter_apply(differencing(), indicator));
+        }
         if (request.mean) {
             // The pinned ConcentratedLikelihoodComputer's meanCorrection
             // constant: 1.0 over the differenced domain (PinnedSsqProvider's
@@ -500,12 +495,31 @@ TramoFinalEstimatorRunResult run_final_estimator(
 
         const auto fit_likelihood = [&] {
             detail::PinnedRegressionDiagnostics candidate;
-            const auto cl = detail::pinned_deviances_evaluate_multi(dly, orders.p, orders.bp,
-                orders.q, orders.bq, period, design_cols, pars, detail::PinnedComputerShape::Fixed, &candidate);
+            detail::PinnedDeviancesWorkspace workspace;
+            const auto cl = workspace.evaluate(dly, orders.p, orders.bp, orders.q, orders.bq,
+                period, design_cols, pars, detail::PinnedComputerShape::Fixed, &candidate, m);
             if (!cl) return false;
-            cl_dim = static_cast<int>(cl->e.size());
+            cl_dim = static_cast<int>(cl->e.size() - m);
             cl_ssq = cl->ssq_err;
-            cl_coefs = cl->b;
+            cl_coefs.assign(cl->b.begin() + m, cl->b.end());
+            if (m) {
+                const auto p = design_cols.size();
+                auto joint = std::move(candidate.unscaled_covariance);
+                detail::PinnedRegressionDiagnostics indicators;
+                if (!workspace.evaluate(dly, orders.p, orders.bp, orders.q, orders.bq, period,
+                        {design_cols.begin(), design_cols.begin() + m}, pars,
+                        detail::PinnedComputerShape::Fixed, &indicators, m)) return false;
+                const auto fixed = std::count_if(request.fixed_parameters.begin(), request.fixed_parameters.end(),
+                    [](double v) { return std::isfinite(v); });
+                if (dly.size() <= p + pars.size() - fixed + 1) return false;
+                result.prediction_covariance = detail::missing_prediction_covariance(
+                    joint, indicators.unscaled_covariance, p - m, m, cl_ssq, dly.size() - p - pars.size() + fixed - 1);
+                result.missing_corrections.assign(cl->b.begin(), cl->b.begin() + m);
+                candidate.unscaled_covariance.clear();
+                for (std::size_t i = m; i < p; ++i)
+                    for (std::size_t j = m; j < p; ++j)
+                        candidate.unscaled_covariance.push_back(joint[i * p + j]);
+            }
             cl_logdet = cl->ldet;
             cl_loglik = cl->log_likelihood;
             reporting = std::move(candidate);
@@ -525,29 +539,16 @@ TramoFinalEstimatorRunResult run_final_estimator(
             return finish(true, 0); // the dim == 0 short-circuit
         }
 
-        // HannanRissanenInitializer (stabilize, useDefaultIfFailed) over the
-        // differenced model, then the RAPC chain warm-started from it.
-        RegressionDesign hr_design;
-        hr_design.columns = design_cols.size();
-        for (const auto& column : design_cols)
-            hr_design.values.insert(hr_design.values.end(), column.begin(), column.end());
-        hr_design.coefficients.assign(hr_design.columns, 0.0);
-        hr_design.fixed.assign(hr_design.columns, 0);
-        const HannanRissanenStart hr = hannan_rissanen_start(dly, hr_design,
-            HannanRissanenOrders{orders.p, orders.bp, orders.q, orders.bq, period});
-        rec.hr_source = hr.source == HannanRissanenStart::Source::Fitted
-            ? "fitted"
-            : hr.source == HannanRissanenStart::Source::ZeroVariance ? "zerovariance"
-                                                                     : "defaulted";
-        const std::vector<double> warm = hr_start_to_jvm(hr.coefficients);
-
-        SarimaEstimationRequest est_request;
-        est_request.series.values = y;
-        est_request.series.missing.assign(static_cast<std::size_t>(n), 0);
+        // RegSarimaComputer.process initializes from the differenced model.
+        // Its final pass also tries cancelling near-common unit roots in
+        // mixed ARMA models. Preserve the original difference orders for
+        // those gates while passing the already differenced design.
+        SarimaEstimationRequest est_request{};
+        est_request.series.values = dly;
+        est_request.series.missing.resize(dly.size());
         est_request.design.columns = design_cols.size();
-        if (request.mean)
-            est_request.design.values.assign(static_cast<std::size_t>(n), 1.0);
-        for (const auto& column : regressors)
+        est_request.missing_columns = m;
+        for (const auto& column : design_cols)
             est_request.design.values.insert(est_request.design.values.end(), column.begin(), column.end());
         est_request.design.coefficients.assign(design_cols.size(), 0.0);
         est_request.design.fixed.assign(design_cols.size(), 0);
@@ -559,30 +560,44 @@ TramoFinalEstimatorRunResult run_final_estimator(
             est_request.blocks[b].fixed.assign(block_sizes[b], 0);
         }
         est_request.period = period;
-        est_request.d = orders.d;
-        est_request.seasonal_d = orders.bd;
+        est_request.spec_d = orders.d;
+        est_request.spec_bd = orders.bd;
+        est_request.capture_lm_derivatives = request.use_lm_information;
         est_request.control = EstimationControl{request.eps, 1e-4, true, false, true,
             true, EstimationStartingPoint::HannanRissanen,
             EstimationSolver::PinnedLevenbergMarquardt};
-        est_request.request_landing_point = true;
-        std::array<std::vector<double>, 4> start;
-        {
-            std::size_t at = 0;
-            for (int i = 0; i < orders.p; ++i) {
-                start[0].push_back(-warm[at++]);
+        const auto& fixed = request.fixed_parameters;
+        const bool constrained = std::any_of(fixed.begin(), fixed.end(), [](double v) { return !std::isnan(v); });
+        if (constrained && (request.ami || fixed.size() != static_cast<std::size_t>(dim)))
+            refuse("fixed coefficients require matching fixed orders");
+        const auto est = [&] {
+            if (!constrained) return estimate_sarima_fixed(est_request);
+            // ModelDescription.estimate calls optimize instead of process
+            // when the specification contains fixed coefficients.
+            std::array<std::vector<double>, 4> start;
+            std::size_t offset = 0;
+            const auto& initial = request.initial_parameters;
+            const int first[] = {0, orders.p + orders.bp, orders.p, orders.p + orders.bp + orders.q};
+            if (!initial.empty() && initial.size() != fixed.size()) refuse("invalid starting coefficient count");
+            for (std::size_t block = 0; block < 4; ++block) {
+                const bool ar = block == 0 || block == 2;
+                for (std::size_t j = 0; j < block_sizes[block]; ++j) {
+                    const double v = fixed[offset++];
+                    if (std::isinf(v)) refuse("nonfinite fixed coefficient");
+                    est_request.blocks[block].fixed[j] = !std::isnan(v);
+                    const double seed = initial.empty() ? (ar ? -0.1 : -0.2) : initial[first[block] + j];
+                    const double value = (ar ? -1.0 : 1.0) * (std::isnan(v) ? seed : v);
+                    est_request.blocks[block].initial[j] = value;
+                    start[block].push_back(value);
+                }
             }
-            for (int i = 0; i < orders.bp; ++i) {
-                start[2].push_back(-warm[at++]);
-            }
-            for (int i = 0; i < orders.q; ++i) {
-                start[1].push_back(warm[at++]);
-            }
-            for (int i = 0; i < orders.bq; ++i) {
-                start[3].push_back(warm[at++]);
-            }
+            return optimize_sarima_from(est_request, start);
+        }();
+        if (!constrained) {
+            const auto& initialization = est.passes.at(0).detail;
+            rec.hr_source = initialization.substr(0, initialization.find(','));
         }
-        const SarimaEstimationResult est = optimize_sarima_from(est_request, start);
-        if (!est.has_landing_point) {
+        if (!std::isfinite(est.log_likelihood)) {
             result.rounds.push_back(rec);
             return estimation_failed(); // the pinned Evaluation threw
         }
@@ -606,6 +621,12 @@ TramoFinalEstimatorRunResult run_final_estimator(
             return estimation_failed();
         }
         estimation_state = 1;
+        if (constrained) {
+            rec.shortcircuit = true;
+            rec.outcome = "return_true";
+            result.rounds.push_back(rec);
+            return finish(true, 0);
+        }
 
         // The Point tail, the RegArmaProcessor.compute exact-derivatives
         // branch (computeExactFinalDerivatives, the FE's computer flag):
@@ -624,10 +645,12 @@ TramoFinalEstimatorRunResult run_final_estimator(
         // RegArmaProcessor's point uses the pivoted optimizer likelihood.
         // RegSarimaComputer.optimize then reports DEFAULT_COMPUTER over the
         // fitted model, fixing every design column in its original order.
-        std::vector<double> tail_coefs = cl_coefs;
+        std::vector<double> tail_coefs = result.missing_corrections;
+        tail_coefs.insert(tail_coefs.end(), cl_coefs.begin(), cl_coefs.end());
         if (design_cols.size() > 1) {
-            auto objective = detail::pinned_deviances_evaluate_multi(dly, orders.p, orders.bp,
-                orders.q, orders.bq, period, design_cols, pars);
+            detail::PinnedDeviancesWorkspace workspace;
+            auto objective = workspace.evaluate(dly, orders.p, orders.bp,
+                orders.q, orders.bq, period, design_cols, pars, detail::PinnedComputerShape::Full, nullptr, m);
             if (!objective) {
                 result.rounds.push_back(rec);
                 return estimation_failed();
@@ -674,6 +697,18 @@ TramoFinalEstimatorRunResult run_final_estimator(
             return estimation_failed(); // the Point build throws; the round catch
         }
         result.landing_information = tail.information;
+        if (request.use_lm_information) {
+            // Model controllers fit the chosen model through the quick
+            // estimation path. Keep final-estimator decisions independent
+            // of the uncertainty reported for that refit.
+            auto fast = final_information_from_derivatives(fi.nobs, est.lm_objective,
+                                                          est.lm_gradient, est.lm_curvature);
+            result.landing_score = std::move(fast.score);
+            result.landing_covariance = std::move(fast.asymptotic_covariance);
+        } else {
+            result.landing_score = tail.score;
+            result.landing_covariance = tail.asymptotic_covariance;
+        }
         covariance_diagonal = tail.asymptotic_covariance_diagonal;
 
         // if (!ami) { pop; return true; }: the auto-modeling gate, after the

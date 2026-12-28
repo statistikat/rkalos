@@ -5,6 +5,7 @@
 #include "rcpp_x11_selection_records.hpp"
 #include "kalos/x13_automatic.hpp"
 #include "kalos/x11_mstats.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <cstddef>
@@ -54,6 +55,211 @@ kalos::OutlierType outlier_type(SEXP value) {
     if(name=="TC")return kalos::OutlierType::TransitoryChange;
     if(name=="SO")return kalos::OutlierType::SeasonalOutlier;
     throw std::invalid_argument("x13 automatic fit outlier type must be AO, LS, TC or SO");
+}
+// Materialise all overrides on the calling thread. Deferred requests must
+// never retain pointers into the R control object.
+void apply_controls(kalos::X13AutomaticRequest& req, SEXP control) {
+    if (Rf_isNull(control)) return;
+    if (TYPEOF(control) != VECSXP) Rcpp::stop("control must be a named list");
+    Rcpp::List options(control);
+    if (!options.size()) return;
+    Rcpp::CharacterVector names = options.names();
+    if (names.size() != options.size() || Rcpp::is_true(Rcpp::any(Rcpp::duplicated(names))))
+        Rcpp::stop("control must have unique names");
+    for (R_xlen_t i = 0; i < options.size(); ++i) {
+        const auto key = Rcpp::as<std::string>(names[i]);
+        SEXP v = options[i];
+        if (key == "orders") {
+            if (Rf_xlength(v) != 6) Rcpp::stop("orders must contain p, d, q, bp, bd, bq");
+            std::array<int, 6> orders{};
+            for (int j = 0; j < 6; ++j) orders[j] = integer_at(v, j, "orders", 0);
+            req.fixed_orders = orders;
+        } else if (key == "regressors") {
+            if (TYPEOF(v) != VECSXP) Rcpp::stop("regressors must be a list of columns");
+            const Rcpp::List columns(v);
+            for (R_xlen_t j = 0; j < columns.size(); ++j) {
+                const Rcpp::List column = Rcpp::as<Rcpp::List>(columns[j]);
+                kalos::X13Regressor term;
+                term.values = Rcpp::as<std::vector<double>>(column["values"]);
+                const int cls = integer_scalar(column["class"], "regressor class", 0);
+                const int effect = integer_scalar(column["effect"], "regressor effect", 0);
+                if (cls > static_cast<int>(kalos::X13VariableClass::user) ||
+                    effect > static_cast<int>(kalos::X13Component::calendar_effect))
+                    Rcpp::stop("invalid regressor class or effect");
+                term.cls = static_cast<kalos::X13VariableClass>(cls);
+                term.effect = static_cast<kalos::X13Component>(effect);
+                if (column.containsElementNamed("fixed")) {
+                    SEXP fixed = column["fixed"];
+                    if (!Rf_isNumeric(fixed) || Rf_xlength(fixed) != 1)
+                        Rcpp::stop("invalid fixed regressor coefficient");
+                    term.fixed = Rcpp::as<double>(fixed);
+                }
+                if (term.cls == kalos::X13VariableClass::days_related && !term.fixed)
+                    req.trading_day_columns.push_back(std::move(term.values));
+                else
+                    req.regressors.push_back(std::move(term));
+            }
+        } else if (key == "fixed_td" || key == "fixed_lp" || key == "fixed_easter") {
+            if (!Rf_isNumeric(v) || Rf_isMatrix(v) || !Rf_xlength(v))
+                Rcpp::stop("Invalid calendar coefficients");
+            if (key == "fixed_td") {
+                for (double value : Rcpp::as<Rcpp::NumericVector>(v)) {
+                    if (R_IsNA(value)) req.fixed_td.emplace_back(std::nullopt);
+                    else req.fixed_td.emplace_back(value);
+                }
+            } else {
+                if (Rf_xlength(v) != 1) Rcpp::stop("Expected one coefficient for %s", key.c_str());
+                (key == "fixed_lp" ? req.fixed_lp : req.fixed_easter) = Rcpp::as<double>(v);
+            }
+        } else if (key == "fixed_coefficients") {
+            if (!Rf_isNumeric(v) || Rf_isMatrix(v)) Rcpp::stop("fixed_coefficients must be numeric");
+            const auto coefficients = Rcpp::as<Rcpp::NumericVector>(v);
+            for (double value : coefficients) {
+                if (R_IsNA(value)) req.fixed_coefficients.emplace_back(std::nullopt);
+                else req.fixed_coefficients.emplace_back(value);
+            }
+        } else if (key == "transform") {
+            if (TYPEOF(v) != STRSXP || Rf_xlength(v) != 1)
+                Rcpp::stop("transform must be auto, log or none");
+            const auto value = Rcpp::as<std::string>(v);
+            if (value == "auto") req.fixed_log.reset();
+            else if (value == "log" || value == "none") req.fixed_log = value == "log";
+            else Rcpp::stop("transform must be auto, log or none");
+        } else if (key == "fixed_drift") {
+            req.fixed_drift = flag(v, "fixed_drift must be TRUE or FALSE");
+        } else if (key == "mean") {
+            req.initial_mean = flag(v, "mean must be TRUE or FALSE");
+            req.check_mu = false;
+            req.mean_test_initial = req.mean_test_final = 0.;
+        } else if (key == "estimation") {
+            if (Rf_xlength(v) != 2) Rcpp::stop("estimation must contain two positions");
+            const int start = integer_at(v, 0, "estimation", 1);
+            const int end = integer_at(v, 1, "estimation", start);
+            req.estimation_span = {start - 1, end - 1};
+        } else if (key == "preprocessing") {
+            req.preprocessing = flag(v, "preprocessing must be TRUE or FALSE");
+        } else if (key == "allow_endpoint_gaps") {
+            req.allow_endpoint_gaps = flag(v, "allow_endpoint_gaps must be TRUE or FALSE");
+        } else if (key == "detection") {
+            if (Rf_xlength(v) == 0 && (TYPEOF(v) == INTSXP || TYPEOF(v) == REALSXP)) {
+                req.outlier_span.reset();
+            } else {
+                if (Rf_xlength(v) != 2) Rcpp::stop("detection must be empty or contain two positions");
+                const int start = integer_at(v, 0, "detection", 1);
+                const int end = integer_at(v, 1, "detection", start);
+                req.outlier_span = {start - 1, end - 1};
+            }
+        } else if (key == "outliers" || key == "fixed_outliers") {
+            if (TYPEOF(v) != VECSXP || !Rf_inherits(v, "data.frame"))
+                Rcpp::stop("outliers must be a data frame of type and position");
+            const Rcpp::List frame(v);
+            SEXP type = frame["type"], position = frame["position"];
+            if (TYPEOF(type) != STRSXP || Rf_xlength(type) != Rf_xlength(position))
+                Rcpp::stop("outliers must have matching type and position columns");
+            auto& terms = key == "outliers" ? req.specified_outliers : req.fixed_outliers;
+            for (R_xlen_t j = 0; j < Rf_xlength(type); ++j)
+                terms.emplace_back(outlier_type(STRING_ELT(type, j)),
+                    integer_at(position, j, "position", 1) - 1);
+        } else if (key == "outlier_types") {
+            if (TYPEOF(v) != STRSXP) Rcpp::stop("outlier_types must be a character vector");
+            req.outlier_types.clear();
+            for (R_xlen_t j = 0; j < Rf_xlength(v); ++j)
+                req.outlier_types.push_back(outlier_type(STRING_ELT(v, j)));
+            req.outliers_used = !req.outlier_types.empty();
+        } else if (key == "tcrate" || key == "critical_value" || key == "aicc" || key == "precision") {
+            if (!Rf_isNumeric(v) || Rf_xlength(v) != 1 || !std::isfinite(Rcpp::as<double>(v)))
+                Rcpp::stop("%s must be a finite number", key.c_str());
+            const auto value = Rcpp::as<double>(v);
+            if (key == "tcrate") {
+                if (value <= 0. || value >= 1.) Rcpp::stop("tcrate must be between zero and one");
+                req.tcrate = value;
+            } else if (key == "critical_value") {
+                if (value < 0.) Rcpp::stop("critical_value must be nonnegative");
+                req.va = value;
+            } else if (key == "precision") {
+                if (value <= 0.) Rcpp::stop("precision must be positive");
+                req.precision = value;
+            } else req.aicc_log_correction = value;
+        } else if (key == "easter") req.use_easter_detection = flag(v, "easter must be TRUE or FALSE");
+        else if (key == "trading_days") req.automatic_trading_days = flag(v, "trading_days must be TRUE or FALSE");
+        else if (key == "retain_trading_days") req.retain_trading_days = flag(v, "retain_trading_days must be TRUE or FALSE");
+        else if (key == "julian_easter") req.julian_easter = flag(v, "julian_easter must be TRUE or FALSE");
+        else if (key == "td_length_of_period") req.td_length_of_period = flag(v, "td_length_of_period must be TRUE or FALSE");
+        else if (key == "period_adjustment") {
+            req.period_adjustment = integer_scalar(v, "period_adjustment", 0);
+            if (req.period_adjustment > 2) Rcpp::stop("Invalid period adjustment");
+        }
+        else if (key == "calendar_test") {
+            using Test = kalos::X13AutomaticRequest::CalendarTest;
+            const auto code = Rcpp::as<std::string>(v);
+            if (code == "Aic") req.calendar_test = Test::aicc;
+            else if (code == "Bic") req.calendar_test = Test::bic;
+            else if (code == "WaldTest") req.calendar_test = Test::wald;
+            else Rcpp::stop("Invalid automatic calendar test");
+        }
+        else if (key == "stock_day") req.stock_day = integer_scalar(v, "stock_day", 0);
+        else if (key == "td_clustering") req.td_clustering = integer_scalar(v, "td_clustering", 0);
+        else if (key == "td_leap_year") req.td_leap_year = flag(v, "td_leap_year must be TRUE or FALSE");
+        else if (key == "td_auto_adjust") req.td_auto_adjust = flag(v, "td_auto_adjust must be TRUE or FALSE");
+        else if (key == "easter_duration") req.initial_easter_duration = integer_scalar(v, "easter_duration", 0);
+        else if (key == "easter_test_duration") req.easter_durations = {integer_scalar(v, "easter_test_duration", 1)};
+        else if (key == "seasonal") req.seasonal = kalos_x11_rcpp::requests(v);
+        else if (key == "seasonal_component") req.x11.seasonal = flag(v, "seasonal_component must be TRUE or FALSE");
+        else if (key == "robust_transform") req.robust_transform = flag(v, "robust_transform must be TRUE or FALSE");
+        else if (key == "exclude_forecasts") req.x11.exclude_forecasts = flag(v, "exclude_forecasts must be TRUE or FALSE");
+        else if (key == "calendar_sigma" || key == "bias") {
+            if (TYPEOF(v) != STRSXP || Rf_xlength(v) != 1 || STRING_ELT(v, 0) == NA_STRING)
+                Rcpp::stop("%s must be a single string", key.c_str());
+            const auto code = Rcpp::as<std::string>(v);
+            if (key == "calendar_sigma") {
+                if (code == "none") req.x11.calendar_sigma = kalos::X11CalendarSigma::none;
+                else if (code == "all") req.x11.calendar_sigma = kalos::X11CalendarSigma::all;
+                else if (code == "select") req.x11.calendar_sigma = kalos::X11CalendarSigma::select;
+                else if (code == "signif") req.x11.calendar_sigma = kalos::X11CalendarSigma::signif;
+                else Rcpp::stop("calendar_sigma must be none, all, select or signif");
+            } else {
+                if (code == "ratio") req.x11.bias = kalos::X11BiasCorrection::ratio;
+                else if (code == "legacy") req.x11.bias = kalos::X11BiasCorrection::legacy;
+                else if (code == "smooth") req.x11.bias = kalos::X11BiasCorrection::smooth;
+                else Rcpp::stop("bias must be ratio, legacy or smooth");
+            }
+        } else if (key == "sigma_groups") {
+            if (Rf_xlength(v) != req.frequency)
+                Rcpp::stop("sigma_groups must have one group per calendar period");
+            for (int j = 0; j < req.frequency; ++j) {
+                const int group = integer_at(v, j, "sigma_groups", 1);
+                if (group > 2) Rcpp::stop("sigma_groups must contain only 1 and 2");
+                req.x11.sigma_groups.push_back(group);
+            }
+        }
+        else if (key == "mode") {
+            if (TYPEOF(v) == STRSXP && Rf_xlength(v) == 1 && STRING_ELT(v, 0) != NA_STRING &&
+                Rcpp::as<std::string>(v) == "undefined") {
+                req.x11.undefined_mode = true;
+                req.mode = kalos::X11DecompositionMode::additive;
+            } else req.mode = kalos_x11_rcpp::parse_mode(v, "mode");
+        }
+        else if (key == "trend_length") req.trend_length = integer_scalar(v, "trend_length", 0);
+        else if (key == "lower_sigma" || key == "upper_sigma") {
+            if (!Rf_isNumeric(v) || Rf_xlength(v) != 1 || !std::isfinite(Rcpp::as<double>(v)))
+                Rcpp::stop("sigma limits must be finite numbers");
+            (key == "lower_sigma" ? req.lower_sigma : req.upper_sigma) = Rcpp::as<double>(v);
+        }
+        else if (key == "forecast") req.forecast = integer_scalar(v, "forecast");
+        else if (key == "backcast") req.backcast = integer_scalar(v, "backcast");
+        else if (key == "max_round") req.outlier_max_round = integer_scalar(v, "max_round", 1);
+        else Rcpp::stop("Unknown X-13 control '%s'", key.c_str());
+    }
+    if (req.retain_trading_days) req.automatic_trading_days = false;
+    if (!req.preprocessing && !options.containsElementNamed("mode") &&
+        req.mode == kalos::X11DecompositionMode::additive)
+        req.x11.undefined_mode = true;
+    if (req.x11.calendar_sigma == kalos::X11CalendarSigma::select && req.x11.sigma_groups.empty())
+        Rcpp::stop("calendar_sigma = select requires sigma_groups");
+    if (!req.x11.sigma_groups.empty() && req.x11.calendar_sigma != kalos::X11CalendarSigma::select)
+        Rcpp::stop("sigma_groups needs calendar_sigma = select");
+    if (options.containsElementNamed("detection") && !req.outlier_span)
+        req.outliers_used = false;
 }
 std::string outlier_type_name(kalos::OutlierType type) {
     switch(type) {
@@ -357,6 +563,71 @@ Rcpp::List wrap_estimated_x13(Rcpp::List out, const kalos::X13AutomaticFitResult
             Rcpp::_["estimation_status"]=result.estimation_status,
             Rcpp::_["log_likelihood"]=result.log_likelihood,Rcpp::_["aicc"]=result.aicc,
             Rcpp::_["effective_observations"]=static_cast<double>(result.effective_observations));
+        if (result.stock_likelihood) {
+            const auto& likelihood = *result.stock_likelihood;
+            const int dim = static_cast<int>(likelihood.coefficients.size());
+            Rcpp::NumericMatrix covariance(dim, dim);
+            for (int i = 0; i < dim; ++i)
+                for (int j = 0; j < dim; ++j)
+                    covariance(i, j) = likelihood.regression_covariance.at(i * dim + j);
+            out["regression_covariance"] = covariance;
+            if (result.auto_calendar && !result.auto_calendar->trading_day_columns.empty()) {
+                const auto& landed = *result.auto_calendar;
+                const auto size = landed.trading_day_columns.size();
+                out["external_td_coefficients"] = std::vector<double>(
+                    landed.coefficients.begin(), landed.coefficients.begin() + size);
+            }
+            for (const auto& record : result.chain) {
+                if (record.atd && record.atd->names.back() == "user td")
+                    out["external_td_selection"] = Rcpp::List::create(
+                        Rcpp::_["selected"] = out.containsElementNamed("external_td_coefficients"),
+                        Rcpp::_["aicc_gain"] = record.atd->arms[0].aicc - record.atd->arms[1].aicc);
+            }
+            if (result.mean || !result.regressors.empty()) {
+                Rcpp::List model = out["model"];
+                if (result.mean) model["mean_coefficient"] = likelihood.coefficients.at(0);
+                if (!result.regressors.empty()) {
+                    std::vector<std::string> terms;
+                    std::vector<double> user, coefficients;
+                    Rcpp::LogicalVector fixed;
+                    for (std::size_t k = 0; k < result.regressors.size(); ++k) {
+                        const auto& reg = result.regressors[k];
+                        if (reg.calendar_name.empty()) user.push_back(result.regressor_coefficients[k]);
+                        else {
+                            terms.push_back(reg.calendar_name);
+                            coefficients.push_back(result.regressor_coefficients[k]);
+                            fixed.push_back(reg.fixed.has_value());
+                        }
+                    }
+                    if (!user.empty()) model["regressor_coefficients"] = user;
+                    if (!terms.empty()) model["specified_calendar"] = Rcpp::List::create(
+                        Rcpp::_["terms"] = terms, Rcpp::_["coefficients"] = coefficients,
+                        Rcpp::_["fixed"] = fixed);
+                }
+                out["model"] = model;
+            }
+            if (!out.containsElementNamed("likelihood"))
+                out["likelihood"] = Rcpp::List::create(
+                    Rcpp::_["effective"] = static_cast<double>(result.effective_observations),
+                    Rcpp::_["estimated"] = static_cast<double>(likelihood.estimated_parameters),
+                    Rcpp::_["log_likelihood"] = result.log_likelihood, Rcpp::_["ssq"] = likelihood.residual_ssq);
+            if (!likelihood.arma_response.empty()) {
+                Rcpp::List stats = out["likelihood"];
+                stats["arma"] = Rcpp::List::create(Rcpp::_["response"] = likelihood.arma_response,
+                                                   Rcpp::_["level"] = likelihood.arma_level);
+                out["likelihood"] = stats;
+            }
+        }
+        if (std::any_of(result.variables.begin(), result.variables.end(),
+                        [](const auto& var) { return !var.automatic; })) {
+            Rcpp::LogicalVector automatic(result.variables.size());
+            for (std::size_t i = 0; i < result.variables.size(); ++i)
+                automatic[i] = result.variables[i].automatic;
+            Rcpp::List model = out["model"], variables = model["variables"];
+            variables["autoout"] = automatic;
+            model["variables"] = variables;
+            out["model"] = model;
+        }
         out["results"]=Rcpp::List::create(
             Rcpp::_["d10"]=kalos_x13_rcpp::reals_out(result.fit.d10),
             Rcpp::_["d11"]=kalos_x13_rcpp::reals_out(result.fit.d11),
@@ -426,6 +697,14 @@ void attach_x13_iforecast(Rcpp::List& product, const kalos::X13AutomaticFitResul
     product["irregular_forecast"]=surface;
 }
 }
+// Use the original request decoder when replaying a selected X-11 model.
+kalos::X11Options rkalos_x11_refresh_options(int frequency, SEXP controls) {
+    kalos::X13AutomaticRequest request{};
+    request.frequency = frequency;
+    apply_controls(request, controls);
+    return request.x11;
+}
+
 namespace {
 Rcpp::List collect_automatic_fit(Rcpp::List out, Rcpp::CharacterVector filters,
         const std::string& msr_name, const kalos::X13AutomaticFitResult& result) {
@@ -484,7 +763,7 @@ Rcpp::List collect_automatic_fit(Rcpp::List out, Rcpp::CharacterVector filters,
 }
 
 Rcpp::List collect_estimated_fit(const std::string& preset, int frequency,
-        const kalos::X13AutomaticFitResult& result) {
+        const kalos::X13AutomaticFitResult& result, Rcpp::CharacterVector filters, bool controlled = false) {
     Rcpp::List out = Rcpp::List::create(Rcpp::_["schema_version"] = 1,
         Rcpp::_["type"] = "x13_estimated_fit", Rcpp::_["scope"] = "stock_estimated_x13_fit",
         Rcpp::_["template"] = preset, Rcpp::_["backend"] = "native");
@@ -493,15 +772,26 @@ Rcpp::List collect_estimated_fit(const std::string& preset, int frequency,
         out["likelihood"] = Rcpp::List::create(Rcpp::_["effective"] = static_cast<double>(result.effective_observations),
             Rcpp::_["estimated"] = static_cast<double>(likelihood.estimated_parameters),
             Rcpp::_["log_likelihood"] = result.log_likelihood, Rcpp::_["ssq"] = likelihood.residual_ssq);
-        const auto diagnostic = kalos::x13_stock_residual_diagnostics(result);
+        const auto diagnostic = controlled ? kalos::x13_automatic_residual_diagnostics(result)
+                                           : kalos::x13_stock_residual_diagnostics(result);
         out["residuals"] = wrap_monthly_residuals(likelihood.full_residuals, diagnostic.standard_error,
                                                   diagnostic.ljung_box, diagnostic.normality, frequency == 4 ? 16 : 24);
-        const auto errors = kalos::x13_stock_forecast_errors(result, result.fit.forecast);
+        const auto errors = controlled ? kalos::x13_automatic_forecast_errors(result, result.fit.forecast)
+                                       : kalos::x13_stock_forecast_errors(result, result.fit.forecast);
         out["series_forecast_stdev_status"] = errors.status;
         out["series_forecast_stdev"] = errors.standard_errors;
     }
-    auto product = wrap_estimated_x13(out, result, Rcpp::CharacterVector(frequency == 4 ? 4 : 12, "msr"), "jdplus", "estimated_fit");
-    if (result.status == "available" && result.stock_calendar) {
+    auto product = wrap_estimated_x13(out, result, filters, "jdplus", "estimated_fit");
+    if (result.status == "available" && result.auto_calendar) {
+        const auto& calendar = *result.auto_calendar;
+        Rcpp::NumericVector coefficients = Rcpp::wrap(calendar.coefficients);
+        coefficients.attr("names") = calendar.names;
+        Rcpp::List model = product["model"];
+        model["calendar"] = Rcpp::List::create(
+            Rcpp::_["working_days"] = std::find(calendar.names.begin(), calendar.names.end(), "td") != calendar.names.end(),
+            Rcpp::_["easter_duration"] = calendar.easter_duration, Rcpp::_["coefficients"] = coefficients);
+        product["model"] = model;
+    } else if (result.status == "available" && result.stock_calendar) {
         const auto& calendar = *result.stock_calendar;
         Rcpp::NumericVector coefficients = Rcpp::wrap(calendar.coefficients);
         coefficients.attr("names") = calendar.names;
@@ -536,7 +826,7 @@ SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
     SEXP reduce_va,SEXP ljung_box_limit,SEXP check_mu,SEXP accept_airline,SEXP ur_limit,
     SEXP mean_test_initial,SEXP mean_test_final,SEXP tsig,SEXP calendar,SEXP easter,
     SEXP trading_days,SEXP user_variables,SEXP td_clustering,SEXP seasonal,SEXP sigma,SEXP lower_sigma,
-    SEXP upper_sigma,SEXP msr_policy,SEXP mode,SEXP backcast,SEXP forecast, bool defer = false) {
+    SEXP upper_sigma,SEXP msr_policy,SEXP mode,SEXP backcast,SEXP forecast, bool defer = false, SEXP control = R_NilValue) {
     kalos::X13AutomaticRequest request;
     request.input=kalos_x13_rcpp::reals_in(values,"x13 automatic fit input");
     request.frequency=integer_scalar(frequency,"frequency");
@@ -677,7 +967,15 @@ SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
                 Rcpp::_["backcast"]=request.backcast,Rcpp::_["forecast"]=request.forecast)),
         Rcpp::_["scope"]="automatic_spec_x13_fit_only",Rcpp::_["backend"]="native");
     [[maybe_unused]] const ScopedSingleBlas worker;
+    apply_controls(request, control);
+    if (!Rf_isNull(control) && Rf_xlength(control)) {
+        Rcpp::List echo = out["request"];
+        echo["control"] = control;
+        out["request"] = echo;
+    }
     Rcpp::CharacterVector filters(seasonal);
+    if (!Rf_isNull(control) && Rcpp::List(control).containsElementNamed("seasonal"))
+        filters = Rcpp::as<Rcpp::CharacterVector>(Rcpp::List(control)["seasonal"]);
     return rkalos_batch::submit(defer,
         [request = std::move(request)] { return kalos::x13_automatic_fit(request); },
         [out, filters, msr_name](const kalos::X13AutomaticFitResult& result) mutable {
@@ -687,14 +985,28 @@ SEXP native_x13_fit_automatic(SEXP values,SEXP frequency,SEXP start_period,
 
 // [[Rcpp::export(name = ".native_x13_estimated_fit", rng = false)]]
 SEXP native_x13_estimated_fit(const std::vector<double>& observations, int year, int period,
-                                    const std::string& preset, int frequency = 12, bool defer = false) {
+                                    const std::string& preset, int frequency = 12, bool defer = false, SEXP control = R_NilValue) {
     [[maybe_unused]] const ScopedSingleBlas worker;
+    if (!Rf_isNull(control) && (TYPEOF(control) != VECSXP || Rf_xlength(control))) {
+        if (preset != "RSA0" && preset != "RSA1" && preset != "RSA2c")
+            throw std::invalid_argument("Unsupported stock X-13 template.");
+        auto spec = kalos::x13_estimated_request(observations, year, period, frequency, preset != "RSA0", preset == "RSA2c");
+        apply_controls(spec, control);
+        Rcpp::CharacterVector filters(frequency == 4 ? 4 : 12, "msr");
+        if (Rcpp::List(control).containsElementNamed("seasonal"))
+            filters = Rcpp::as<Rcpp::CharacterVector>(Rcpp::List(control)["seasonal"]);
+        return rkalos_batch::submit(defer,
+            [request = std::move(spec)] { return kalos::x13_automatic_fit(request); },
+            [preset, frequency, filters](const kalos::X13AutomaticFitResult& result) {
+                return collect_estimated_fit(preset, frequency, result, filters, true);
+            });
+    }
     return rkalos_batch::submit(defer, [=] {
         if (preset == "RSA0") return kalos::x13_estimated_rsa0_at_frequency(observations, year, period, frequency);
         if (preset == "RSA1") return kalos::x13_estimated_rsa1_at_frequency(observations, year, period, frequency);
         if (preset == "RSA2c") return kalos::x13_estimated_rsa2c_at_frequency(observations, year, period, frequency);
         throw std::invalid_argument("Unsupported stock X-13 template.");
     }, [preset, frequency](const kalos::X13AutomaticFitResult& result) {
-        return collect_estimated_fit(preset, frequency, result);
+        return collect_estimated_fit(preset, frequency, result, Rcpp::CharacterVector(frequency == 4 ? 4 : 12, "msr"));
     });
 }

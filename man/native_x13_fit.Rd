@@ -51,8 +51,12 @@ native_x13_fit(
 )
 }
 \arguments{
-\item{series}{Complete finite monthly or quarterly observations as a
-univariate \code{ts} or numeric vector in observation order.}
+\item{series}{Monthly or quarterly observations as a univariate \code{ts} or
+numeric vector in observation order. The restricted fit requires complete
+finite data. The automatic fit also estimates internal \code{NA} values
+when preprocessing is enabled and the estimation span includes all gaps.
+Set \code{control = list(allow_endpoint_gaps = TRUE)} to retain
+boundary dates that fall inside a gap in a selected sample.}
 
 \item{transform}{Named list with \code{aicc}, the adjustment to the
 log-model AICc for the log-versus-level comparison.}
@@ -123,8 +127,10 @@ of components that include the corresponding effect.}
 \item{td_test}{Trading-day selection. "None" retains all columns. X-13
 supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".}
 
-\item{control}{Optional external RegARIMA controls: six SARIMA orders
-(p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.}
+\item{control}{Optional named controls for the selected template.
+See \code{\link{native_x13_estimated_fit}} for the estimation,
+calendar, outlier and X-11 settings of regression models. These
+overrides leave the restricted fixed-coefficient interface unchanged.}
 
 \item{variables}{List of fixed regression effects. Each element has
 \code{class}, \code{effect}, numeric \code{coefficient}, and
@@ -225,7 +231,7 @@ With supplied columns, the Kalos concentrated RegARIMA likelihood
 estimates the regression and SARIMA coefficients. The returned
 \code{external_regression} contains the coefficient table, covariance matrix,
 joint trading-day test and regression-adjusted input. Forecast effects use
-the supplied dated columns and are missing beyond their coverage.
+the supplied dated columns, with zeros outside their coverage.
 }
 \examples{
 fit <- native_x13_fit(AirPassengers, seasonal = rep("s3x3", 12),

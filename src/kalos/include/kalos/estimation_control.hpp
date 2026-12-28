@@ -104,6 +104,12 @@ struct SarimaEstimationRequest {
     bool use_stationary_profile = false;
     // Borrowed from the X-13 pipeline for exact outlier refits and fallbacks.
     detail::ExactArmaProfileCache* exact_profile_cache = nullptr;
+    // Leading, differenced indicator columns for interpolated observations.
+    // The pinned likelihood projects them out before profiling regressors.
+    std::size_t missing_columns = 0;
+    // Fully specified RegArimaProcessor fits use the optimizer's last
+    // Jacobian for inference instead of an exact-derivative tail.
+    bool capture_lm_derivatives = false;
 };
 
 // One decision record of the control layer: the starting-point provenance,
@@ -145,6 +151,8 @@ struct SarimaEstimationResult {
     // (Multiple only), then the final eps chain estimate, ur_regular,
     // ur_seasonal.
     std::vector<EstimationPassRecord> passes;
+    std::vector<double> lm_gradient, lm_curvature;
+    double lm_objective = 0.0;
 };
 
 // Fixed-order estimation control over the qualified objective and optimizer:

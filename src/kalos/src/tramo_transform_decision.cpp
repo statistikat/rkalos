@@ -164,14 +164,20 @@ TramoSeasonalityTest friedman_test(const std::vector<double>& x, int period) {
 // through the pinned deviances machine to obtain ln(ssq * factor) - the
 // ConcentratedLikelihoodWithMissing pair the module reads.
 double transform_branch_ll(
-    const std::vector<double>& y, bool seasonal, double precision, int period) {
+    const std::vector<double>& y, bool seasonal, const TramoTransformDecisionRequest& spec) {
+    const int period = spec.period;
     SarimaEstimationRequest request;
     request.series.values = y;
     request.series.missing.assign(y.size(), 0);
-    request.design.columns = 1;
+    request.design.columns = 1 + spec.regressors.size();
     request.design.values.assign(y.size(), 1.0);
-    request.design.coefficients = {0.0};
-    request.design.fixed = {0};
+    for (const auto& column : spec.regressors) {
+        if (column.size() != y.size())
+            throw std::invalid_argument("TRAMO transform regressor length mismatch");
+        request.design.values.insert(request.design.values.end(), column.begin(), column.end());
+    }
+    request.design.coefficients.resize(request.design.columns);
+    request.design.fixed.resize(request.design.columns);
     request.blocks[1].initial = {0.0}; // theta free
     request.blocks[1].fixed = {0};
     if (seasonal) {
@@ -181,7 +187,7 @@ double transform_branch_ll(
     request.period = period;
     request.d = 1;
     request.seasonal_d = seasonal ? 1 : 0;
-    request.control = EstimationControl{precision, 1e-4, true, false, true, true,
+    request.control = EstimationControl{spec.precision, 1e-4, true, false, true, true,
         EstimationStartingPoint::HannanRissanen, EstimationSolver::PinnedLevenbergMarquardt};
 
     const SarimaEstimationResult est = estimate_sarima_fixed(request, Interrupt{});
@@ -198,11 +204,13 @@ double transform_branch_ll(
     std::vector<double> x;
     for (const double value : c[1]) x.push_back(value);
     for (const double value : c[3]) x.push_back(value);
-    const std::vector<double> machine_y = detail::pinned_backfilter_apply(
-        detail::pinned_differencing_polynomial(period, 1, seasonal ? 1 : 0), y);
-    std::vector<double> design(machine_y.size(), 1.0);
-    const auto point = detail::pinned_deviances_evaluate(
-        machine_y, 0, 0, 1, seasonal ? 1 : 0, period, design, x);
+    const auto filter = detail::pinned_differencing_polynomial(period, 1, seasonal ? 1 : 0);
+    const auto machine_y = detail::pinned_backfilter_apply(filter, y);
+    std::vector<std::vector<double>> design(1, std::vector<double>(machine_y.size(), 1.0));
+    for (const auto& column : spec.regressors)
+        design.push_back(detail::pinned_backfilter_apply(filter, column));
+    const auto point = detail::pinned_deviances_evaluate_multi(
+        machine_y, 0, 0, 1, seasonal ? 1 : 0, period, design, x, detail::PinnedComputerShape::Fixed);
     if (!point || !std::isfinite(point->ssq_e) || point->ssq_e <= 0.0) {
         throw std::runtime_error("tramo transform decision: deviances machine rejected the point");
     }
@@ -343,7 +351,7 @@ TramoTransformDecisionResult decide_tramo_transform(
     // RegSarimaModelling overload's RuntimeException catch.
     bool log_estimated = false;
     try {
-        result.level_ll = transform_branch_ll(request.values, result.seasonal, request.precision, request.period);
+        result.level_ll = transform_branch_ll(request.values, result.seasonal, request);
         double slog = 0.0;
         std::vector<double> logs;
         logs.reserve(request.values.size());
@@ -354,7 +362,7 @@ TramoTransformDecisionResult decide_tramo_transform(
         }
         slog /= static_cast<double>(logs.size());
         result.log_correction = slog;
-        const double ln = transform_branch_ll(logs, result.seasonal, request.precision, request.period);
+        const double ln = transform_branch_ll(logs, result.seasonal, request);
         result.log_ll = ln + 2.0 * slog;
         log_estimated = true;
     } catch (const std::exception&) {

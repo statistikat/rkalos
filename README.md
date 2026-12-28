@@ -39,6 +39,23 @@ Use `native_x13_fit()` for fixed coefficients, one filter per quarter or
 month, a fixed Henderson length and no extension. Use
 `native_x13_fit_automatic()` for automatic model and filter selection.
 
+The model-based functions estimate internal `NA` values along with the
+regression and ARIMA coefficients. Supply finite endpoints and an
+estimation span that includes every gap. Use `td` and `user` for dated
+external regressors. Extend these columns through the forecast horizon
+to include known future effects. Otherwise the engine uses zeros outside
+their span.
+
+For example, estimate one moving-average coefficient while holding the
+other fixed and adjust the entire series.
+
+```r
+fit <- native_x13_estimated_fit(AirPassengers, "RSA0",
+  control = list(orders = c(0, 1, 1, 0, 1, 1),
+                 fixed_coefficients = c(-0.4, NA)))
+tail(fit$finalSA)
+```
+
 For TRAMO preprocessing, use `tramo_critical_value()` for the outlier threshold,
 `tramo_seasonality()` for the monthly detector, and `tramo_transform_decision()`
 for the non-robust log/level decision. For a complete monthly or quarterly series,

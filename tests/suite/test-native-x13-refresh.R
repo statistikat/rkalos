@@ -1,4 +1,12 @@
 local({
+  for (control in list(list(calendar_sigma = "select", sigma_groups = rep(1:2, 6)),
+                       list(seasonal_component = FALSE), list(exclude_forecasts = TRUE))) {
+    x <- datasets::AirPassengers
+    initial <- rkalos::native_x13_estimated_fit(x, "rsa0", control = control)
+    refreshed <- rkalos::native_x13_refresh(x, initial)
+    expect_identical(refreshed$structure$x11$control, control)
+    expect_equal(refreshed$adjusted, initial$finalSA, tolerance = 1e-6)
+  }
   old <- stats::window(datasets::AirPassengers, end = c(1959, 12))
   fit <- rkalos::native_x13_estimated_fit(old, "rsa2c")
   replay <- rkalos::native_x13_refresh(old, fit)

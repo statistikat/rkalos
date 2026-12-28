@@ -18,12 +18,12 @@
 // enumeration of the initial and final decompositions at %.17g.
 //
 // Envelope (fail-closed, pinned docs/contracts/seats-wk-extraction-contract
-// .md): monthly series (D11), the Burman/WK estimator only - KalmanSmoother
-// is D1, a non-zero innovation variance (var 0 takes the JVM
-// ConcentratedLikelihood variance path). Legacy approximation covers the
-// monthly (0,1,q)(0,1,BQ) case with q <= 1 and the seasonal AR-to-MA
-// refit for a mean-free (2,1,0)(1,1,0) model. Other required approximations and
-// Noisy mode are outside this surface.
+// .md): monthly and quarterly series, Burman/WK or exact diffuse Kalman
+// smoothing, a non-zero innovation variance (var 0 takes the JVM
+// ConcentratedLikelihood variance path). Legacy approximation includes
+// the low-order MA rules, seasonal AR and MA replacements, and order
+// reductions with likelihood refits. Noisy mode adds white noise to the
+// aggregate when the sum of the component spectral minima is negative.
 // A decomposition that came back null under mode None is a DATA outcome,
 // not a refusal: the JVM SeatsException status row is mirrored. Mid-run
 // JVM aborts (EcoException / DemetraException from the prediction-error

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- X-13 and TRAMO/SEATS now fit user and calendar regressors jointly
+  with the ARIMA parameters. Both methods accept internal gaps, fixed
+  and estimated coefficients, estimation windows and outlier settings.
+- X-11 supports direct decomposition and custom filter and variance
+  settings. SEATS adds Kalman smoothing and noisy approximation.
+- Model outputs include regression covariance, coefficient inference
+  and diagnostics used by Persephone3 without Java.
+
 - Successful SEATS fits and supplied-model extractions now report native
   Wiener–Kolmogorov tests for seasonal and irregular variance and their
   cross-correlation in `diagnostics$seats_wk`.

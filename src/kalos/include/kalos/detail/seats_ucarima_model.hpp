@@ -2652,8 +2652,8 @@ inline AModel am_plus(const AModel& a, const AModel& b, bool trim) {
 // jdplus ...core.ucarima.UcarimaModel.
 // ---------------------------------------------------------------------------
 struct UcarimaModel {
-  // The outer model (the SarimaModel on every corpus path): dumped straight
-  // from the raw getters; never an ArimaModel inside the envelope.
+  // The outer model begins as the SARIMA fit. A noisy decomposition
+  // changes its MA filter and variance while retaining both AR factors.
   vd m_sar, m_ur, m_ma;
   double m_var = 1.0;
   std::vector<AModel> comps;
@@ -2695,10 +2695,8 @@ inline AModel um_get_complement(const UcarimaModel& um, int i) {
   return r;
 }
 
-// UcarimaModel.setVarianceMax(-1, false) (pinned, including the branch
-// structure: comps[n].plus(m) runs ONLY when !(m < 0), NaN takes the plus
-// branch, and the noisy branch would replace the model - unreachable in the
-// envelope, still transcribed for completeness).
+// UcarimaModel.setVarianceMax: transfer the sum of the spectral minima
+// to the irregular component, or add noise to the aggregate when negative.
 inline std::optional<UcarimaModel> um_set_variance_max(const UcarimaModel& um, int n, bool noisy) {
   double m = 0.0;
   if (um.comps.empty()) return um;
@@ -2720,12 +2718,18 @@ inline std::optional<UcarimaModel> um_set_variance_max(const UcarimaModel& um, i
   }
   UcarimaModel out = um;
   if (lt_g(m, 0.0)) {  // dcmpg: NaN takes the plus branch
-    if (noisy) {
-      return std::nullopt;  // the Noisy branch is refused before we get here
-    }
-    return std::nullopt;  // JVM: return null
-  }
-  comps[idx(n)] = am_plus_d(comps[idx(n)], m);
+    if (!noisy) return std::nullopt;
+    AModel aggregate;
+    aggregate.ar = Poly{um.m_sar};
+    aggregate.delta = Poly{um.m_ur};
+    aggregate.symmetric = false;
+    aggregate.has_ma = true;
+    aggregate.ma1 = um.m_ma;
+    aggregate.var = um.m_var;
+    const auto replacement = am_plus_d(aggregate, -m);
+    out.m_ma = replacement.get_ma().p.c;
+    out.m_var = replacement.get_iv();
+  } else comps[idx(n)] = am_plus_d(comps[idx(n)], m);
   out.comps = std::move(comps);
   return out;
 }

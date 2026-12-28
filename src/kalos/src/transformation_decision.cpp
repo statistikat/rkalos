@@ -53,8 +53,13 @@ double pinned_adjusted(double log_likelihood, double& jacobian) {
 // estimate() throw path and makes the branch unavailable.
 TransformationBranchReport run_branch(SarimaEstimationRequest request, bool log_branch,
     std::size_t warmup, std::size_t free_count, const Interrupt& interrupt,
-    const std::vector<double>& log_factors = {}) {
+    const std::vector<double>& fixed_effect, const std::vector<double>& log_factors = {}) {
     auto branch = unavailable_branch();
+    const auto missing_at = [&](std::size_t i) {
+        for (std::size_t j = 0; j < request.missing_columns; ++j)
+            if (request.design.values.at(j * request.series.values.size() + i) != 0.) return true;
+        return false;
+    };
     if (log_branch) {
         // Pinned LogTransformation: log on finite values, others untouched.
         // With a preadjustment (21-I stage 1) the length-of-period factors
@@ -79,18 +84,20 @@ TransformationBranchReport run_branch(SarimaEstimationRequest request, bool log_
         double sum = 0.0;
         for (std::size_t i = warmup; i < request.series.values.size(); ++i) {
             const double value = request.series.values[i];
-            if (std::isfinite(value)) sum += value;
+            if (std::isfinite(value) && !missing_at(i)) sum += value;
         }
         if (log_factors.empty()) {
             branch.jacobian = -sum;
         } else {
             double adjustment = 0.0;
             for (std::size_t i = warmup; i < log_factors.size(); ++i) {
-                if (log_factors[i] != 1.0) adjustment += detail::fdlibm_log(log_factors[i]);
+                if (log_factors[i] != 1.0 && !missing_at(i)) adjustment += detail::fdlibm_log(log_factors[i]);
             }
             branch.jacobian = adjustment - sum;
         }
     }
+    for (std::size_t i = 0; i < fixed_effect.size(); ++i)
+        request.series.values[i] -= fixed_effect[i];
     try {
         branch.estimation = estimate_sarima_fixed(request, interrupt);
     } catch (const std::exception&) {
@@ -101,8 +108,8 @@ TransformationBranchReport run_branch(SarimaEstimationRequest request, bool log_
     branch.available = true;
     branch.log_likelihood = branch.estimation.log_likelihood;
     branch.adjusted_log_likelihood = pinned_adjusted(branch.log_likelihood, branch.jacobian);
-    branch.observations = request.series.values.size() - warmup;
-    branch.parameters = free_count + request.design.columns + 1;
+    branch.observations = request.series.values.size() - warmup - request.missing_columns;
+    branch.parameters = free_count + request.design.columns + 1 - request.missing_columns;
     branch.aicc = pinned_aicc(branch.adjusted_log_likelihood, branch.observations,
         branch.parameters);
     return branch;
@@ -151,23 +158,14 @@ TransformationDecisionResult decide_transformation(
     }
 
     // Pinned call-site scope: the module builds exactly
-    // DemetraUtility.processor(true, precision), and the qualified replay
-    // covers the estimate()-to-process() path (fully free blocks) over the
+    // DemetraUtility.processor(true, precision), and the estimation adapter
+    // preserves fixed ARMA entries in both branches over the
     // complete-window, fully free-design requests the 21-A initializer is
     // qualified for. Each rejection is explicit; nothing is approximated.
     request.branch.control.validate();
     if (request.branch.control.starting_point != EstimationStartingPoint::Multiple) {
         throw std::invalid_argument(
             "the pinned log/level processor uses the Multiple starting point");
-    }
-    for (const auto& block : request.branch.blocks) {
-        if (std::any_of(block.fixed.begin(), block.fixed.end(),
-                [](std::uint8_t flag) { return flag != 0; })) {
-            throw std::invalid_argument(
-                "the log/level decision is qualified for fully free SARIMA blocks; the "
-                "pinned estimate() dispatches fixed specifications to the unqualified "
-                "optimize path");
-        }
     }
     if (std::any_of(series.missing.begin(), series.missing.end(),
             [](std::uint8_t flag) { return flag != 0; })) {
@@ -236,10 +234,16 @@ TransformationDecisionResult decide_transformation(
     // Transformation(true) of the same description, estimate the copy. The
     // level estimate's setFreeParameters write-back is invisible here: the
     // pinned Multiple start overwrites every coefficient in both branches.
+    if (!request.fixed_effect.empty() &&
+        (request.fixed_effect.size() != request.branch.series.values.size() ||
+         std::any_of(request.fixed_effect.begin(), request.fixed_effect.end(),
+                     [](double x) { return !std::isfinite(x); })))
+        throw std::invalid_argument("fixed effects must match the series and be finite");
     decision.level = run_branch(with_columns(request.branch, request.level_columns),
-        false, warmup, free_count, interrupt);
+        false, warmup, free_count, interrupt,
+        request.initial_level_transformed ? std::vector<double>{} : request.fixed_effect);
     decision.log = run_branch(with_columns(request.branch, request.log_columns),
-        true, warmup, free_count, interrupt, request.log_preadjust_factors);
+        true, warmup, free_count, interrupt, request.fixed_effect, request.log_preadjust_factors);
 
     if (!decision.level.available && !decision.log.available) {
         decision.outcome = "failed";

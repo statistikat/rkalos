@@ -98,6 +98,11 @@ std::vector<double> mean_days_yearly(int frequency);
 std::vector<std::vector<double>> trading_days_contrast(day_clustering clustering,
                                                        const calendar_domain& domain);
 
+// Six weekday contrasts for one observation date per period. Positive
+// days count from the start of the final month. Zero is its last day, and
+// negative days count backwards from that day.
+std::vector<std::vector<double>> stock_trading_days(int day, const calendar_domain& domain);
+
 // LPFactory: one design column. none yields the zero column; leap_year and
 // length_of_period follow the pinned machines (see header notes).
 std::vector<double> length_of_period_column(calendar_lop type,

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace kalos {
@@ -514,9 +515,26 @@ final_information_result final_information(const final_information_request& req)
         }
     }
 
+    auto scaled = final_information_from_derivatives(req.nobs, res.fx,
+        std::move(res.gradient), std::move(res.hessian));
+    scaled.eps = std::move(res.eps);
+    return scaled;
+}
+
+final_information_result final_information_from_derivatives(
+    int nobs, double objective, std::vector<double> gradient, std::vector<double> curvature) {
+    final_information_result res;
+    if (curvature.size() != gradient.size() * gradient.size() ||
+        !std::isfinite(objective) || objective <= 0.0)
+        return res;
+    const auto dim = static_cast<int>(gradient.size());
+    res.fx = objective;
+    res.gradient = std::move(gradient);
+    res.hessian = std::move(curvature);
+
     // RegArmaProcessor.compute scalings (0.5 nobs / fx on the curvature,
     // (-0.5 nobs) / fx on the gradient).
-    const double nobs_d = static_cast<double>(req.nobs);
+    const double nobs_d = static_cast<double>(nobs);
     const double scale_i = (0.5 * nobs_d) / res.fx;
     const double scale_g = ((-0.5) * nobs_d) / res.fx;
     res.information.resize(static_cast<std::size_t>(dim) * dim);

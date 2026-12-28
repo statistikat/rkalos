@@ -134,22 +134,82 @@ std::vector<X11SigmaWindow> dispersion_windows(const std::vector<double>& values
 
 // One detection pass over the full span against per-year dispersions. The
 // pinned year boundaries advance from `period - start` in steps of period.
+// X-11 Cochran test. The two tables are the published monthly and quarterly
+// critical values used by JDemetra+, indexed by minimum sample count - 2.
+bool cochran_rejects(const MaskedSeries& series, int frequency, double center) {
+    static constexpr double monthly[] = {
+        .541,.3934,.3264,.288,.2624,.2439,.2299,.2187,.2098,.202,
+        .198,.194,.186,.182,.178,.174,.170,.166,.162,.158,
+        .150,.150,.150,.150,.150,.150,.150,.150,.150,.150,
+        .150,.150,.150,.150,.150,.1403,.140,.140,.140,.140};
+    static constexpr double quarterly[] = {
+        .9065,.7679,.6841,.6287,.5895,.5598,.5365,.5175,.5017,.4884,
+        .480,.471,.463,.454,.445,.4366,.433,.430,.427,.424,
+        .421,.417,.414,.411,.408,.404,.401,.398,.395,.391,
+        .388,.385,.382,.379,.375,.372,.369,.366,.362,.359};
+    int smallest=41;
+    double largest=0., total=0.;
+    for (int p=0; p<frequency; ++p) {
+        double sum=0.;
+        int count=0;
+        for (std::size_t i=p; i<series.values.size(); i+=frequency) {
+            if (series.missing[i]) continue;
+            const auto v=series.values[i]-center;
+            sum+=v*v;
+            ++count;
+        }
+        if (count<2) return false;
+        smallest=std::min(smallest,count);
+        const auto variance=sum/count;
+        largest=std::max(largest,variance);
+        total+=variance;
+    }
+    return total>0. && largest/total >= (frequency==12 ? monthly : quarterly)[smallest-2];
+}
+
+std::vector<X11SigmaWindow> calendar_windows(const MaskedSeries& series,
+        const std::vector<std::uint8_t>& missing, int frequency, int start, const Span& span,
+        double center, const std::vector<int>& groups) {
+    std::vector<X11SigmaWindow> windows(frequency);
+    std::vector<double> sums(frequency);
+    std::vector<std::size_t> counts(frequency);
+    const auto index=[&](int p){return groups.empty() ? p : groups[p]-1;};
+    for (int p=0; p<frequency; ++p) {
+        const auto group=index(p);
+        const auto first=span.lo+(p-start+frequency-static_cast<int>(span.lo%frequency)+frequency)%frequency;
+        for (auto i=first; i<span.hi; i+=frequency) {
+            if (missing[i]) continue;
+            const auto v=series.values[i]-center;
+            sums[group]+=v*v;
+            ++counts[group];
+        }
+    }
+    for (int p=0; p<frequency; ++p) {
+        auto& window=windows[p];
+        window.start=span.lo;
+        window.length=span.hi-span.lo;
+        window.usable=counts[index(p)];
+        window.dispersion=window.usable ? std::sqrt(sums[index(p)]/window.usable) : std::nan("");
+        window.kind=X11SigmaWindowKind::global_single;
+    }
+    return windows;
+}
+
 void detect(const std::vector<double>& values,const std::vector<std::uint8_t>& missing,
     std::size_t frequency,std::int64_t start,const std::vector<X11SigmaWindow>& windows,
     std::int64_t year_count,X11SigmaPolicy policy,double lower_sigma,double upper_sigma,
     double center,std::vector<double>& weights,std::vector<X11SigmaWeightState>& states,
-    const Interrupt& interrupt) {
+    const Interrupt& interrupt,bool calendar) {
     std::int64_t yStart = 0, yEnd = static_cast<std::int64_t>(frequency) - start;
     for(std::int64_t year = 0; year < year_count; ++year) {
         yEnd = std::min(yEnd, static_cast<std::int64_t>(values.size()));
-        const auto& window = windows[std::min<std::size_t>(
-            static_cast<std::size_t>(year), windows.size() - 1)];
-        const auto dispersion = window.dispersion;
-        const bool exempt = policy == X11SigmaPolicy::legacy &&
-            !std::isnan(dispersion) && std::abs(dispersion) < dispersion_cutoff;
-        const bool without = std::isnan(dispersion);
-        const auto lower = dispersion * lower_sigma, upper = dispersion * upper_sigma;
+        const auto year_window=std::min<std::size_t>(static_cast<std::size_t>(year), windows.size()-1);
         for(auto row = static_cast<std::size_t>(yStart); row < static_cast<std::size_t>(yEnd); ++row) {
+            const auto dispersion=windows[calendar ? (start+row)%frequency : year_window].dispersion;
+            const bool exempt = policy == X11SigmaPolicy::legacy &&
+                !std::isnan(dispersion) && std::abs(dispersion) < dispersion_cutoff;
+            const bool without = std::isnan(dispersion);
+            const auto lower = dispersion * lower_sigma, upper = dispersion * upper_sigma;
             if((row & 1023U) == 0) checkpoint(interrupt);
             if(missing[row]) { weights[row] = 1; states[row] = X11SigmaWeightState::missing_input; continue; }
             if(without) { weights[row] = 1; states[row] = X11SigmaWeightState::full_without_dispersion; continue; }
@@ -182,7 +242,8 @@ void detect(const std::vector<double>& values,const std::vector<std::uint8_t>& m
 
 X11SigmaWeights x11_sigma_weights(const MaskedSeries& series,int frequency,int start_period,
     X11SigmaPolicy policy,int backcasts,int forecasts,bool exclude_projections,
-    double lower_sigma,double upper_sigma,bool multiplicative,const Interrupt& interrupt) {
+    double lower_sigma,double upper_sigma,bool multiplicative,const Interrupt& interrupt,
+    const X11Options& options) {
     series.validate();
     if(frequency != 4 && frequency != 12)
         throw std::invalid_argument("X-11 sigma weights support monthly and quarterly series");
@@ -207,11 +268,22 @@ X11SigmaWeights x11_sigma_weights(const MaskedSeries& series,int frequency,int s
     const auto center = multiplicative ? 1.0 : 0.0;
     const auto start = static_cast<std::int64_t>(start_period - 1);
     X11SigmaWeights result;
+    result.calendar_sigma=options.calendar_sigma;
+    if (result.calendar_sigma==X11CalendarSigma::signif)
+        result.calendar_sigma=cochran_rejects(series,frequency,center)
+            ? X11CalendarSigma::all : X11CalendarSigma::none;
+    const bool calendar=result.calendar_sigma!=X11CalendarSigma::none;
+    const bool grouped=result.calendar_sigma==X11CalendarSigma::select;
+    if (grouped && (options.sigma_groups.size()!=static_cast<std::size_t>(frequency) ||
+        std::any_of(options.sigma_groups.begin(),options.sigma_groups.end(),
+                    [](int g){return g!=1 && g!=2;})))
+        throw std::invalid_argument("X-11 Select requires group 1 or 2 for each calendar period");
     result.weights.assign(n, 1);
     result.states.assign(n, X11SigmaWeightState::full);
     Span span; span.hi = n;
     if(exclude_projections) {
-        span.lo = static_cast<std::size_t>(backcasts);
+        // JD+ GroupSpecificExtremeValuesCorrector trims only forecasts.
+        span.lo = grouped ? 0 : static_cast<std::size_t>(backcasts);
         span.hi = n - static_cast<std::size_t>(forecasts);
     }
     span.first_year = static_cast<std::int64_t>(start + static_cast<std::int64_t>(span.lo)) / frequency;
@@ -228,12 +300,18 @@ X11SigmaWeights x11_sigma_weights(const MaskedSeries& series,int frequency,int s
                 : X11SigmaWeightState::full_without_dispersion;
         return result;
     }
-    auto windows = dispersion_windows(series.values,series.missing,
-        static_cast<std::size_t>(frequency),start,span,center,interrupt);
+    const auto analyze=[&](const std::vector<std::uint8_t>& missing) {
+        if (calendar)
+            return calendar_windows(series,missing,frequency,start_period-1,span,center,
+                                    grouped ? options.sigma_groups : std::vector<int>{});
+        return dispersion_windows(series.values,missing,static_cast<std::size_t>(frequency),
+                                  start,span,center,interrupt);
+    };
+    auto windows=analyze(series.missing);
     std::vector<double> first(n, 1);
     std::vector<X11SigmaWeightState> first_states(n, X11SigmaWeightState::full);
     detect(series.values,series.missing,static_cast<std::size_t>(frequency),start,windows,
-        span.year_count,policy,lower_sigma,upper_sigma,center,first,first_states,interrupt);
+        span.year_count,policy,lower_sigma,upper_sigma,center,first,first_states,interrupt,calendar);
     result.first_pass_weights = first;
     result.first_pass_windows = windows;
     bool any = false;
@@ -253,10 +331,9 @@ X11SigmaWeights x11_sigma_weights(const MaskedSeries& series,int frequency,int s
         excluded[row] = 1;
         result.first_pass_zeroed.push_back(row);
     }
-    auto second_windows = dispersion_windows(series.values,excluded,
-        static_cast<std::size_t>(frequency),start,span,center,interrupt);
+    auto second_windows=analyze(excluded);
     detect(series.values,series.missing,static_cast<std::size_t>(frequency),start,second_windows,
-        span.year_count,policy,lower_sigma,upper_sigma,center,result.weights,result.states,interrupt);
+        span.year_count,policy,lower_sigma,upper_sigma,center,result.weights,result.states,interrupt,calendar);
     result.windows = std::move(second_windows);
     result.passes = 2;
     result.status = "available";

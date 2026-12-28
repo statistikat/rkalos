@@ -104,7 +104,7 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
         const std::vector<X11SeasonalRequest>& requests,int trend_length,
         X11SigmaPolicy policy,X11MsrIterationPolicy msr_policy,
         double lower_sigma,double upper_sigma,int backcast,int forecast,
-        X11DecompositionMode mode,const Interrupt& interrupt) {
+        X11DecompositionMode mode,const Interrupt& interrupt,const X11Options& options) {
     series.validate();
     check_decomposition("selection pass",mode,series);
     const auto mult=x11_mode_is_multiplicative(mode);
@@ -153,7 +153,7 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     const auto automatic=trend_length==0;
     const auto probe=automatic?5:trend_length;
     auto b=x11_b_pass(series,frequency,first_period,b_initial.base_filters,
-        b_final.base_filters,probe,policy,lower_sigma,upper_sigma,mode,interrupt);
+        b_final.base_filters,probe,policy,lower_sigma,upper_sigma,mode,interrupt,options,backcast,forecast);
     if(automatic) {
         pass.b7.status=X11TrendStageStatus::selected;
         pass.b7.ic_ratio=pinned_ic_ratio(b.b6.values,frequency,
@@ -167,7 +167,7 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
         if(pass.b7.length!=probe)
             b=x11_b_pass(series,frequency,first_period,b_initial.base_filters,
                 b_final.base_filters,pass.b7.length,policy,lower_sigma,upper_sigma,mode,
-                interrupt);
+                interrupt,options,backcast,forecast);
     } else {
         pass.b7.status=X11TrendStageStatus::fixed;
         pass.b7.length=trend_length; // the pinned computes no ratio in fixed mode
@@ -201,8 +201,13 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     c.c4=remove_pinned(cropped_c,c.c2,mult,interrupt);
     const auto center=(first+t)%f; // pinned getPosition(c2drop)
     checkpoint(interrupt);
-    c.c5a=process_pinned(c.c4,frequency,center,c_initial.base_filters,interrupt);
-    c.c5=normalize_pinned(c.c5a,frequency,center,0,t,c_final.base_filters,mult,interrupt);
+    if(options.seasonal) {
+        c.c5a=process_pinned(c.c4,frequency,center,c_initial.base_filters,interrupt);
+        c.c5=normalize_pinned(c.c5a,frequency,center,0,t,c_final.base_filters,mult,interrupt);
+    } else {
+        c.c5a=neutral_seasonal(n-2*t,mult);
+        c.c5=neutral_seasonal(n,mult);
+    }
     c.c6=pseudo?pseudo_with_borders(c.c1,c.c5,c.c2,t,interrupt) // X11CStepPseudoAdd
         :remove_pinned(c.c1,c.c5,mult,interrupt);
     checkpoint(interrupt);
@@ -227,8 +232,10 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     if(mult) make_positivity(c.c7.values); // pinned c7Step repair
     c.c9=remove_pinned(c.c1,c.c7,mult,interrupt);
     checkpoint(interrupt);
-    c.c10a=process_pinned(c.c9,frequency,first,c_final.base_filters,interrupt);
-    c.c10=normalize_pinned(c.c10a,frequency,first,0,0,c_final.base_filters,mult,interrupt);
+    if(options.seasonal) {
+        c.c10a=process_pinned(c.c9,frequency,first,c_final.base_filters,interrupt);
+        c.c10=normalize_pinned(c.c10a,frequency,first,0,0,c_final.base_filters,mult,interrupt);
+    } else c.c10=c.c10a=neutral_seasonal(n,mult);
     c.c11=pseudo?pseudo_remove_seasonal_adjusted(y,c.c10,c.c7,interrupt) // X11CStepPseudoAdd
         :remove_pinned(y,c.c10,mult,interrupt); // remove(refSeries, c10)
     c.c13=remove_pinned(c.c11,c.c7,mult,interrupt);
@@ -237,8 +244,11 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     round.detection=c.c13;
     round.analysis_position=static_cast<std::int64_t>(first);
     round.policy=policy;
+    auto c_options=options;
+    c_options.calendar_sigma=b.rounds[2].sigma.calendar_sigma;
     round.sigma=x11_sigma_weights(repo_view(c.c13),frequency,
-        static_cast<int>(first)+1,policy,0,0,false,lower_sigma,upper_sigma,mult,interrupt);
+        static_cast<int>(first)+1,policy,backcast,forecast,options.exclude_forecasts,
+        lower_sigma,upper_sigma,mult,interrupt,c_options);
     round.replacements=x11_replacements(repo_view(c.c13),frequency,round.sigma.weights,
         0,0,false,mult,interrupt);
     c.c17=MaskedSeries{round.sigma.weights,missing_of(round.sigma.weights)};
@@ -267,8 +277,10 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     cropped_d.missing.assign(d.d1.missing.begin()+t,d.d1.missing.begin()+n-t);
     d.d4=remove_pinned(cropped_d,d.d2,mult,interrupt);
     checkpoint(interrupt);
-    const auto d5raw=process_pinned(d.d4,frequency,center,d_initial.base_filters,interrupt);
-    d.d5=normalize_pinned(d5raw,frequency,center,0,t,d_final.base_filters,mult,interrupt);
+    if(options.seasonal) {
+        const auto d5raw=process_pinned(d.d4,frequency,center,d_initial.base_filters,interrupt);
+        d.d5=normalize_pinned(d5raw,frequency,center,0,t,d_final.base_filters,mult,interrupt);
+    } else d.d5=neutral_seasonal(n,mult);
     d.d6=pseudo?pseudo_with_borders(d.d1,d.d5,d.d2,t,interrupt) // X11DStepPseudoAdd
         :remove_pinned(d.d1,d.d5,mult,interrupt);
     checkpoint(interrupt);
@@ -293,13 +305,23 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     d.d8=pseudo?product_pinned(remove_pinned(d.d1,d.d7,true,interrupt),
         c.c20,interrupt) // X11DStepPseudoAdd: (D1/D7)*C20
         :remove_pinned(y,d.d7,mult,interrupt); // remove(refSeries, d7)
-    d.d9bis=remove_pinned(d.d1,d.d7,mult,interrupt);
-    d.d9=d9_mask_pinned(d.d9bis,d.d8,interrupt); // pinned dcmpg mask
+    // All and Select reuse C17 on D8 without replacing projected positions.
+    // Signif always uses the ordinary D9 path, even if Cochran rejects.
+    if(options.calendar_sigma==X11CalendarSigma::all ||
+       options.calendar_sigma==X11CalendarSigma::select) {
+        const auto corrections=x11_replacements(repo_view(d.d8),frequency,round.sigma.weights,
+                                                 backcast,forecast,true,mult,interrupt);
+        d.d9={corrections.replacements,missing_of(corrections.replacements)};
+        d.d9bis={corrections.corrected,missing_of(corrections.corrected)};
+    } else {
+        d.d9bis=remove_pinned(d.d1,d.d7,mult,interrupt);
+        d.d9=d9_mask_pinned(d.d9bis,d.d8,interrupt);
+    }
     checkpoint(interrupt);
     // The pinned dFinalStep: the seasFilter copy of the final requests,
     // filled with the global-MSR decision when the context is all-MSR.
     auto seas=d_final.base_filters;
-    pass.msr.engaged=d_final.requires_msr;
+    pass.msr.engaged=options.seasonal && d_final.requires_msr;
     pass.msr.policy=msr_policy;
     if(pass.msr.engaged) {
         const auto walk=pinned_msr_walk(d.d9bis,frequency,first_period,backcast,forecast,
@@ -317,12 +339,14 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
         pass.msr.status=X11MsrSelectionStatus::available;
         pass.msr.reason=X11MsrSelectionReason::unavailable;
     }
-    d.d10bis=process_pinned(d.d9bis,frequency,first,seas,interrupt);
-    // The pinned normalization calls ctx.getFinalSeasonalFilter(), which
-    // re-derives the provisional array (Msr and X11Default mapping to 3x5):
-    // the seasFilter copy filled by doMSR is a private D-step array (the
-    // getter returns a fresh array) and never reaches the normalizer.
-    d.d10=normalize_pinned(d.d10bis,frequency,first,0,0,d_final.base_filters,mult,interrupt);
+    if(options.seasonal) {
+        d.d10bis=process_pinned(d.d9bis,frequency,first,seas,interrupt);
+        // The pinned normalization calls ctx.getFinalSeasonalFilter(), which
+        // re-derives the provisional array (Msr and X11Default mapping to 3x5):
+        // the seasFilter copy filled by doMSR is a private D-step array (the
+        // getter returns a fresh array) and never reaches the normalizer.
+        d.d10=normalize_pinned(d.d10bis,frequency,first,0,0,d_final.base_filters,mult,interrupt);
+    } else d.d10=d.d10bis=neutral_seasonal(n,mult);
     d.d11bis=pseudo?pseudo_remove_seasonal_adjusted(d.d1,d.d10,d.d7,interrupt) // X11DStepPseudoAdd
         :remove_pinned(d.d1,d.d10,mult,interrupt);
     checkpoint(interrupt);

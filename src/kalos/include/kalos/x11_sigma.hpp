@@ -18,6 +18,16 @@ namespace kalos {
 // rule: no dispersion cutoff, no slack, and a zero dispersion grants full
 // weight only to exactly zero deviations. Neither is a promoted default.
 enum class X11SigmaPolicy { legacy, accurate };
+enum class X11CalendarSigma { none, all, select, signif };
+enum class X11BiasCorrection { ratio, legacy, smooth };
+struct X11Options {
+    bool seasonal = true;
+    bool exclude_forecasts = false;
+    X11CalendarSigma calendar_sigma = X11CalendarSigma::none;
+    std::vector<int> sigma_groups; // Calendar-ordered group numbers 1 or 2.
+    X11BiasCorrection bias = X11BiasCorrection::ratio;
+    bool undefined_mode = false;  // Without preprocessing, JD+ preserves Undefined.
+};
 enum class X11SigmaWindowKind {
     global_single,      // Fewer than five complete years: one dispersion over the span.
     leading_extension,  // Wider head window shared by all years before the first centered one.
@@ -45,12 +55,14 @@ struct X11SigmaWeights {
     std::vector<X11SigmaWeightState> states;
     // One entry per calendar year of the analysis span, in order. With fewer
     // than five complete years a single global entry is retained and reused.
+    // Calendar-specific rules store one entry per month or quarter instead.
     std::vector<X11SigmaWindow> windows;
     std::vector<double> first_pass_weights;   // Equal to weights after one pass.
     std::vector<X11SigmaWindow> first_pass_windows;
     std::vector<std::size_t> first_pass_zeroed; // Rows excluded before pass two.
     int passes=0;
     std::string status; // "available" or "no_effective_observations".
+    X11CalendarSigma calendar_sigma = X11CalendarSigma::none;
 };
 // `series` is the current irregular-type sequence (for example B13 semantics);
 // frequency is 4 or 12 and start_period is the 1-based calendar period of the
@@ -62,6 +74,6 @@ struct X11SigmaWeights {
 X11SigmaWeights x11_sigma_weights(const MaskedSeries& series,int frequency,int start_period,
     X11SigmaPolicy policy,int backcasts=0,int forecasts=0,bool exclude_projections=false,
     double lower_sigma=1.5,double upper_sigma=2.5,bool multiplicative=false,
-    const Interrupt& interrupt={});
+    const Interrupt& interrupt={},const X11Options& options={});
 } // namespace kalos
 #endif

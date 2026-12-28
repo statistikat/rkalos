@@ -89,6 +89,8 @@ struct TramoTransformDecisionRequest {
     // TramoSpec.log().estimationPrecision(); the processor precision the
     // module builds its GlsSarimaComputer with. Positive and finite.
     double precision = 0.0;
+    // Columns present before the trading-day and Easter selection tests.
+    std::vector<std::vector<double>> regressors{};
 };
 
 struct TramoTransformDecisionResult {

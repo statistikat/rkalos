@@ -215,6 +215,10 @@ struct TramoFinalEstimatorRunRequest {
     bool airline = false;                // setAirline(true): (0,1,1)(0,1,1)
     TramoFinalOrders orders;             // the specification when not airline
     int period = 12;
+    std::vector<double> fixed_parameters{}; // [phi, theta, bphi, btheta], NaN for free
+    std::vector<double> initial_parameters{}; // previous fitted [phi, bphi, theta, btheta]
+    bool use_lm_information = false; // Controller refits use RegSarimaModelling.estimate.
+    std::vector<int> missing{}; // Chronological zero-based observation indices.
 };
 
 // Per-round audit rows (the probe's m R<k> lines): the mapping dimension,
@@ -258,12 +262,15 @@ struct TramoFinalEstimatorRunResult {
     std::vector<double> cl_coefs;   // allCoefficients
     std::vector<double> cl_residuals; // cl.e(): QR tail, or raw Kalman innovations without regressors
     std::vector<double> cl_unscaled_covariance; // row-major regression covariance, in design order
+    std::vector<double> missing_corrections{};
+    std::vector<double> prediction_covariance{}; // regression then missing coordinates
     double cl_log_determinant = 0.0;
     double cl_log_likelihood = 0.0;
     std::vector<double> covariance_diagonal; // state 1 only
     // Point tail witness: the scaled information matrix (row-major dim x dim)
     // the last point-tail round inverted; empty when no point tail ran.
     std::vector<double> landing_information;
+    std::vector<double> landing_score, landing_covariance;
     // ProcessingLog mirror: (kind, depth) with 1 push, 2 pop, 3 remark,
     // 4 info; a normal call is exactly {(1, 0), (2, 0)} per witness.
     std::vector<std::pair<int, int>> events;

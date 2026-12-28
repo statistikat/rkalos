@@ -31,7 +31,7 @@ namespace kalos::detail {
 // polynomials follow the JVM SarimaModel.parameters() convention directly:
 // ar, sar, ma, sma carry the polynomial coefficients of A0(B) = (1+sum
 // ar_i B^i)(1+sum sar_j B^(12j)) and likewise for MA; D(B) = (1-B)^d (1-B^12)^bd.
-// A missing-time-free, complete response is required; shape violations throw
+// NaN marks a missing observation in the response. Shape violations throw
 // std::invalid_argument and a non-finite or non-positive variance answers
 // nullopt.
 std::optional<std::vector<double>> sarima_forecast_uncertainty(

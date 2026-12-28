@@ -47,9 +47,11 @@ A log model requires positive observations.}
 the data. Negative counts denote years. Zero requests no extension.}
 
 \item{approximation}{Approximation policy for a model that cannot be
-decomposed as supplied. Use \code{"none"} or \code{"legacy"}.}
+decomposed as supplied. Use \code{"none"}, \code{"legacy"} or
+\code{"noisy"}. Noisy mode adds white noise to the aggregate if the
+sum of the component spectral minima is negative.}
 
-\item{method}{Component estimator. Use \code{"burman"}.}
+\item{method}{Component estimator. Use \code{"burman"} or \code{"kalman_smoother"}.}
 
 \item{bias}{Use \code{"legacy"} for the SEATS bias correction or
 \code{"none"} to omit it.}
@@ -72,7 +74,7 @@ A list with \code{status} and the \code{initial} and \code{final}
   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 }
 \description{
-Use Wiener–Kolmogorov signal extraction to estimate the trend, seasonal,
+Use Burman filters or Kalman smoothing to estimate the trend, seasonal,
 and irregular components of a monthly or quarterly series. Supply the model
 coefficients and innovation variance.
 }
@@ -82,6 +84,10 @@ include replacing the seasonal MA factor in monthly models with orders
 (0,1,q)(0,1,Q), where q is at most one, and refitting a seasonal MA
 factor for mean-free (2,1,0)(1,1,0) models. An unsupported approximation
 can prevent decomposition.
+Kalman smoothing uses exact diffuse initialization. For integrated models
+with a mean and backcasts, JDemetra+ 3.9 can report unstable early trend
+standard errors. The native calculation preserves the uncertainty obtained
+without backcasts, since these add no observations.
 }
 \seealso{
 \code{\link{seats_from_tramo}}, \code{\link{native_tramoseats_fit}}

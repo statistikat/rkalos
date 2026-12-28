@@ -30,6 +30,7 @@ double projection(const detail::AirlineForecastBoundary::State& weights,
 
 tramo_tr0_forecast_errors_result tramo_tr1_forecast_errors(const TramoFitResult& fit, int months) {
     require(months >= 0, "negative forecast count");
+    if (fit.cl_nmissing) return tramo_selected_forecast_errors(fit, months);
     // The fitted bridge validates the complete dated domain, coefficients,
     // registered effects, and joint positive-variance likelihood.
     const auto model = make_tramo_seats_model(fit);

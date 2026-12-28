@@ -12,16 +12,24 @@ namespace kalos {
 bool tramo_stationary_scan_supported(const TramoOutlierScanRequest& request) {
     // Stock automatic orders use at most three regular and one seasonal
     // coefficient per block. The stationary scan operates on the same
-    // complete response and regression design for every such order.
+    // interpolated response and regression design for every such order.
     return (request.frequency == 12 || request.frequency == 4) && request.d == 0 && request.bd == 0 &&
            request.p >= 0 && request.p <= 3 && request.q >= 0 && request.q <= 3 &&
            request.bp >= 0 && request.bp <= 1 && request.bq >= 0 && request.bq <= 1 &&
-           !request.maximum_likelihood && !request.so && request.prespec.empty() &&
-           std::all_of(request.y.begin(), request.y.end(), [](double y) { return std::isfinite(y); });
+           request.prespec.empty() &&
+           std::all_of(request.y.begin(), request.y.end(), [&](double y) {
+               return std::isfinite(y) || (request.interpolate && std::isnan(y));
+           });
 }
 
 TramoOutlierRoundsResult tramo_outlier_rounds(
     const TramoOutlierScanRequest& request) {
+    return tramo_outlier_rounds(request, {});
+}
+
+TramoOutlierRoundsResult tramo_outlier_rounds(const TramoOutlierScanRequest& request,
+    const std::vector<std::pair<int, TramoOutlierKind>>& excluded,
+    const std::vector<double>& initialized) {
     // The 23-B static gate verbatim (same checks, same order, unit prefix).
     if (request.frequency != 12 && request.frequency != 4) {
         throw std::invalid_argument(
@@ -87,7 +95,7 @@ TramoOutlierRoundsResult tramo_outlier_rounds(
         }
     }
     const detail::ScanOrders orders{p, d, q, bp, bd, bq, request.frequency};
-    const int matip = detail::tramo_comatip(
+    const int matip = request.robust_transform ? 0 : detail::tramo_comatip(
         n_finite, orders, request.mean, request.maximum_likelihood);
     if (matip < 0) {
         return result; // "make null": the module is Failed without a driver
@@ -109,9 +117,16 @@ TramoOutlierRoundsResult tramo_outlier_rounds(
         request.ao, request.ls, request.tc, request.tc_rate, request.so, request.frequency);
     sm.user_raw = request.calendar_regressors;
     detail::prestage(sm, request.y, request.prespec,
-        "tramo_outlier_rounds: the log requires strictly positive observations");
+        "tramo_outlier_rounds: the log requires strictly positive observations", initialized);
     if (sm.failed) {
         return result;
+    }
+    for (const auto& [position, kind] : excluded) {
+        if (position < 0 || static_cast<std::size_t>(position) >= sm.m)
+            throw std::invalid_argument("tramo_outlier_rounds: excluded outlier outside series");
+        for (std::size_t j = 0; j < sm.factories.size(); ++j)
+            if (sm.factories[j].kind == static_cast<int>(kind))
+                sm.excluded[position + j * sm.m] = 1;
     }
 
     // The driver. Unlike the round-0 unit, an empty factory mix or collapsed

@@ -4,8 +4,8 @@
 #' selection. Use the fitted model and residual diagnostics to inspect the
 #' series before seasonal adjustment.
 #'
-#' @param series Complete finite univariate monthly \code{ts} with at least
-#'   24 observations.
+#' @param series Univariate monthly \code{ts} with at least 24 observations
+#'   and finite endpoints. The model estimates internal \code{NA} values.
 #' @param template \code{"TR1"}, \code{"TR3"}, or \code{"TRfull"}.
 #'   \code{"RSA1"}, \code{"RSA3"}, and \code{"RSAfull"} are equivalent
 #'   names. Matching is case-insensitive.
@@ -34,8 +34,9 @@ native_tramo_preprocess <- function(series, template = "TR1") {
     stop("The native preprocessing templates are TR1 (RSA1), TR3 (RSA3) and TRfull (RSAfull).", call. = FALSE)
   template <- unname(templates[[toupper(template)]])
   domain <- native_regular_domain(series)
-  if (domain$frequency != 12L || any(!is.finite(series)) || length(series) < 24L)
-    stop(template, " requires at least 24 complete finite monthly observations.", call. = FALSE)
+  if (domain$frequency != 12L || any(is.infinite(series)) || length(series) < 24L ||
+      any(!is.finite(series[c(1L, length(series))])))
+    stop(template, " requires at least 24 monthly observations, finite endpoints and no infinities.", call. = FALSE)
   if (abs(domain$start[1L]) > .Machine$integer.max)
     stop("The ", template, " start year exceeds the supported native range.", call. = FALSE)
   fit <- switch(template, TR1 = .native_tramo_tr1, TR3 = .native_tramo_tr3, TRfull = .native_tramo_trfull)
@@ -46,12 +47,14 @@ native_tramo_preprocess <- function(series, template = "TR1") {
   result
 }
 
-format_tramo_preprocessing <- function(result, series, domain) {
+format_tramo_preprocessing <- function(result, series, domain, end = length(series)) {
   orders <- result$model$orders[c("p", "bp", "q", "bq")]
   blocks <- rep(c("phi", "bphi", "theta", "btheta"), orders)
   for (name in c("phi", "bphi", "theta", "btheta"))
     result$model[[name]] <- result$model$parameters[blocks == name]
-  first <- domain$start_ordinal + length(series) - result$likelihood$effective
+  # With missing observations the innovation count may exceed the
+  # effective likelihood dimension. The series is always right-aligned.
+  first <- domain$start_ordinal + end - length(result$residuals$tsres)
   result$residuals$tsres <- stats::ts(result$residuals$tsres, frequency = domain$frequency,
     start = c(first %/% domain$frequency, first %% domain$frequency + 1))
   result

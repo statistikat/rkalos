@@ -16,9 +16,13 @@ native_tramoseats_fit(
 )
 }
 \arguments{
-\item{series}{Complete finite univariate monthly or quarterly \code{ts}. \code{RSA0}
+\item{series}{Univariate monthly or quarterly \code{ts}. \code{RSA0}
 requires enough observations to fit the airline model. The other
-templates require at least 24 observations.}
+templates require at least 24 monthly or 22 quarterly observations.
+All templates estimate internal \code{NA} values jointly with the model.
+The estimation span must include all gaps. The endpoints must be
+finite unless \code{control = list(allow_endpoint_gaps = TRUE)}
+retains boundary dates from a selected sample.}
 
 \item{template}{RSA0 through RSA5 or RSAfull. The TR prefix is also accepted. Matching is case-insensitive.}
 
@@ -34,8 +38,66 @@ of components that include the corresponding effect.}
 \item{td_test}{Trading-day selection. "None" retains all columns. X-13
 supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".}
 
-\item{control}{Optional external RegARIMA controls: six SARIMA orders
-(p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.}
+\item{control}{A named list of optional overrides. Supply \code{orders}
+as six SARIMA orders (p,d,q,bp,bd,bq) to estimate their coefficients
+without selecting orders. This omits the mean unless \code{mean = TRUE}.
+Use \code{fixed_mean} to hold the drift coefficient at a given value.
+Set \code{estimation} to the one-based inclusive first and last positions
+for estimation. SEATS still decomposes the entire series. Outlier
+positions remain relative to the original series.
+Set \code{transform} to "auto", "log" or "none". Supply \code{outliers}
+as a data frame of \code{type} ("AO", "LS", "TC" or "SO") and one-based
+\code{position}. Their coefficients are estimated on every fit.
+Set \code{detection} to the inclusive first and last positions to search
+for additional outliers, or \code{integer(0)} to disable the search.
+\code{outlier_types} selects the types to search for, \code{critical_value}
+sets the detection threshold (zero selects it automatically), and
+\code{tcrate} sets per-observation TC decay (default 0.7).
+Use \code{robust_transform = TRUE} to scan for large AO and LS effects
+before comparing levels and logs. \code{fct} sets the log preference.
+\code{precision} and \code{unit_root_limit} control model estimation.
+Use \code{ami_compare = TRUE} to compare a failed automatic model
+against an airline alternative.
+Use \code{fixed_parameters} to hold individual ARIMA coefficients fixed,
+in regular AR, regular MA, seasonal AR, seasonal MA order. Use \code{NA}
+for each coefficient to estimate. For partially fixed models, optional
+\code{initial_parameters} gives finite starting values in the same order.
+\code{calendar} is a list of trading-day settings (\code{td}, \code{lp},
+\code{test}, \code{automatic}, \code{ptest}), period corrections
+(\code{adjust} and logical \code{auto_adjust}) and Easter settings
+(\code{easter}, \code{duration}, \code{julian}, \code{easter_test}).
+For example, \code{list(td = "TD3c", lp = "LeapYear", test = "Joint_F")}
+tests two trading-day contrasts together with a leap-year term.
+With \code{test = "None"} and automatic selection disabled, use
+\code{fixed_td} to fix a common coefficient or supply one per contrast
+with \code{NA} for free coefficients. Use \code{fixed_lp} for the period
+effect and \code{fixed_easter} with \code{easter_test = FALSE} for Easter.
+Fixed terms appear in \code{model$calendar$fixed} and are excluded
+from the regression covariance matrix.
+\code{criterion} selects "FTest", "Aic" (corrected AIC) or "Bic"
+for automatic trading-day selection. For a stock series, use
+\code{stock_day} to choose a day in the final month of each period.
+Use 31 for month end. Shorter months use their last day.
+\code{seats} takes \code{ma_boundary}, \code{trend_boundary},
+\code{seas_boundary}, \code{seas_boundary_unique}, \code{seas_tolerance},
+logical \code{bias}, \code{approximation} ("Legacy", "Noisy" or "None")
+and \code{algorithm} ("Burman" or "KalmanSmoother").
+To fit regressors jointly throughout model selection, supply
+\code{regressors} as a numeric matrix covering the backcasts, observed
+values and forecasts in chronological order. The fitted coefficients
+are in \code{model$regressor_coefficients}. The adjusted components
+exclude the effect of those regressors unless the corresponding entry
+of the logical vector \code{unallocated} is TRUE. Set
+\code{calendar$tested_td} to test that many leading columns jointly.
+Use \code{fixed_effect} for a fixed adjustment on the transformed
+scale. The part with no assigned component, \code{unallocated_effect},
+is restored before SEATS extraction. Each takes one finite value
+per observation. The \code{user_coefficients} and \code{user_effects}
+controls compute these adjustments from the \code{user} columns.
+The covariance matrix \code{regression_covariance} follows the order
+of fitted mean, regressors, calendar variables and outliers, omitting
+absent terms. To supply dated columns and restore their effects,
+use the \code{td} and \code{user} arguments instead.}
 }
 \value{
 An object of class \code{native_tramoseats_fit}. A successful
@@ -58,7 +120,9 @@ An object of class \code{native_tramoseats_fit}. A successful
   either has zero energy, the correlation estimate is \code{NA} and
   its p-value is zero, following JDemetra+.
 
-  \code{model} and \code{likelihood} describe the fitted model.
+  \code{model} and \code{likelihood} describe the fitted model. With
+  TRAMO overrides, \code{model$outliers$autoout} distinguishes detected
+  outliers (TRUE) from prespecified ones (FALSE).
   \code{model_changed}, when returned, indicates whether SEATS adjusted
   the model before decomposition. \code{effective_backcast} and
   \code{effective_forecast} give the number of observations backcast
@@ -100,7 +164,7 @@ With supplied columns, the Kalos concentrated RegARIMA likelihood
 estimates the regression and SARIMA coefficients. The returned
 \code{external_regression} contains the coefficient table, covariance matrix,
 joint trading-day test and regression-adjusted input. Forecast effects use
-the supplied dated columns and are missing beyond their coverage.
+the supplied dated columns, with zeros outside their coverage.
 }
 \examples{
 fit <- native_tramoseats_fit(AirPassengers, forecast = 12)
