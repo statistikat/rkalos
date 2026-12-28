@@ -17,6 +17,15 @@ local({
   expect_identical(manual$model$variables$position, c(43L, 44L))
   expect_equal(as.numeric(manual$finalSA[c(1, 37, 48, 108)]),
     c(120.175917091812, 180.426666574288, 253.134131973211, 702.972430095909), tolerance = 1e-11)
+  subclass <- spec
+  class(subclass$outliers) <- c("outlier_table", "data.frame")
+  expect_identical(native_x13_estimated_fit(UKgas, "RSA2c", control = subclass), manual)
+  for (field in c("outliers", "fixed_outliers")) {
+    invalid <- spec
+    invalid[[field]] <- as.list(spec$outliers)
+    expect_error(native_x13_estimated_fit(UKgas, "RSA2c", control = invalid),
+                 pattern = "outliers must be a data frame")
+  }
   fixed <- list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = c(-0.6, -0.4),
                 detection = integer(), backcast = 3L, forecast = 6L)
   constrained <- native_x13_estimated_fit(AirPassengers, "RSA1", control = fixed)

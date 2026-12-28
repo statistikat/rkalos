@@ -150,7 +150,8 @@ void apply_controls(kalos::X13AutomaticRequest& req, SEXP control) {
                 req.outlier_span = {start - 1, end - 1};
             }
         } else if (key == "outliers" || key == "fixed_outliers") {
-            if (!Rf_isFrame(v)) Rcpp::stop("outliers must be a data frame of type and position");
+            if (TYPEOF(v) != VECSXP || !Rf_inherits(v, "data.frame"))
+                Rcpp::stop("outliers must be a data frame of type and position");
             const Rcpp::List frame(v);
             SEXP type = frame["type"], position = frame["position"];
             if (TYPEOF(type) != STRSXP || Rf_xlength(type) != Rf_xlength(position))
