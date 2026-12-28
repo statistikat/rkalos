@@ -1,10 +1,10 @@
-#' Decompose a monthly series using a fitted TRAMO model
+#' Decompose a monthly or quarterly series using a fitted TRAMO model
 #'
 #' Use supplied TRAMO coefficients and likelihood statistics to estimate
 #' SEATS components. Remove fitted outlier effects for the decomposition
 #' and restore them to the appropriate components on the original scale.
 #'
-#' @param series Complete finite univariate monthly \code{ts} covering the
+#' @param series Complete finite univariate monthly or quarterly \code{ts} covering the
 #'   estimation span, in original units.
 #' @param ssq Positive fitted residual sum of squares.
 #' @param effective,estimated Effective observation count and number of
@@ -21,22 +21,23 @@
 #'   level shifts, or \code{"TC"} for temporary changes), one-based
 #'   \code{position}, and fitted \code{coefficient}. Temporary changes use
 #'   decay 0.7, which can also be supplied in \code{tc_rate}.
-#' @param forecast,backcast Numbers of months to extend after and before
+#' @param forecast,backcast Numbers of observations to extend after and before
 #'   the data. Negative counts denote years. Zero requests no extension.
 #' @details Supply a model estimated on the full input span. The supported
 #' deterministic terms are fitted outliers and mean correction. Calendar
 #' effects, user regressors, and length-of-period adjustments are outside
 #' the supplied-model specification.
 #' @return A list with \code{status}, the integer counts
-#'   \code{effective_backcast} and \code{effective_forecast} stating the
-#'   months of backcast and forecast the SEATS kernel actually ran (the
-#'   names and converted-month semantics match the \code{native_x13_fit}
-#'   fields; rows for errors and refusals report \code{0}), and the dated
-#'   \code{initial},
-#'   \code{final}, and \code{merged} component tables. \code{initial} and
+#'   \code{effective_backcast} and \code{effective_forecast}, and the dated
+#'   \code{initial}, \code{final}, and \code{merged} component tables.
+#'   The counts give the number of observations backcast and forecast by
+#'   the SEATS kernel. Failed extractions report zero for both counts.
+#'   \code{initial} and
 #'   \code{final} include conditional standard deviations. \code{merged}
 #'   contains values, forecasts, and backcasts after restoring the fitted
 #'   outlier effects.
+#'   Successful extractions include the Wiener–Kolmogorov tests in
+#'   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 #' @seealso \code{\link{seats_extract_wk}}, \code{\link{native_tramoseats_fit}}
 seats_from_tramo <- function(series, ssq, effective, estimated, d = 0L, bd = 0L,
     phi = numeric(), theta = numeric(), bphi = numeric(), btheta = numeric(),

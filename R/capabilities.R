@@ -13,6 +13,8 @@
 #'   For these seasonal-adjustment fits, \code{frequencies} lists the supported
 #'   periods per year. The legacy \code{frequency} field retains the monthly
 #'   value of 12. Standalone TRAMO preprocessing requires monthly data.
+#'   \code{seats_wk} lists the Wiener–Kolmogorov tests, result fields,
+#'   and SEATS functions that return them.
 #'   \code{primitives} lists the individual numerical operations. The
 #'   top-level \code{fit} flag refers to unrestricted fitting.
 #' @examples
@@ -71,6 +73,10 @@ capabilities <- function() {
                   tramo_seats_fit = names(templates), restricted_x13_fit = TRUE,
                   automatic_x13_fit = TRUE, estimated_x13_fit = c("RSA0", "RSA1", "RSA2c"),
                   minimum_years = 3L),
+                seats_wk = list(tests = c("seasonal_variance", "irregular_variance", "cross_correlation"),
+                  fields = c("status", "n", "estimate", "theory", "standard_error", "p_value"),
+                  tramo_seats_fit = names(templates), frequencies = frequencies,
+                  routes = c("native_tramoseats_fit", "seats_from_tramo", "seats_extract_wk")),
                 adjusted_seasonality = list(tests = c("seas-sa-qs", "seas-sa-f"), frequency = 12L,
                   differencing_orders = "fitted ordinary difference count d + bd (0 to 3)",
                   entry_point = "monthly_adjusted_seasonality"),

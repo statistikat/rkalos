@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Successful SEATS fits and supplied-model extractions now report native
+  Wiener–Kolmogorov tests for seasonal and irregular variance and their
+  cross-correlation in `diagnostics$seats_wk`.
 - Fit capabilities now list monthly and quarterly frequencies and distinguish
   the calendar tests for all seven TRAMO–SEATS templates. Automatic X-13
   frequency errors identify both supported frequencies.

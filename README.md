@@ -56,9 +56,18 @@ Doornik–Hansen test of residual normality is available as
 `fit$residuals$doornikhansen`. Each test reports its statistic,
 upper-tail probability and degrees of freedom.
 
+For each successful SEATS extraction, `fit$diagnostics$seats_wk` reports
+Wiener–Kolmogorov tests of the seasonal variance, irregular variance and
+their cross-correlation. The tests compare the observed component estimates
+with the fitted model's predictions. Each result includes a sample size,
+estimate, theoretical value, standard error, and two-sided p-value.
+Check the test's `status` before using its p-value. For example, an absent
+seasonal component makes the seasonal and correlation tests unavailable.
+
 ```r
 fit <- rkalos::native_tramoseats_fit(AirPassengers, template = "RSA0")
 fit$finalSA
+vapply(fit$diagnostics$seats_wk, function(test) test$p_value, numeric(1))
 fit$merged$values[[which(fit$merged$component == "Trend" &
                          fit$merged$information == "Forecast")]]
 ```

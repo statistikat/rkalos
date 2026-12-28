@@ -14,6 +14,8 @@ A named list. The entries \code{restricted_fit},
   For these seasonal-adjustment fits, \code{frequencies} lists the supported
   periods per year. The legacy \code{frequency} field retains the monthly
   value of 12. Standalone TRAMO preprocessing requires monthly data.
+  \code{seats_wk} lists the Wiener–Kolmogorov tests, result fields,
+  and SEATS functions that return them.
   \code{primitives} lists the individual numerical operations. The
   top-level \code{fit} flag refers to unrestricted fitting.
 }

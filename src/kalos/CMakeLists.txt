@@ -239,6 +239,7 @@ if(KALOS_BUILD_TESTS)
     test_residual_trading_days
     test_sarima_forecast_uncertainty
     test_seats_extract_wk
+    test_seats_wk_diagnostics
     test_seats_linear_filters
     test_special_functions
     test_ssq_fixed_seam

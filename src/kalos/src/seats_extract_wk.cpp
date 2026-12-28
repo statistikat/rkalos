@@ -36,6 +36,7 @@
 #include "kalos/detail/seats_exact_forecasts.hpp"
 #include "kalos/detail/seats_ucarima_model.hpp"
 #include "kalos/detail/seats_wk_estimators.hpp"
+#include "kalos/detail/seats_wk_diagnostics.hpp"
 #include "kalos/detail/ucarima_engine.hpp"
 
 namespace kalos {
@@ -870,6 +871,7 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   auto initial_rows = collect_decomposition(out, "init", cx.init, dec.period);
   auto final_rows = collect_decomposition(out, "final", final, dec.period);
   seats_extract_wk_result result{std::move(out), std::move(initial_rows), std::move(final_rows)};
+  result.wk_diagnostics = detail::seats_wk::diagnostics(wk, result.initial_components(), ser);
   result.effective_backcast = nbc;
   result.effective_forecast = nfc;
   return result;

@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "repository": "https://github.com/statistikat/kalos",
-  "commit": "02e9ddf2dd451a3f220b5e0956d99d65c535c00a",
+  "commit": "733b435d58547d4ff29d163bb5acc1dd3ab8c20d",
   "version": "0.1.0",
-  "source_manifest_sha256": "94252f89d1466f1ae95e4f914df2674a3e1c5b19af4b778f80b1ee607dcee6b7",
+  "source_manifest_sha256": "9f9285245762787351dc8aff9a56bc4802f918d304d6b1097dc2d28644a901d5",
   "generated_files": [
     "include/kalos/revision.hpp"
   ],
@@ -12,7 +12,7 @@
       "directory": "src/kalos",
       "section": "core",
       "files": {
-        "CMakeLists.txt": "bfeedab5a5c10cc44fe3310e5ebd1c225d8f2f189358f291e54205d113473154",
+        "CMakeLists.txt": "415e11f1d63196d6dd6eb582b7e74ce9af131a3e3cf998ef99c8de788566f7c4",
         "backends/openblas.cpp": "12cd61ec9b673f155c092c95b159599c5389b19b61bd9918c0fa0f90fb89e073",
         "cmake/FindKalosOpenBLAS.cmake": "9baf662396ba74b44a007e3b10418c8c7c5dc492bd9d8d24cba58aeaf57bd396",
         "cmake/kalosConfig.cmake.in": "988ab7fd16970096c2b66b251550d3869ffc10202d8dd9e3677efb22d415ad4a",
@@ -45,6 +45,7 @@
         "include/kalos/detail/seats_exact_forecasts.hpp": "0f17e52b6b3def61f6726879dc1c3dcb70b217cd36a441fd5e74f18cdd296207",
         "include/kalos/detail/seats_linear_filters.hpp": "f07126415e921448d3ba65b01a62b3295c7ec10baf766a2dc8678a91ab640446",
         "include/kalos/detail/seats_ucarima_model.hpp": "1d402adb66183b7478eb0611094b4a500499f35a0433d2533bd0850a340c8937",
+        "include/kalos/detail/seats_wk_diagnostics.hpp": "9c85fe3a704725ab1db1e4e835562d929de129ae39c1b5c82a08d261b0229140",
         "include/kalos/detail/seats_wk_estimators.hpp": "bbc8ec4a5c923a92ffbb611980287af007390f61d3e7db852286f09bc51d3c41",
         "include/kalos/detail/special_functions.hpp": "445413fab0239e1beb0e7f5811257daa92a002f89c3103961d56d2fd329f58ba",
         "include/kalos/detail/ssq_deviances.hpp": "d564ab61536cab8faa16bd2834cb48c52e1673eaea74e51bdbe1add590abb712",
@@ -75,8 +76,8 @@
         "include/kalos/regression_likelihood.hpp": "e0e861cb03baead2b47fb18cd639f8e5dd79f349f5dc599f9a491505c9ebd18b",
         "include/kalos/regression_variable_tests.hpp": "a816f8ec79a8183c899703c0b61e5e1955149271be38599d63ca15a6daecf63b",
         "include/kalos/residual_trading_days_tests.hpp": "78db4b40694a119cce835bfb76b24ffd121c3bedd83bcc6d1a96d34a428cb38d",
-        "include/kalos/revision.hpp": "7070054a226f23cc026d20f967d97f3860e2da410041792fab61438c15a60b4b",
-        "include/kalos/seats_extract_wk.hpp": "8256e8731bc264b6c2a28e6f8a7e4aedfd6aed49499e1b8a578b19b3cf6d2355",
+        "include/kalos/revision.hpp": "b2cb259f228890dd9bad38eecbc8fd0f37db78359ebf95eddec36f9c4026a670",
+        "include/kalos/seats_extract_wk.hpp": "6001de63bafd6d8b7a7309be8d878d0c1b699c5fc5aff877d04fe1bec0ec901d",
         "include/kalos/sparse_history.hpp": "4a0a34d5f653e6d314fbf2bf72a323c3d72297c18ea39cc3c6f73c98bab13e79",
         "include/kalos/state_space.hpp": "13aa70201814f68da74e82b8b75db8102d51d61ce076b87dd8aa6c1323cd3a5a",
         "include/kalos/tramo_arma_selection.hpp": "7346e48a0ba22bb85765e563fbdad9f747ce7b4ecceef40eceab764aafeb5325",
@@ -169,7 +170,7 @@
         "src/sarima_forecast_uncertainty.cpp": "f9341f8c1100084657e65adad0b9c19b420e981e798c0b0eebea8a0d50e47c98",
         "src/sarima_forecast_uncertainty.hpp": "2a6c909180b64fe35616c0d0d277c8cfb45c767091a8d1b6ef8d2c69301f1246",
         "src/sarima_stabilization.cpp": "cb82f6f894392bab8c6213c90abb51dfd7c5b42551e15b7d2aa413568d886dbf",
-        "src/seats_extract_wk.cpp": "9bc83f7b123eb37ea148fd239cfb737c8d941223174a994f672f7acf50b1cdad",
+        "src/seats_extract_wk.cpp": "a4f45e2d2c396e8a6eb6b4922d77df169f0722a5e1c827c28001cd6f80547a90",
         "src/sparse_history.cpp": "2e069ae0302941a87edb7590c8ef84aba1c7e6fa02f40f7d9a7730d18ec85bf6",
         "src/special_functions.cpp": "4e35751a1f965ae055e5953ef18c71cb5ea98447e87aad2fc941f40a94b3b540",
         "src/ssq_deviances.cpp": "22db7f0d96782cc7d61e96b3194a75a9661eea4963834cf459b0476a9f435344",
