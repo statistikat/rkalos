@@ -37,6 +37,9 @@ inline std::vector<std::uint8_t> missing_of(const std::vector<double>& values) {
     for(std::size_t row=0;row<values.size();++row) missing[row]=std::isnan(values[row]);
     return missing;
 }
+inline MaskedSeries neutral_seasonal(std::size_t n,bool multiplicative) {
+    return {std::vector<double>(n,multiplicative ? 1. : 0.),std::vector<std::uint8_t>(n)};
+}
 // Public MaskedSeries storage keeps finite placeholders with the missing flag
 // (numerics.hpp), while the pinned reference carries NaN through exactly the
 // arithmetic below. The passes work in the pinned representation and convert

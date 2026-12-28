@@ -94,6 +94,6 @@ X11SelectionPass x11_selection_pass(const MaskedSeries& series,int frequency,int
     X11SigmaPolicy policy,X11MsrIterationPolicy msr_policy=X11MsrIterationPolicy::jdplus,
     double lower_sigma=1.5,double upper_sigma=2.5,int backcast=0,int forecast=0,
     X11DecompositionMode mode=X11DecompositionMode::additive,
-    const Interrupt& interrupt={});
+    const Interrupt& interrupt={},const X11Options& options={});
 } // namespace kalos
 #endif

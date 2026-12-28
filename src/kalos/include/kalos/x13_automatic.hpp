@@ -1,6 +1,8 @@
 #ifndef KALOS_X13_AUTOMATIC_HPP
 #define KALOS_X13_AUTOMATIC_HPP
 #include "x13_estimated_calendar.hpp"
+#include "kalos/detail/missing_airline.hpp"
+#include "x13_allocation.hpp"
 // Item 21-H.1: the automatic-spec X-13 pipeline driver (stage Z). This is
 // the pinned RegArimaKernel.calc transcription (docs/contracts/
 // x13-automatic-pipeline-contract.md) composed on the qualified stage-Z
@@ -17,10 +19,9 @@
 // this kind is a distinct request/result pair behind its own entry point
 // and x13_fit.hpp/cpp carry no change.
 //
-// Delivered scope (contract envelope): frequency 12, checked backcast and forecast horizons (21-H.4), the
+// Delivered scope (contract envelope): frequencies 4 and 12, checked backcast and forecast horizons (21-H.4), the
 // four decomposition modes through the pinned forcing, a complete finite
-// input, outlier span = the full estimation domain, transform.function =
-// Auto (the decoder builds the LogLevelModule only in that case).
+// input, bounded outlier detection and automatic or fixed transformation.
 // Calendar/easter-detection/automatic-TD/user-variable detection are
 // deferred to 21-I and answered with the explicit unsupported status;
 // SeasonalityDetector and the FRegressionTest joint branch are dead in the
@@ -56,6 +57,12 @@
 #include <utility>
 #include <vector>
 namespace kalos {
+namespace detail {
+// Shared by the automatic fit and locked-structure replay.
+void x13_log_additive_results(const X11SelectionPass& selection, const X11Options& options,
+    int period, int first_period, const std::vector<double>& input, std::vector<double>& d10,
+    std::vector<double>& d11, std::vector<double>& d12, std::vector<double>& d13);
+}
 // The fit-spec kind of docs/contracts/x13-automatic-pipeline-contract.md.
 // The fixed kind IS kalos::x13_fit and keeps its exact request/result;
 // the automatic kind is the X13AutomaticRequest / X13AutomaticFitResult
@@ -75,6 +82,16 @@ enum class X13FitSpecKind { fixed_spec, automatic_spec };
 // tsig (builder default 1.0). The X-11 block mirrors the decoder X11Spec
 // (filters Msr allowed, Henderson 0 = automatic, REQUIRED sigma policy,
 // sigma cuttings and horizons in months or negative annual counts).
+// Values cover backcasts, observations and forecasts in chronological order.
+// A missing coefficient requests joint estimation in every RegARIMA fit.
+struct X13Regressor {
+    std::vector<double> values;
+    X13VariableClass cls = X13VariableClass::user;
+    X13Component effect = X13Component::undefined;
+    std::optional<double> fixed;
+    std::string calendar_name{};
+};
+
 struct X13AutomaticRequest {
     std::vector<double> input; // complete, finite, monthly
     int frequency=12;
@@ -95,7 +112,7 @@ struct X13AutomaticRequest {
     bool outliers_used;
     std::vector<OutlierType> outlier_types;    // pinned factory order subset
     std::optional<std::pair<int,int>> outlier_span; // [first,last] positions;
-                                                    // unset or the full series
+                                                    // zero-based, inclusive
     std::size_t outlier_max_round, outlier_max_outliers;
     double tcrate;                              // monthly TC rate
     // ---- AmiOptions ----
@@ -151,6 +168,40 @@ struct X13AutomaticRequest {
     // them; the initialStep extension route then drives a1b/a1a, the
     // extended out calendar and the split finals.
     int backcast=0, forecast=0;
+
+    // Fixed orders disable order identification only. The coefficients and
+    // calendar effects are still estimated on each fit.
+    std::optional<std::array<int, 6>> fixed_orders; // p,d,q,bp,bd,bq
+    // Published coefficient convention and block order: phi, theta, bphi,
+    // btheta. An empty entry denotes a free parameter.
+    std::vector<std::optional<double>> fixed_coefficients;
+    std::vector<X13Regressor> regressors;
+    // Alternative weekday contrasts on the extended sample, in model order.
+    std::vector<std::vector<double>> trading_day_columns;
+    int stock_day = 0;
+    std::optional<bool> fixed_log; // nullopt selects the log/level test
+    bool initial_mean = false;
+    bool fixed_drift = false;  // A fixed TrendConstant still enables mean-corrected extensions.
+    bool retain_trading_days = false;  // include without selection
+    int initial_easter_duration = 0;    // 0 for absent or automatic addition
+    // User outliers are permanent regressors, never candidates for removal.
+    std::vector<std::pair<OutlierType, std::size_t>> specified_outliers;
+    // Fixed coefficients already enter through regressors. Suppress duplicate
+    // detection without adding a second, freely estimated column.
+    std::vector<std::pair<OutlierType, std::size_t>> fixed_outliers;
+    // The likelihood can use a subdomain. X-11 always sees all observations.
+    std::optional<std::pair<int, int>> estimation_span; // zero based, inclusive
+    bool preprocessing = true;
+    bool julian_easter = false;
+    bool td_length_of_period = false;
+    std::vector<std::optional<double>> fixed_td;
+    std::optional<double> fixed_lp, fixed_easter;
+    enum class CalendarTest { standard, aicc, bic, wald };
+    CalendarTest calendar_test = CalendarTest::standard;
+    int period_adjustment = 0; // 0 none, 1 leap year, 2 month/quarter length
+    X11Options x11;
+    bool robust_transform = false;
+    bool allow_endpoint_gaps = false; // a basic span may start or end inside a gap
 };
 // ---- decision-record vocabulary (the H.2 diff surface) ----
 // One pass2 invocation: the fired filter (0 = keep), the state after the
@@ -278,6 +329,7 @@ struct AutoVariableRecord {
     std::size_t position=0;       // estimation-domain position of the outlier
     double coefficient=0.;
     std::vector<double> column;   // the factory column over the model span
+    bool automatic = true;
 };
 // The public RegArimaModel likelihood and innovations of the final fitted
 // model: populated by the stock estimated templates and, since the M7
@@ -285,7 +337,7 @@ struct AutoVariableRecord {
 struct X13StockLikelihood {
     double residual_ssq = 0.;
     std::size_t estimated_parameters = 0;
-    std::vector<double> full_residuals; // starts after d + 12*bd observations
+    std::vector<double> full_residuals; // right-aligned on the input domain
     int start_year = 0, start_month = 0; // input domain
     std::vector<double> regression_covariance; // row-major, in fitted model order
     std::vector<double> coefficients; // the final-likelihood regression coefficients
@@ -293,6 +345,12 @@ struct X13StockLikelihood {
     // the description carries it, then the stock calendar (or the automatic
     // calendar — trading days, then the landed easter column, stages 1-2),
     // then the outliers.
+    detail::MissingAirlineUncertainty missing{};
+    // LinearModel.calcResiduals on the differenced estimation sample.
+    // Used only when a consumer requests ARIMA parameter uncertainty.
+    std::vector<double> arma_response{};
+    // Undifferenced response for rank tests, before integrating a drift.
+    std::vector<double> arma_level{};
 };
 
 // Stock estimated RSA2c calendar variables precede the outlier variables in model order.
@@ -321,10 +379,14 @@ struct AutoCalendarLanding {
     std::vector<std::string> names;
     std::vector<double> coefficients;
     std::vector<std::vector<double>> columns;
+    std::vector<std::vector<double>> trading_day_columns;
+    int stock_day = 0;
     bool preadjusted=false;
     int td_clustering=0;
     bool td_lp_column=false;
     int easter_duration=0;
+    bool julian_easter=false;
+    bool length_of_period=false;
 };
 
 // The result of one automatic-spec or stock estimated fit.
@@ -356,6 +418,11 @@ struct X13AutomaticFitResult {
     // The downstream composition: preadjust -> x11_selection_pass over the
     // decoder X-11 surface (forced mode) -> results-builder -> finals.
     X13FitResult fit;
+    double monthly_tc_rate = 0.7;
+    int fixed_parameter_count = 0;
+    std::size_t excluded_observations = 0;
+    std::vector<X13Regressor> regressors;
+    std::vector<double> regressor_coefficients;
 };
 // The JVM AICcComparator array overload (AICcComparator.compare(double,
 // double[]), bytecode offsets 34-52 with the baseline gate at 80-98) as one
@@ -376,6 +443,10 @@ int jvm_aicc_select_best(double baseline_aicc,
 // the chain kept so far. Shape violations throw std::invalid_argument
 // exactly as the seams below do.
 X13AutomaticFitResult x13_automatic_fit(const X13AutomaticRequest& request);
+
+// Obtain the estimated-template defaults for a subsequent controlled fit.
+X13AutomaticRequest x13_estimated_request(const std::vector<double>& observations,
+    int year, int first_period, int frequency, bool detect_outliers, bool calendar);
 
 // Stock monthly X-13 RSA0 with estimated airline parameters and a one-year
 // forecast extension. The observed series starts at the given year and month.

@@ -204,8 +204,8 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     if (ar.size() > 3 || sar.size() > 2 || ma.size() > 3 || sma.size() > 2)
         throw std::invalid_argument("sarima_forecast_uncertainty: ARMA order");
     for (const double value : response)
-        if (!std::isfinite(value))
-            throw std::invalid_argument("sarima_forecast_uncertainty: non-finite response");
+        if (std::isinf(value))
+            throw std::invalid_argument("sarima_forecast_uncertainty: infinite response");
     for (std::size_t j = 0; j < p; ++j) {
         if (columns[j].size() != n + static_cast<std::size_t>(months))
             throw std::invalid_argument("sarima_forecast_uncertainty: a column misses the extended domain");
@@ -307,6 +307,14 @@ std::optional<std::vector<double>> sarima_forecast_uncertainty(
     // update with its branch thresholds, rank-annihilation kill, propagation
     // by T and symmetrization order).
     for (std::size_t step = 0; step < n; ++step) {
+        // A missing observation carries the prior forward. In particular
+        // its corresponding regressor values must not update their states.
+        if (std::isnan(response[step])) {
+            for (auto& state : xs) transition.propagate_state(state, next_state);
+            transition.propagate_state(x, next_state);
+            propagate_covariance();
+            continue;
+        }
         if (diffuse) matrix_times_vector(pm, nn, z, zm);
         matrix_times_vector(pc, nn, z, zc);
         double a = 0., b = 0.;

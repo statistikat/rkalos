@@ -93,6 +93,16 @@ Rcpp::List native_seats_extract_wk(const Rcpp::List& spec, const Rcpp::List& cal
     return output;
 }
 
+namespace {
+kalos::TramoOutlierKind tramo_outlier_kind(const std::string& code) {
+    if (code == "AO") return kalos::TramoOutlierKind::Ao;
+    if (code == "LS") return kalos::TramoOutlierKind::Ls;
+    if (code == "TC") return kalos::TramoOutlierKind::Tc;
+    if (code == "SO") return kalos::TramoOutlierKind::So;
+    Rcpp::stop("Unknown fitted outlier type.");
+}
+}
+
 // [[Rcpp::export(name = ".native_seats_from_tramo", rng = false)]]
 Rcpp::List native_seats_from_tramo(const Rcpp::List& spec, const Rcpp::List& calendar,
         std::vector<double> series, Rcpp::DataFrame outliers) {
@@ -126,10 +136,7 @@ Rcpp::List native_seats_from_tramo(const Rcpp::List& spec, const Rcpp::List& cal
     const Rcpp::NumericVector coefficients = outliers["coefficient"];
     for (R_xlen_t i = 0; i < types.size(); ++i) {
         kalos::TramoFitVariable variable;
-        if (types[i] == "AO") variable.type = kalos::TramoOutlierKind::Ao;
-        else if (types[i] == "LS") variable.type = kalos::TramoOutlierKind::Ls;
-        else if (types[i] == "TC") variable.type = kalos::TramoOutlierKind::Tc;
-        else Rcpp::stop("Unknown fitted outlier type.");
+        variable.type = tramo_outlier_kind(Rcpp::as<std::string>(types[i]));
         variable.position = positions[i] - 1;
         variable.coefficient = coefficients[i];
         fit.variables.push_back(variable);
@@ -158,7 +165,10 @@ Rcpp::List collect_rsa0(const kalos::tramo_seats_rsa0_result& result, int foreca
     auto residuals = wrap_monthly_tramo_residuals(fitted.residuals.values, fitted.residuals.standard_error, 2, frequency);
     residuals["start"] = Rcpp::NumericVector::create(
         static_cast<double>(fitted.residuals.start_year), fitted.residuals.start_month);
+    Rcpp::NumericMatrix covariance(1, 1);
+    covariance(0, 0) = fitted.mean_variance;
     return Rcpp::List::create(
+        Rcpp::_["regression_covariance"] = covariance,
         Rcpp::_["status"] = decomposition.extraction.fact("status"),
         // Effective-horizon echo pair (see .native_seats_from_tramo): the
         // decomposition pipeline's own month counts, fail-closed 0/0.
@@ -181,7 +191,9 @@ Rcpp::List collect_rsa0(const kalos::tramo_seats_rsa0_result& result, int foreca
             Rcpp::_["innovation_variance"] = model.innovation_variance),
         Rcpp::_["likelihood"] = Rcpp::List::create(
             Rcpp::_["log_likelihood"] = fitted.log_likelihood, Rcpp::_["ssq"] = fitted.residual_ssq,
-            Rcpp::_["effective"] = fitted.effective_observations, Rcpp::_["estimated"] = fitted.estimated_parameters),
+            Rcpp::_["effective"] = fitted.effective_observations, Rcpp::_["estimated"] = fitted.estimated_parameters,
+            Rcpp::_["arma"] = Rcpp::List::create(
+                Rcpp::_["score"] = fitted.arma_score, Rcpp::_["covariance"] = fitted.arma_covariance)),
         Rcpp::_["initial"] = component_table(decomposition.extraction.initial_components()),
         Rcpp::_["final"] = component_table(decomposition.extraction.final_components()),
         Rcpp::_["merged"] = component_table(decomposition.finals));
@@ -278,4 +290,212 @@ SEXP native_tramoseats_tested_calendar(const std::vector<double>& series, int ye
         auto decomposition = kalos::run_tramo_seats_pipeline(fit, backcast, forecast);
         return kalos::tramo_seats_automatic_result{std::move(fit), std::move(decomposition)};
     }, [forecast](const auto& fit) { return wrap_calendar_fit(fit, forecast); });
+}
+
+namespace {
+template<class T>
+void read_option(const Rcpp::List& options, const char* name, T& value) {
+    if (options.containsElementNamed(name)) value = Rcpp::as<T>(options[name]);
+}
+
+kalos::TramoCalendarControl read_calendar(const Rcpp::List& options, const std::string& preset) {
+    auto result = kalos::tramo_template_calendar(preset);
+    auto& terms = result.terms;
+    using TD = kalos::TramoTradingDays;
+    if (options.containsElementNamed("td")) {
+        const auto td = Rcpp::as<std::string>(options["td"]);
+        if (td == "None") terms.trading_days = TD::None;
+        else if (td == "WorkingDays") terms.trading_days = TD::WorkingDays;
+        else if (td == "TradingDays") terms.trading_days = TD::TradingDays;
+        else if (td == "TD2c") terms.trading_days = TD::TD2c;
+        else if (td == "TD3") terms.trading_days = TD::TD3;
+        else if (td == "TD3c") terms.trading_days = TD::TD3c;
+        else if (td == "TD4") terms.trading_days = TD::TD4;
+        else Rcpp::stop("Unknown trading-day grouping.");
+    }
+    if (options.containsElementNamed("test")) {
+        const auto test = Rcpp::as<std::string>(options["test"]);
+        terms.test_days = test != "None";
+        result.joint_test = test == "Joint_F";
+    }
+    read_option(options, "automatic", result.automatic);
+    if (options.containsElementNamed("criterion")) {
+        const auto method = Rcpp::as<std::string>(options["criterion"]);
+        using Selection = kalos::TramoCalendarControl::Selection;
+        result.selection = method == "Aic" ? Selection::Aicc :
+            method == "Bic" ? Selection::Bic : Selection::FTest;
+        result.automatic = true;
+    }
+    read_option(options, "tested_td", terms.tested_td);
+    if (terms.tested_td) {
+        result.automatic = false;
+        terms.trading_days = TD::None;
+    }
+    read_option(options, "auto_adjust", result.auto_adjust);
+    if (options.containsElementNamed("adjust")) {
+        const auto adjust = Rcpp::as<std::string>(options["adjust"]);
+        terms.preadjustment = adjust == "LeapYear" ? kalos::tramo_lop::leap_year :
+            adjust == "LengthOfPeriod" ? kalos::tramo_lop::length_of_period : kalos::tramo_lop::none;
+    }
+    read_option(options, "ptest", result.significance);
+    if (result.automatic) terms.test_days = true;
+    if (options.containsElementNamed("lp")) {
+        const auto lp = Rcpp::as<std::string>(options["lp"]);
+        terms.leap_year = lp != "None";
+        terms.length_of_period = lp == "LengthOfPeriod";
+    }
+    if (terms.trading_days == TD::None && !result.automatic) terms.leap_year = false;
+    read_option(options, "stock_day", terms.stock_day);
+    if (terms.stock_day) {
+        if (result.automatic && !options.containsElementNamed("test")) terms.test_days = false;
+        result.automatic = false;
+        terms.trading_days = TD::TradingDays;
+        terms.leap_year = false;
+    }
+    if (options.containsElementNamed("easter")) {
+        const auto easter = Rcpp::as<std::string>(options["easter"]);
+        terms.easter = easter != "Unused";
+        terms.easter_end_position = easter == "IncludeEasterMonday" ? 1 : easter == "IncludeEaster" ? 0 : -1;
+    }
+    read_option(options, "easter_test", terms.test_easter);
+    read_option(options, "duration", terms.easter_duration);
+    read_option(options, "julian", terms.julian);
+    return result;
+}
+
+kalos::TramoSeatsControl read_seats(const Rcpp::List& options) {
+    kalos::TramoSeatsControl result;
+    read_option(options, "ma_boundary", result.xl);
+    read_option(options, "trend_boundary", result.rmod);
+    read_option(options, "seas_boundary", result.smod);
+    read_option(options, "seas_boundary_unique", result.smod_pi);
+    read_option(options, "seas_tolerance", result.epsphi);
+    if (options.containsElementNamed("bias") && !Rcpp::as<bool>(options["bias"]))
+        result.bias = kalos::seats_bias_correction::none;
+    if (options.containsElementNamed("algorithm") && Rcpp::as<std::string>(options["algorithm"]) == "KalmanSmoother")
+        result.method = kalos::seats_components_method::kalman_smoother;
+    if (options.containsElementNamed("approximation")) {
+        const auto mode = Rcpp::as<std::string>(options["approximation"]);
+        if (mode == "None") result.mode = kalos::seats_approx_mode::none;
+        if (mode == "Noisy") result.mode = kalos::seats_approx_mode::noisy;
+    }
+    return result;
+}
+}
+
+// [[Rcpp::export(name = ".native_tramoseats_controlled", rng = false)]]
+SEXP native_tramoseats_controlled(const std::vector<double>& series, int year, int month,
+        int backcast, int forecast, const std::string& preset, const Rcpp::List& control,
+        int frequency = 12, bool defer = false) {
+    // Convert to value types before submitting work to the batch thread.
+    kalos::TramoFitControl options;
+    kalos::TramoSeatsControl seats;
+    if (control.containsElementNamed("calendar")) {
+        const auto calendar = Rcpp::as<Rcpp::List>(control["calendar"]);
+        options.calendar = read_calendar(calendar, preset);
+        read_option(calendar, "fixed_td", options.fixed_td);
+        if (calendar.containsElementNamed("fixed_lp")) options.fixed_lp = Rcpp::as<double>(calendar["fixed_lp"]);
+        if (calendar.containsElementNamed("fixed_easter")) options.fixed_easter = Rcpp::as<double>(calendar["fixed_easter"]);
+    }
+    if (control.containsElementNamed("regressors")) {
+        const auto matrix = Rcpp::as<Rcpp::NumericMatrix>(control["regressors"]);
+        if (matrix.nrow() != static_cast<long long>(series.size()) + backcast + forecast)
+            Rcpp::stop("TRAMO regression rows must cover backcasts, observations and forecasts.");
+        auto x = std::make_shared<kalos::TramoRegressors>();
+        x->first_period = 1LL * year * frequency + month - 1 - backcast;
+        for (int j = 0; j < matrix.ncol(); ++j) {
+            const auto column = matrix.column(j);
+            x->columns.emplace_back(column.begin(), column.end());
+        }
+        if (control.containsElementNamed("unallocated")) {
+            x->unallocated = Rcpp::as<std::vector<bool>>(control["unallocated"]);
+            if (x->unallocated.size() != x->columns.size())
+                Rcpp::stop("Expected an allocation flag per TRAMO regressor.");
+        }
+        if (!options.calendar) options.calendar = kalos::tramo_template_calendar(preset);
+        options.calendar->terms.regressors = std::move(x);
+    }
+    if (control.containsElementNamed("seats")) seats = read_seats(control["seats"]);
+    read_option(control, "fixed_drift", seats.fixed_drift);
+    read_option(control, "fixed_effect", options.fixed_effect);
+    if (control.containsElementNamed("unallocated_effect")) {
+        const auto retain = Rcpp::as<std::vector<double>>(control["unallocated_effect"]);
+        if (retain.size() != series.size() || (!options.fixed_effect.empty() && options.fixed_effect.size() != series.size()))
+            Rcpp::stop("Fixed effects must match the observation domain.");
+        // Avoid undoing a log-scale preadjustment by multiplying by the
+        // same factor. Even one ULP can change a near-unit-root SEATS fit.
+        seats.original_series = series;
+        seats.allocated_effect = options.fixed_effect;
+        if (seats.allocated_effect.empty()) seats.allocated_effect.resize(series.size());
+        for (std::size_t i = 0; i < series.size(); ++i) seats.allocated_effect[i] -= retain[i];
+    }
+    read_option(control, "fixed_parameters", options.fixed_parameters);
+    read_option(control, "initial_parameters", options.initial_parameters);
+    read_option(control, "precision", options.precision);
+    read_option(control, "unit_root_limit", options.unit_root_limit);
+    read_option(control, "fct", options.fct);
+    read_option(control, "ml_outliers", options.outliers_ml);
+    read_option(control, "robust_transform", options.transform_outliers);
+    read_option(control, "ami_compare", options.ami_compare);
+    read_option(control, "accept_airline", options.accept_airline);
+    read_option(control, "pcr", options.pcr);
+    read_option(control, "tsig", options.tsig);
+    read_option(control, "reduce_va", options.reduce_va);
+    read_option(control, "cancel", options.cancel);
+    read_option(control, "ub1", options.ub1);
+    read_option(control, "ub2", options.ub2);
+    if (control.containsElementNamed("orders")) {
+        const auto o = Rcpp::as<std::vector<int>>(control["orders"]);
+        options.orders = kalos::TramoOrders{o.at(0), o.at(1), o.at(2), o.at(3), o.at(4), o.at(5)};
+    }
+    if (control.containsElementNamed("mean")) options.mean = Rcpp::as<bool>(control["mean"]);
+    if (control.containsElementNamed("transform")) {
+        const auto fn = Rcpp::as<std::string>(control["transform"]);
+        if (fn == "auto") options.transform = kalos::tramo_transform_function::automatic;
+        else if (fn == "log") options.transform = kalos::tramo_transform_function::log;
+        else if (fn == "none") options.transform = kalos::tramo_transform_function::none;
+        else Rcpp::stop("Unknown TRAMO transformation.");
+    }
+    if (control.containsElementNamed("critical_value")) options.critical_value = control["critical_value"];
+    if (control.containsElementNamed("tcrate")) options.tcrate = control["tcrate"];
+    if (control.containsElementNamed("outlier_types")) {
+        options.outlier_types.emplace();
+        for (const auto& type : Rcpp::as<std::vector<std::string>>(control["outlier_types"]))
+            options.outlier_types->push_back(tramo_outlier_kind(type));
+    }
+    if (control.containsElementNamed("outliers")) {
+        const auto terms = Rcpp::as<Rcpp::DataFrame>(control["outliers"]);
+        const auto positions = Rcpp::as<std::vector<int>>(terms["position"]);
+        const auto types = Rcpp::as<std::vector<std::string>>(terms["type"]);
+        for (std::size_t i = 0; i < positions.size(); ++i) {
+            if (positions[i] < 1) Rcpp::stop("Outlier positions must be positive.");
+            options.outliers.emplace_back(positions[i] - 1, tramo_outlier_kind(types.at(i)));
+        }
+    }
+    if (control.containsElementNamed("allow_endpoint_gaps"))
+        options.allow_endpoint_gaps = Rcpp::as<bool>(control["allow_endpoint_gaps"]);
+    if (control.containsElementNamed("estimation")) {
+        const auto span = Rcpp::as<std::vector<int>>(control["estimation"]);
+        if (span.size() != 2 || span.front() < 1) Rcpp::stop("Invalid TRAMO estimation span.");
+        options.estimation_begin = span.front() - 1;
+        options.estimation_end = span.back();
+    }
+    if (control.containsElementNamed("detection")) {
+        const auto span = Rcpp::as<std::vector<int>>(control["detection"]);
+        if (span.empty()) options.detection_end = 0;
+        else {
+            if (span.front() < 1) Rcpp::stop("Outlier detection must start within the series.");
+            options.detection_begin = span.front() - 1;
+            options.detection_end = span.at(1);
+        }
+    }
+    const bool calendar = options.calendar || preset == "TR2" || preset == "TR4" || preset == "TR5" || preset == "TRfull";
+    return rkalos_batch::submit(defer, [=] {
+        auto fit = kalos::estimate_tramo_controlled(series, year, month, preset, frequency, options);
+        auto decomposition = kalos::run_tramo_seats_pipeline(fit, backcast, forecast, seats);
+        return kalos::tramo_seats_automatic_result{std::move(fit), std::move(decomposition)};
+    }, [forecast, calendar](const auto& fit) {
+        if (calendar) return wrap_calendar_fit(fit, forecast);
+        return wrap_automatic_seats(fit, kalos::tramo_selected_forecast_errors(fit.preprocessing, forecast));
+    });
 }

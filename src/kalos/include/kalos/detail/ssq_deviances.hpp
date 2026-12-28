@@ -184,7 +184,8 @@ public:
         const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
         int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
         PinnedComputerShape shape = PinnedComputerShape::Full,
-        PinnedRegressionDiagnostics* diagnostics = nullptr);
+        PinnedRegressionDiagnostics* diagnostics = nullptr,
+        std::size_t missing_columns = 0);
 
     // Two finite-difference probes of the same model. Each lane owns its
     // filter, design, pivot sequence and solve, including failures.

@@ -102,8 +102,8 @@ double data_norm2(const double* p, std::size_t n) {
 // comparisons with the JVM dcmp/dcmpl/dcmpg branch tables where the pinned
 // code uses them). singular mirrors the pinned m_err_sing throw, which the
 // pinned iterateQR catch (Exception) feeds into the damping tail.
-PinnedLsSolution pinned_least_squares(std::vector<double> qr, const std::vector<double>& e,
-    std::size_t m, std::size_t dim) {
+static PinnedLsSolution solve_qr(std::vector<double> qr, const std::vector<double>& e,
+    std::size_t m, std::size_t dim, std::vector<double>* curvature) {
     PinnedLsSolution out;
     std::vector<double> beta(dim, 0.0);
     std::vector<double> b(m, 0.0);
@@ -194,10 +194,28 @@ PinnedLsSolution pinned_least_squares(std::vector<double> qr, const std::vector<
         b[k] = q;
         for (std::size_t t = k; t-- > 0;) b[t] -= q * qr[k * m + t];
     }
+    if (curvature) {
+        // The JVM records twice R'R from the accepted *augmented* system,
+        // including the damping rows. Near unit roots the distinction from
+        // an undamped cross-product is substantial.
+        curvature->resize(dim * dim);
+        for (std::size_t j = 0; j < dim; ++j) {
+            for (std::size_t k = 0; k <= j; ++k) {
+                double cross = 0.0;
+                for (std::size_t i = 0; i <= k; ++i) cross += qr[j * m + i] * qr[k * m + i];
+                (*curvature)[j * dim + k] = (*curvature)[k * dim + j] = 2.0 * cross;
+            }
+        }
+    }
     out.x.assign(dim, 0.0);
     std::copy_n(b.begin(), static_cast<std::size_t>(rank), out.x.begin());
     out.residual_tail.assign(b.begin() + static_cast<std::ptrdiff_t>(rank), b.end());
     return out;
+}
+
+PinnedLsSolution pinned_least_squares(std::vector<double> qr, const std::vector<double>& e,
+    std::size_t m, std::size_t dim) {
+    return solve_qr(std::move(qr), e, m, dim, nullptr);
 }
 
 namespace {
@@ -462,7 +480,9 @@ SsqParamValidation SsqFixedSeam::validate(std::vector<double>& full) const {
             }
         }
         if (fully_free) {
-            changed |= fixed_stabilize(full.data() + start, size, 0.99);
+            // SarimaFixedMapping.validate uses 0.99 for phi/bphi and
+            // 1.0 for theta/btheta. Only the AR blocks get clamped.
+            changed |= fixed_stabilize(full.data() + start, size, b < 2 ? 0.99 : 1.0);
         } else {
             bool invalid = false;
             changed |= fixed_fstabilize(full, fixed_, start, size, invalid);
@@ -616,6 +636,8 @@ struct LmState {
     int evaluations = 0;
     double mu = 0.0;
     long long nu = 4;
+    Derivatives* last_derivatives = nullptr;
+    std::vector<double> accepted_curvature;
 };
 
 // Pinned iterateQR body; returns whether the outer loop continues. With a
@@ -636,7 +658,8 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
         return false;
     }
     const std::size_t nE = s.e.size();
-    Derivatives derivs;
+    Derivatives local;
+    auto& derivs = s.last_derivatives ? *s.last_derivatives : local;
     try {
         derivs = numerical_derivatives(*s.fn, s.x, s.e, interrupt, seam);
     } catch (const std::exception&) {
@@ -662,6 +685,7 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
     const bool degenerate = std::any_of(derivs.degenerate.begin(), derivs.degenerate.end(),
         [](const bool flag) { return flag; });
     for (int attempt = 0; attempt < 100; ++attempt) {
+        std::vector<double> curvature;
         if (interrupt) interrupt();
         // Stacked system [J; sqrt(mu) I] x = [e; 0]; step = -x.
         bool reject = degenerate;
@@ -684,7 +708,8 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
             std::vector<double> rhs(nE + dim, 0.0);
             std::copy(s.e.begin(), s.e.end(), rhs.begin());
             try {
-                const auto solution = pinned_least_squares(std::move(a), rhs, nE + dim, dim);
+                const auto solution = solve_qr(std::move(a), rhs, nE + dim, dim,
+                                               s.last_derivatives ? &curvature : nullptr);
                 // Pinned: a zero pivot throws m_err_sing into the
                 // catch (Exception) below and rank != dim branches to the
                 // same damping tail.
@@ -735,6 +760,7 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
                                         : std::numeric_limits<double>::quiet_NaN();
             if (point && change > 0.0) {
                 if (validation == SsqParamValidation::Changed) {
+                    s.accepted_curvature.clear();
                     s.x = std::move(candidate);
                     s.e = std::move(point->e);
                     s.objective = point->ssq_e;
@@ -750,6 +776,7 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
                     rho = change / pred;
                 }
                 if (rho > kAcceptance) {
+                    if (s.last_derivatives) s.accepted_curvature = std::move(curvature);
                     const double u0 = 2.0 * rho - 1.0;
                     const double damping = 1.0 - u0 * u0 * u0;
                     if (s.mu != 0.0) {
@@ -789,7 +816,8 @@ bool iterate_qr(LmState& s, double eps3, const Interrupt& interrupt,
 } // namespace
 
 SsqLmResult minimize_ssq_levmar(const SsqVectorFunction& fn, std::vector<double> start,
-    double fn_precision, const Interrupt& interrupt, const SsqFixedSeam* fixed_seam) {
+    double fn_precision, const Interrupt& interrupt, const SsqFixedSeam* fixed_seam,
+    bool capture_derivatives) {
     const double eps3 = fn_precision;
     if (fixed_seam != nullptr) {
         // Pinned RegArmaSsqFunction sees fullParameters(start): the fixed
@@ -802,6 +830,8 @@ SsqLmResult minimize_ssq_levmar(const SsqVectorFunction& fn, std::vector<double>
             "pinned sum-of-squares minimizer: the starting point is not evaluable");
     }
     LmState s;
+    Derivatives last;
+    if (capture_derivatives) s.last_derivatives = &last;
     s.fn = &fn;
     s.x = std::move(start);
     s.e = std::move(point->e);
@@ -828,6 +858,26 @@ SsqLmResult minimize_ssq_levmar(const SsqVectorFunction& fn, std::vector<double>
     result.stop = s.stop;
     result.converged = s.stop != 7 && s.stop != 4 && iterations < kMaxIter;
     result.has_converged = s.stop == 2;
+    if (capture_derivatives && !last.gradient.empty() &&
+            std::none_of(last.degenerate.begin(), last.degenerate.end(), [](bool b) { return b; })) {
+        const auto n = last.gradient.size();
+        result.gradient = std::move(last.gradient);
+        if (!s.accepted_curvature.empty()) {
+            result.curvature = std::move(s.accepted_curvature);
+            return result;
+        }
+        // With no accepted normal step the minimizer requests the
+        // Hessian directly from its current residual Jacobian.
+        result.curvature.resize(n * n);
+        for (std::size_t j = 0; j < n; ++j) {
+            for (std::size_t k = 0; k <= j; ++k) {
+                double cross = 0.0;
+                for (std::size_t i = 0; i < last.de[j].size(); ++i)
+                    cross += last.de[j][i] * last.de[k][i];
+                result.curvature[j * n + k] = result.curvature[k * n + j] = 2.0 * cross;
+            }
+        }
+    }
     return result;
 }
 

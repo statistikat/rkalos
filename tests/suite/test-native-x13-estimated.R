@@ -90,5 +90,5 @@ expect_identical(quarterly$status, "available")
 expect_identical(tsp(quarterly$finalSA), tsp(UKgas))
 expect_error(rkalos::native_x13_estimated_fit(ts(as.numeric(UKgas), frequency = 6)),
              "monthly or quarterly")
-expect_error(rkalos::native_x13_estimated_fit(replace(AirPassengers, 2L, NA_real_)), "finite")
+expect_error(rkalos::native_x13_estimated_fit(replace(AirPassengers, 1L, NA_real_)), "finite")
 expect_error(rkalos::native_x13_estimated_fit(AirPassengers, "RSA3"), "RSA0")

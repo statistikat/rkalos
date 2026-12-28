@@ -85,6 +85,7 @@
 #include "kalos/tramo_transform_decision.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -103,7 +104,34 @@ struct TramoFitVariable {
     int position = 0;
     double coefficient = 0.0;
     std::vector<double> column;
-    double tc_rate = 0.7;  // monthly decay for extrapolating a fitted transitory change
+    double tc_rate = 0.7;  // per-observation decay for extrapolating a fitted transitory change
+};
+
+// Overrides for a stock template. Detection uses the half-open interval
+// [begin, end) in zero-based observation positions (-1 denotes the end of
+// the series). Prespecified outliers are estimated even outside that span.
+struct TramoFitControl {
+    std::optional<TramoOrders> orders;
+    std::optional<bool> mean;
+    std::optional<tramo_transform_function> transform;
+    std::optional<TramoCalendarControl> calendar;
+    std::vector<double> fixed_parameters; // [phi, theta, bphi, btheta], NaN denotes a free coefficient
+    std::vector<double> initial_parameters{}; // same order, ignored for fixed coefficients
+    double precision = 1e-7, unit_root_limit = 0.96, fct = 0.0;
+    bool outliers_ml = false, transform_outliers = false, ami_compare = false;
+    bool accept_airline = false;
+    double pcr = 0.95, tsig = 1.0, reduce_va = 0.12, cancel = 0.05, ub1 = 0.97, ub2 = 0.91;
+    std::vector<std::pair<int, TramoOutlierKind>> outliers;
+    int detection_begin = 0, detection_end = -1;
+    std::optional<std::vector<TramoOutlierKind>> outlier_types;
+    double critical_value = 0, tcrate = 0.7; // TC decay per observation
+    std::vector<double> fixed_effect{}; // summed preadjustment on the transformed observation domain
+    // Half-open estimation span on the supplied series. Decomposition
+    // and prediction still use all observations.
+    int estimation_begin = 0, estimation_end = -1;
+    std::vector<double> fixed_td{}; // single common value or one per contrast, NaN for free
+    std::optional<double> fixed_lp{}, fixed_easter{};
+    bool allow_endpoint_gaps = false; // a basic span may start or end inside a gap
 };
 
 // The resolved TramoSpec scalars of the fit request (one-for-one with the
@@ -156,6 +184,10 @@ struct TramoFitSpec {
     // b512ec2 shape did not carry. Unused (period 0) under auto modelling.)
     tramo_sarima_spec fixed_arima;
     double final_unit_root_threshold = 0.96; // EstimateSpec.getUbp()
+    std::vector<TramoFitVariable> manual_outliers{};
+    std::vector<double> fixed_parameters{};
+    int detection_begin = 0, detection_end = -1;
+    std::vector<int> missing{};
 };
 
 // One differencing/arma/scan seam of the cross-check record: which landed
@@ -215,6 +247,7 @@ struct TramoFitFinalRecord {
     double ls_aic = 0.0, ls_aicc = 0.0, ls_bic = 0.0, ls_bicc = 0.0;
     double ls_bic2 = 0.0, ls_hq = 0.0;
     TramoFittedCalendar calendar;
+    std::vector<double> arma_score, arma_covariance; // row-major, parameter order
 };
 
 // Request data for the live per-seam cross-checks the stage envelopes
@@ -291,6 +324,7 @@ struct TramoFitResult {
     // scale = ssq/(dim - nx - k) of the covariance algebra.
     double ssq = 0.0, covariance_scale = 0.0;
     int cl_dim = 0, cl_nx = 0, cl_nmissing = 0;
+    std::vector<double> prediction_covariance{}; // ordinary coefficients, then interpolations
     double log_determinant = 0.0;
     // LikelihoodStatistics echo (estimation metadata).
     int ls_obs = 0, ls_eff = 0, ls_npar = 0;
@@ -315,6 +349,8 @@ struct TramoFitResult {
     std::size_t regression_tests_checked = 0; // mean decision and post-test t-statistics
     std::size_t statistics_checked = 0; // model-statistics rows reproduced from live estimation
     TramoFittedCalendar calendar;
+    std::size_t fixed_arma_parameters = 0;
+    std::vector<double> arma_score, arma_covariance; // row-major, parameter order
 };
 
 // The automatic TRAMO fit. Order of operations (contract "stage order"):
@@ -326,6 +362,11 @@ struct TramoFitResult {
 // envelope REQUESTS answer the refused: status instead where the matrix
 // says so (the refusals are decisions, not shape errors).
 TramoFitResult tramo_fit(const TramoFitRequest& request);
+
+// Retain the template's automatic decisions except those overridden. Order
+// selection can be disabled independently from outlier selection.
+TramoFitResult estimate_tramo_controlled(const std::vector<double>& series, int start_year,
+    int start_period, const std::string& name, int period, const TramoFitControl& control);
 
 // Round-zero TRfull model constructed from the original observations, before
 // automatic order identification and the later model controllers.

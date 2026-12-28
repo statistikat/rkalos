@@ -4,8 +4,12 @@
 #' airline model, then use X-11 to separate trend, seasonal, and irregular
 #' variation. X-11 chooses the trend and seasonal filters automatically.
 #'
-#' @param series Complete finite univariate monthly or quarterly \code{ts} with start
+#' @param series Univariate monthly or quarterly \code{ts} with start
 #'   year from 1 to 9999.
+#'   All templates estimate internal \code{NA} values jointly with the model.
+#'   The estimation span must include all gaps. The endpoints must be
+#'   finite unless \code{control = list(allow_endpoint_gaps = TRUE)}
+#'   retains boundary dates from a selected sample.
 #' @param template \code{"RSA0"}, \code{"RSA1"}, or \code{"RSA2c"},
 #'   matched without regard to case.
 #' @details
@@ -19,8 +23,19 @@
 #'   of components that include the corresponding effect.
 #' @param td_test Trading-day selection. "None" retains all columns. X-13
 #'   supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".
-#' @param control Optional external RegARIMA controls: six SARIMA orders
-#'   (p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.
+#' @param control Named list of optional overrides. Set \code{orders} to
+#'   six SARIMA orders (p,d,q,bp,bd,bq). For these orders, a numeric
+#'   \code{fixed_coefficients} vector holds regular AR, regular MA,
+#'   seasonal AR and seasonal MA coefficients, with \code{NA} for free
+#'   parameters. Other settings include \code{transform} ("auto", "log",
+#'   "none"), \code{mean}, \code{easter}, \code{robust_transform} and
+#'   \code{critical_value}. Supply one-based inclusive limits for
+#'   \code{estimation} or outlier \code{detection}. A data frame of
+#'   \code{outliers} has columns \code{type} and \code{position}.
+#'   Set \code{preprocessing = FALSE} to run X-11 directly. The X-11
+#'   controls include \code{mode}, \code{seasonal}, \code{trend_length},
+#'   \code{lower_sigma}, \code{upper_sigma}, \code{calendar_sigma}
+#'   and \code{bias}.
 #' @return An object of class \code{native_x13_estimated_fit}. On
 #'   \code{status = "available"}, \code{series}, \code{finalSA},
 #'   \code{finalTrend}, and \code{finalIrregular} are dated series
@@ -53,7 +68,7 @@
 #' estimates the regression and SARIMA coefficients. The returned
 #' \code{external_regression} contains the coefficient table, covariance matrix,
 #' joint trading-day test and regression-adjusted input. Forecast effects use
-#' the supplied dated columns and are missing beyond their coverage.
+#' the supplied dated columns, with zeros outside their coverage.
 #' @examples
 #' fit <- native_x13_estimated_fit(AirPassengers)
 #' head(fit$finalSA)
@@ -69,24 +84,33 @@ native_x13_estimated_fit_product <- function(series, template = "RSA0",
       is.na(template) || !toupper(template) %in% names(templates))
     stop("The supported stock estimated X-13 templates are RSA0, RSA1 and RSA2c.", call. = FALSE)
   domain <- native_regular_domain(series)
-  if (!domain$frequency %in% c(4L, 12L) || any(!is.finite(series)))
+  gaps <- !identical(control[["preprocessing"]], FALSE) &&
+    (isTRUE(control[["allow_endpoint_gaps"]]) || all(is.finite(series[c(1L, length(series))]))) &&
+    !any(is.infinite(series))
+  if (!domain$frequency %in% c(4L, 12L) || (!gaps && any(!is.finite(series))))
     stop("Stock estimated X-13 fits require complete finite monthly or quarterly observations.", call. = FALSE)
   if (domain$start[1L] < 1L || domain$start[1L] > 9999L)
     stop("Stock estimated X-13 fits require a start year between 1 and 9999.", call. = FALSE)
-  if (length(td) || length(user) || length(control)) {
-    spec <- list(template = tolower(template), forecast = -1L, backcast = 0L)
-    stock <- function(y, template, external_td) native_x13_estimated_fit(y, template)
+  if (length(td) || length(user) || has_fixed_terms(control)) {
+    spec <- list(template = tolower(template), forecast = control$forecast %||% -1L, backcast = control$backcast %||% 0L)
+    stock <- function(y, template, external_td, options) native_x13_estimated_fit(y, template, control = options)
     return(native_external_fit(series, spec, "x13", td, user, td_test, control, stock))
   }
-  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency, defer = defer)
+  fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency, defer = defer, control = control)
   finish <- function(fit) {
     fit$sigma_provenance <- "stock_template"
+    x11 <- intersect(names(control), native_x11_refresh_options)
+    if (length(x11)) fit$request <- list(control = control[x11])
     fit <- date_estimated_x13_result(fit, series, domain$start, domain$frequency)
+    if (anyNA(series) && identical(fit$status, "available"))
+      fit$series <- fit$preadjustment$tables$a1
     if (length(fit$residuals$tsres)) {
-      first <- domain$start_ordinal + fit$model$d + domain$frequency * fit$model$bd
+      last <- if (length(control$estimation)) control$estimation[2L] else length(series)
+      first <- domain$start_ordinal + last - length(fit$residuals$tsres)
       fit$residuals$tsres <- stats::ts(fit$residuals$tsres,
         start = c(first %/% domain$frequency, first %% domain$frequency + 1), frequency = domain$frequency)
     }
+    if (identical(control$preprocessing, FALSE)) fit$model <- NULL
     structure(fit, class = c("native_x13_estimated_fit", "list"))
   }
   if (defer) list(task = fit, finish = finish) else finish(fit)

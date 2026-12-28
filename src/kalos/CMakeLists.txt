@@ -69,6 +69,7 @@ add_library(kalos STATIC
   src/special_functions.cpp
   src/ssq_levmar.cpp
   src/ssq_deviances.cpp
+  src/missing_airline.cpp
   src/state_space.cpp
   src/tramo_calendar_f_test.cpp
   src/tramo_arma_selection.cpp
@@ -291,6 +292,7 @@ if(KALOS_BUILD_TESTS)
     test_x11_trend_selection
     test_x13_allocation
     test_x13_estimated_templates
+    test_missing_airline
     test_x13_automatic
     test_x13_automatic_td
     test_x13_automatic_easter

@@ -133,6 +133,7 @@ struct X13RestoreInput {
     std::vector<double> d10,d11,d12,d13,c17;
     X11DecompositionMode mode=X11DecompositionMode::additive;
     int backcast=0,forecast=0;
+    bool preprocessing=true;
 };
 // The pinned X13Finals: d11final (seasonally adjusted with the trend and
 // irregular effects restored), d12final and d13final, d16 (original with the

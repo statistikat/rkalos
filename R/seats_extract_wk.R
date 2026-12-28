@@ -1,6 +1,6 @@
 #' Extract SEATS components from a supplied SARIMA model
 #'
-#' Use Wiener–Kolmogorov signal extraction to estimate the trend, seasonal,
+#' Use Burman filters or Kalman smoothing to estimate the trend, seasonal,
 #' and irregular components of a monthly or quarterly series. Supply the model
 #' coefficients and innovation variance.
 #'
@@ -16,8 +16,10 @@
 #' @param forecast,backcast Numbers of observations to extend after and before
 #'   the data. Negative counts denote years. Zero requests no extension.
 #' @param approximation Approximation policy for a model that cannot be
-#'   decomposed as supplied. Use \code{"none"} or \code{"legacy"}.
-#' @param method Component estimator. Use \code{"burman"}.
+#'   decomposed as supplied. Use \code{"none"}, \code{"legacy"} or
+#'   \code{"noisy"}. Noisy mode adds white noise to the aggregate if the
+#'   sum of the component spectral minima is negative.
+#' @param method Component estimator. Use \code{"burman"} or \code{"kalman_smoother"}.
 #' @param bias Use \code{"legacy"} for the SEATS bias correction or
 #'   \code{"none"} to omit it.
 #' @param xl Cutoff used to detect model parameters close to a unit root.
@@ -29,6 +31,10 @@
 #' (0,1,q)(0,1,Q), where q is at most one, and refitting a seasonal MA
 #' factor for mean-free (2,1,0)(1,1,0) models. An unsupported approximation
 #' can prevent decomposition.
+#' Kalman smoothing uses exact diffuse initialization. For integrated models
+#' with a mean and backcasts, JDemetra+ 3.9 can report unstable early trend
+#' standard errors. The native calculation preserves the uncertainty obtained
+#' without backcasts, since these add no observations.
 #' @return A list with \code{status} and the \code{initial} and \code{final}
 #'   component tables. Each table has one row per component and information
 #'   type (value, forecast, backcast, or corresponding standard deviation).

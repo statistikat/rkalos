@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -63,17 +64,20 @@ std::vector<Row> merge(const std::vector<double>& original, const std::vector<Tr
     const int first_month = static_cast<int>((first_ext % period + period) % period) + 1;
     const calendar_domain extended{static_cast<int>((first_ext - (first_month - 1)) / period), (first_month - 1) * width + 1,
                                    period, static_cast<int>(n + nf + nb)};
-    auto seasonal = tramo_stock_calendar_effect_original_scale(calendar, extended, model.log);
+    auto seasonal = tramo_stock_calendar_effect(calendar, extended);
     std::vector<double> trend(n + nf + nb), irregular(trend.size());
     for (const auto& var : variables) {
-        const bool ls = var.type == TramoOutlierKind::Ls;
-        auto& target = ls ? trend : irregular;
+        auto& target = var.type == TramoOutlierKind::So ? seasonal :
+            var.type == TramoOutlierKind::Ls ? trend : irregular;
         std::vector<double> column(target.size());
         fill_outlier_column(static_cast<OutlierType>(var.type),
                             nb + static_cast<std::size_t>(var.position), period, var.tc_rate, column);
         for (std::size_t i = 0; i < column.size(); ++i) target[i] += column[i] * var.coefficient;
     }
     if (model.log) {
+        for (double& x : seasonal) x = detail::fdlibm_exp(x);
+        const auto factors = tramo_period_factors(calendar.selection.preadjustment, extended);
+        for (std::size_t i = 0; i < factors.size(); ++i) seasonal[i] /= factors[i];
         for (double& x : trend) x = detail::fdlibm_exp(x);
         for (double& x : irregular) x = detail::fdlibm_exp(x);
     }
@@ -103,6 +107,12 @@ std::vector<Row> merge(const std::vector<double>& original, const std::vector<Tr
             auto& values = output.back().values;
             if (components[t] == Component::series && kinds[s] == Info::value) {
                 values = original;
+                if (calendar.selection.regressors) {
+                    const auto effect = tramo_user_effect(calendar,
+                        {model.start_year, model.start_month, period, static_cast<int>(n)});
+                    for (std::size_t i = 0; i < values.size(); ++i)
+                        values[i] = model.log ? values[i] / detail::fdlibm_exp(effect[i]) : values[i] - effect[i];
+                }
                 continue;
             }
             for (std::size_t j = 0; j < values.size(); ++j) {
@@ -144,9 +154,23 @@ std::vector<seats_component_series> merge_tramo_seats_components(
 
 tramo_seats_pipeline_result run_tramo_seats_pipeline(const TramoFitResult& fit,
         int backcast_count, int forecast_count) {
-    auto model = make_tramo_seats_model(fit);
+    return run_tramo_seats_pipeline(fit, backcast_count, forecast_count, {});
+}
+
+tramo_seats_pipeline_result run_tramo_seats_pipeline(const TramoFitResult& fit,
+        int backcast_count, int forecast_count, const TramoSeatsControl& control) {
+    auto model = make_tramo_seats_model(fit, control.original_series, control.allocated_effect);
+    if (control.fixed_drift) model.mean_correction = true;
     model.backcast_count = backcast_count;
     model.forecast_count = forecast_count;
+    model.xl = control.xl;
+    model.epsphi = control.epsphi;
+    model.rmod = control.rmod;
+    model.smod = control.smod;
+    model.smod_pi = control.smod_pi;
+    model.mode = control.mode;
+    model.bias = control.bias;
+    model.components_method = control.method;
     return extract_and_merge(fit.builder.interpolated, fit.variables, fit.calendar, model);
 }
 
@@ -162,7 +186,7 @@ tramo_seats_rsa0_result run_tramo_seats_rsa0_at_frequency(const std::vector<doub
     auto& model = result.preprocessing.model;
     model.backcast_count = backcast_count;
     model.forecast_count = forecast_count;
-    result.decomposition = extract_and_merge(series, {}, {}, model);
+    result.decomposition = extract_and_merge(model.series, {}, {}, model);
     return result;
 }
 

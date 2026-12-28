@@ -108,4 +108,10 @@ expect_identical(scope$RSA1$tc_rate, 0.7)
 expect_true(scope$RSA1$series_forecast_stdev)
 expect_true(scope$RSA0$series_forecast_stdev)
 expect_error(rkalos::native_tramoseats_fit(stats::ts(1:23, frequency = 12), "RSA1"),
-             "at least 24 complete monthly or quarterly observations")
+             "at least 24 monthly observations")
+
+# Quarterly TRAMO can fit a shorter series than monthly TRAMO.
+short_q <- native_tramoseats_fit(head(UKgas, 22), "RSA3")
+expect_equal(as.numeric(short_q$finalSA[c(1, 10, 22)]),
+             c(122.009056518826, 132.451467629631, 141.561097581824), tolerance = 1e-8)
+expect_error(native_tramoseats_fit(head(UKgas, 21), "RSA3"), "22 quarterly")

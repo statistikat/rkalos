@@ -105,6 +105,9 @@ struct TramoOutlierScanRequest {
     // Undifferenced calendar design in the description's fitted column order.
     // Each column spans the observations. These precede outlier indicators.
     std::vector<std::vector<double>> calendar_regressors;
+    // RobustOutliersDetector constructs the fast detector directly, without
+    // the TRAMO module's sample-size and maximum-likelihood overrides.
+    bool robust_transform = false;
 };
 
 struct TramoOutlierScanDecision {

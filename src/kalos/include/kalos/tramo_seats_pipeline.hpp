@@ -35,6 +35,19 @@ struct tramo_seats_pipeline_result {
 tramo_seats_pipeline_result run_tramo_seats_pipeline(
     const TramoFitResult& fit, int backcast_count = 0, int forecast_count = -2);
 
+struct TramoSeatsControl {
+    double xl = 0.95, epsphi = 2, rmod = 0.5, smod = 0.8, smod_pi = 0.8;
+    seats_approx_mode mode = seats_approx_mode::legacy;
+    seats_bias_correction bias = seats_bias_correction::legacy;
+    seats_components_method method = seats_components_method::burman;
+    // SEATS removes only the allocated fixed effects from the original
+    // series. TRAMO also removes the unallocated ones during estimation.
+    std::vector<double> original_series{}, allocated_effect{};
+    bool fixed_drift = false;  // SEATS sees any TrendConstant as a mean correction.
+};
+tramo_seats_pipeline_result run_tramo_seats_pipeline(const TramoFitResult& fit,
+    int backcast_count, int forecast_count, const TramoSeatsControl& control);
+
 struct tramo_seats_rsa0_result {
     tramo_tr0_result preprocessing;
     tramo_seats_pipeline_result decomposition;

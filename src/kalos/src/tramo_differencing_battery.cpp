@@ -11,6 +11,7 @@
 #include <string>
 #include "kalos/tramo_differencing_battery.hpp"
 #include "kalos/tramo_regression_tests.hpp"
+#include "kalos/tramo_final_estimation.hpp"
 #include "kalos/arma_diagnostics.hpp"
 
 #include <algorithm>
@@ -614,44 +615,12 @@ struct Driver {
         return pos12 >= c.freq || pos12 >= 9 || total >= 17;
     }
 
-    // hasQuasiUnitRoots over getRegularAR().mirror().roots(): the mirrored
-    // polynomial is [phip, ..., phi1, 1] (the 23-C convention, verified
-    // there against the JVM root scans); degree <= 2 closed forms, anything
-    // higher fails closed. For each root: re > 0 && |im| <= 0.01 &&
-    // |z| >= 0.9 (dcmpl on re: NaN FAILS; dcmpg on |im|: NaN PASSES the
-    // tolerance; dcmpl on |z|: NaN PASSES the bound).
+    // Use the same polynomial mirror and root solver as the final estimator,
+    // including the higher orders reached by the automatic controllers.
     static std::vector<bool> mirrored_ar_roots_re(const std::vector<double>& phi) {
-        std::vector<double> asc;  // ascending coefficients of the mirror
-        for (auto it = phi.rbegin(); it != phi.rend(); ++it) {
-            asc.push_back(*it);
-        }
-        asc.push_back(1.0);
-        int deg = static_cast<int>(asc.size()) - 1;
-        while (deg > 0 && asc[static_cast<std::size_t>(deg)] == 0.0) {
-            --deg;
-        }
-        std::vector<std::pair<double, double>> roots;
-        if (deg == 0) {
-            return {};
-        }
-        if (deg == 1) {
-            roots.emplace_back(-asc[0] / asc[1], 0.0);
-        } else if (deg == 2) {
-            const double a = asc[2], b = asc[1], c0 = asc[0];
-            const double denom = 2.0 * a;
-            const double disc = b * b - 4.0 * a * c0;
-            if (disc < 0.0) {
-                const double s = std::sqrt(-disc);
-                roots.emplace_back(-b / denom, s / denom);
-                roots.emplace_back(-b / denom, -(s / denom));
-            } else {
-                const double s = std::sqrt(disc);
-                roots.emplace_back((-b + s) / denom, 0.0);
-                roots.emplace_back((-b - s) / denom, 0.0);
-            }
-        } else {
-            bail("quasi-unit-root scan above degree 2 is out of the ported domain");
-        }
+        std::vector<double> polynomial{1.0};
+        polynomial.insert(polynomial.end(), phi.begin(), phi.end());
+        const auto roots = tramo_mirror_roots(polynomial);
         std::vector<bool> hit;
         for (const auto& [re, im] : roots) {
             const bool re_pos = dcmpl(re, 0.0) > 0;  // Complex.getRe() dcmpl ifle
@@ -680,7 +649,8 @@ struct Driver {
 
 TramoMonthlyControllerResult tramo_monthly_controllers(const BatteryState& entry, bool seasonal,
                                                        int seasonality_score, const TramoControllerEstimator& estimate,
-                                                       bool has_seasonality_reference, int period) {
+                                                       bool has_seasonality_reference, int period,
+                                                       const TramoControllerBenchmark& benchmark) {
     using Result = BatteryDecision::Result;
     BatteryCase c;
     c.freq = period;
@@ -718,6 +688,13 @@ TramoMonthlyControllerResult tramo_monthly_controllers(const BatteryState& entry
     if (result.restart) return result;
     result.regular1 = accept(driver.ru1(state));
     result.seasonal1 = accept(driver.su1(state));
+    if (benchmark) {
+        auto replacement = benchmark(selected, driver.ctx.seasonal);
+        if (replacement) {
+            state = std::move(*replacement);
+            selected = calls++;
+        }
+    }
     result.regular2 = accept(driver.ru2(state));
     result.seasonal2 = accept(driver.su2(state));
     result.selected_candidate = selected;

@@ -14,8 +14,12 @@ native_x13_estimated_fit(
 )
 }
 \arguments{
-\item{series}{Complete finite univariate monthly or quarterly \code{ts} with start
-year from 1 to 9999.}
+\item{series}{Univariate monthly or quarterly \code{ts} with start
+year from 1 to 9999.
+All templates estimate internal \code{NA} values jointly with the model.
+The estimation span must include all gaps. The endpoints must be
+finite unless \code{control = list(allow_endpoint_gaps = TRUE)}
+retains boundary dates from a selected sample.}
 
 \item{template}{\code{"RSA0"}, \code{"RSA1"}, or \code{"RSA2c"},
 matched without regard to case.}
@@ -28,8 +32,19 @@ of components that include the corresponding effect.}
 \item{td_test}{Trading-day selection. "None" retains all columns. X-13
 supports "Add" and "Remove" by AICc and TRAMO supports "Joint_F" or "Separate_T".}
 
-\item{control}{Optional external RegARIMA controls: six SARIMA orders
-(p,d,q,bp,bd,bq), transform ("auto", "log", "none") or logical easter.}
+\item{control}{Named list of optional overrides. Set \code{orders} to
+six SARIMA orders (p,d,q,bp,bd,bq). For these orders, a numeric
+\code{fixed_coefficients} vector holds regular AR, regular MA,
+seasonal AR and seasonal MA coefficients, with \code{NA} for free
+parameters. Other settings include \code{transform} ("auto", "log",
+"none"), \code{mean}, \code{easter}, \code{robust_transform} and
+\code{critical_value}. Supply one-based inclusive limits for
+\code{estimation} or outlier \code{detection}. A data frame of
+\code{outliers} has columns \code{type} and \code{position}.
+Set \code{preprocessing = FALSE} to run X-11 directly. The X-11
+controls include \code{mode}, \code{seasonal}, \code{trend_length},
+\code{lower_sigma}, \code{upper_sigma}, \code{calendar_sigma}
+and \code{bias}.}
 }
 \value{
 An object of class \code{native_x13_estimated_fit}. On
@@ -75,7 +90,7 @@ With supplied columns, the Kalos concentrated RegARIMA likelihood
 estimates the regression and SARIMA coefficients. The returned
 \code{external_regression} contains the coefficient table, covariance matrix,
 joint trading-day test and regression-adjusted input. Forecast effects use
-the supplied dated columns and are missing beyond their coverage.
+the supplied dated columns, with zeros outside their coverage.
 }
 \examples{
 fit <- native_x13_estimated_fit(AirPassengers)

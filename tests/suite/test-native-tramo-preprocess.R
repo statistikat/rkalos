@@ -74,4 +74,4 @@ expect_identical(rkalos::capabilities()$tramo_preprocessing$templates, c("TR1", 
 expect_error(rkalos::native_tramo_preprocess(AirPassengers, "TR2"), "TR1")
 expect_error(rkalos::native_tramo_preprocess(stats::ts(1:30, frequency = 4)), "monthly")
 expect_error(rkalos::native_tramo_preprocess(stats::ts(1:23, frequency = 12)), "24")
-expect_error(rkalos::native_tramo_preprocess(replace(AirPassengers, 2L, NA_real_)), "finite")
+expect_error(rkalos::native_tramo_preprocess(replace(AirPassengers, 1L, NA_real_)), "finite")

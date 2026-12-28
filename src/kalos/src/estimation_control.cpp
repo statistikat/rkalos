@@ -133,6 +133,8 @@ struct PassOutcome {
     // ran and request_landing_point was asked; the FinalEstimator round
     // driver reads it as the machine-failure seam).
     bool landing_derivatives = false;
+    std::vector<double> lm_gradient, lm_curvature;
+    double lm_objective = 0.0;
 };
 
 bool pinned_solver(const SarimaEstimationRequest& request) {
@@ -250,7 +252,8 @@ public:
 
     ProbePair ssq_evaluate_pair(const std::vector<double>& a,
         const std::vector<double>& b) const override {
-        if (!machine_multi_) return SsqVectorFunction::ssq_evaluate_pair(a, b);
+        if (!machine_multi_ || request_.missing_columns)
+            return SsqVectorFunction::ssq_evaluate_pair(a, b);
         const auto& sizes = domain_.sizes();
         auto points = evaluation_workspace().evaluate_pair(machine_y_, sizes[0], sizes[1],
             sizes[2], sizes[3], request_.period, machine_cols_, a, b);
@@ -268,7 +271,8 @@ public:
             // iterateQR catch feeds to the damping tail.
             auto point = machine_multi_
                 ? evaluation_workspace().evaluate(
-                      machine_y_, p, bp, q, bq, request_.period, machine_cols_, x)
+                      machine_y_, p, bp, q, bq, request_.period, machine_cols_, x,
+                      detail::PinnedComputerShape::Full, nullptr, request_.missing_columns)
                 : detail::pinned_deviances_evaluate(
                       machine_y_, p, bp, q, bq, request_.period, machine_design_, x);
             return as_ssq(std::move(point));
@@ -350,7 +354,8 @@ public:
                 for (const double v : c[3]) jvm.push_back(v);
                 const auto point = machine_multi_
                     ? machine_workspace_.evaluate(
-                          machine_y_, p, bp, q, bq, request_.period, machine_cols_, jvm)
+                          machine_y_, p, bp, q, bq, request_.period, machine_cols_, jvm,
+                          detail::PinnedComputerShape::Full, nullptr, request_.missing_columns)
                     : detail::pinned_deviances_evaluate(
                           machine_y_, p, bp, q, bq, request_.period, machine_design_, jvm);
                 if (point && std::isfinite(point->log_likelihood)) {
@@ -508,9 +513,10 @@ PassOutcome run_pass_pinned_lm(const SarimaEstimationRequest& request,
             const detail::SsqFixedSeam seam(
                 provider.domain(), std::move(mask), std::move(pinned));
             lm = detail::minimize_ssq_levmar(
-                provider, std::move(reduced), precision, checked, &seam);
+                provider, std::move(reduced), precision, checked, &seam, request.capture_lm_derivatives);
         } else {
-            lm = detail::minimize_ssq_levmar(provider, std::move(start), precision, checked);
+            lm = detail::minimize_ssq_levmar(provider, std::move(start), precision, checked,
+                                            nullptr, request.capture_lm_derivatives);
         }
     } catch (const std::runtime_error&) {
         if (interrupted) std::rethrow_exception(interrupted);
@@ -519,6 +525,11 @@ PassOutcome run_pass_pinned_lm(const SarimaEstimationRequest& request,
     }
     const auto landing = flip_ar(from_jvm_coordinates(lm.parameters, p, bp, q));
     outcome.optimizer_status = pinned_lm_status(lm.stop);
+    if (request.capture_lm_derivatives) {
+        outcome.lm_gradient = std::move(lm.gradient);
+        outcome.lm_curvature = std::move(lm.curvature);
+        outcome.lm_objective = lm.objective;
+    }
     if (request.request_landing_point) {
         outcome.landing_derivatives = true;
     }
@@ -603,7 +614,8 @@ PassOutcome run_pass(const SarimaEstimationRequest& request, const ArmaParameter
 void run_cancelling_pass(std::vector<EstimationPassRecord>& passes,
     EstimationPassRecord record, const SarimaEstimationRequest& request,
     const ArmaParameterMap& map, bool seasonal, const Interrupt& interrupt,
-    std::array<std::vector<double>, 4>& current, double& current_ll) {
+    PassOutcome& incumbent) {
+    const auto& current = incumbent.coefficients;
     // Pinned gates: tryUrpCancelling passes on orders.getDifferenceOrder()
     // != 0 (d + period * bd when period > 1 and bd > 0), tryUrmCancelling on
     // orders.bd != 0; both additionally need a non-empty AR and MA block.
@@ -629,15 +641,14 @@ void run_cancelling_pass(std::vector<EstimationPassRecord>& passes,
             std::vector<double> coordinates;
             if (pinned_solver(request) ||
                 to_coordinates(map, candidate_physical, coordinates)) {
-                const auto candidate = run_pass(request, map, candidate_physical, coordinates,
+                auto candidate = run_pass(request, map, candidate_physical, coordinates,
                     request.control.eps, interrupt);
                 record.optimizer_status = candidate.optimizer_status;
                 record.evaluations = candidate.evaluations;
                 record.log_likelihood = candidate.log_likelihood;
-                if (candidate.available && candidate.log_likelihood > current_ll) {
+                if (candidate.available && candidate.log_likelihood > incumbent.log_likelihood) {
                     record.accepted = true;
-                    current = candidate.coefficients;
-                    current_ll = candidate.log_likelihood;
+                    incumbent = std::move(candidate);
                 }
             }
             // An inadmissible deflated start mirrors a pinned exception: the
@@ -682,21 +693,17 @@ ChainOutcome run_chain(const SarimaEstimationRequest& request, const ArmaParamet
     chain.producing_status = initial.optimizer_status;
     chain.producing_converged = pass_reports_convergence(initial.optimizer_status);
     if (!initial.available) return chain; // No pinned restarts without a base point.
-    auto current = initial.coefficients;
-    auto current_ll = initial.log_likelihood;
     for (const bool seasonal : {false, true}) {
         EstimationPassRecord pending{};
         pending.stage = prefix + (seasonal ? "ur_seasonal" : "ur_regular");
         run_cancelling_pass(chain.records, std::move(pending),
-            request, map, seasonal, interrupt, current, current_ll);
+            request, map, seasonal, interrupt, chain.best);
         if (chain.records.back().accepted) {
             chain.producing_converged =
                 pass_reports_convergence(chain.records.back().optimizer_status);
             chain.producing_status = chain.records.back().optimizer_status;
         }
     }
-    chain.best.coefficients = std::move(current);
-    chain.best.log_likelihood = current_ll;
     return chain;
 }
 
@@ -757,11 +764,40 @@ SarimaEstimationResult estimate_sarima_fixed(
     }
     validate_arma_objective_inputs(request.series, request.design, map, request.period,
         request.d, request.seasonal_d, 0.0, 1e-10, 0.0, interrupt);
+    if (request.missing_columns &&
+        (request.missing_columns > request.design.columns ||
+         request.control.solver != EstimationSolver::PinnedLevenbergMarquardt ||
+         request.period < 2 ||
+         std::any_of(request.series.missing.begin(), request.series.missing.end(), [](auto v) { return v != 0; }) ||
+         std::any_of(request.design.fixed.begin(), request.design.fixed.end(), [](auto v) { return v != 0; })))
+        throw std::invalid_argument("Missing indicator columns require a complete differenced LM design");
 
     SarimaEstimationResult result;
     if (free_count == 0) { // Pinned parametersCount/dimension guard.
         std::array<std::vector<double>, 4> fixed_coefficients;
         for (std::size_t b = 0; b < 4; ++b) fixed_coefficients[b] = request.blocks[b].initial;
+        if (request.missing_columns) {
+            std::vector<double> point;
+            for (int b : {0, 2, 1, 3})
+                for (double v : fixed_coefficients[b]) point.push_back(b == 0 || b == 2 ? -v : v);
+            const auto filter = detail::pinned_differencing_polynomial(request.period, request.d, request.seasonal_d);
+            const auto& y = request.series.values;
+            std::vector<std::vector<double>> columns;
+            for (std::size_t i = 0; i < request.design.columns; ++i) {
+                const auto begin = request.design.values.begin() + i * y.size();
+                columns.push_back(detail::pinned_backfilter_apply(filter, {begin, begin + y.size()}));
+            }
+            detail::PinnedDeviancesWorkspace workspace;
+            const auto fit = workspace.evaluate(detail::pinned_backfilter_apply(filter, y),
+                fixed_coefficients[0].size(), fixed_coefficients[2].size(), fixed_coefficients[1].size(),
+                fixed_coefficients[3].size(), request.period, columns, point,
+                detail::PinnedComputerShape::Fixed, nullptr, request.missing_columns);
+            result.status = "likelihood_only";
+            result.converged = false;
+            result.coefficients = std::move(fixed_coefficients);
+            result.log_likelihood = fit ? fit->log_likelihood : unavailable();
+            return result;
+        }
         const auto objective = evaluate_arma_physical_objective(request.series, request.design,
             map, fixed_coefficients, request.period, request.d, request.seasonal_d, 0.0, 1e-10,
             0.0, interrupt);
@@ -945,6 +981,11 @@ SarimaEstimationResult estimate_sarima_fixed(
         return result;
     }
     result.coefficients = std::move(chain.best.coefficients);
+    if (request.capture_lm_derivatives) {
+        result.lm_gradient = std::move(chain.best.lm_gradient);
+        result.lm_curvature = std::move(chain.best.lm_curvature);
+        result.lm_objective = chain.best.lm_objective;
+    }
     result.log_likelihood = chain.best.log_likelihood;
     result.converged = chain.producing_converged;
     result.status = chain.producing_converged ? "converged" : std::move(chain.producing_status);
@@ -1027,6 +1068,11 @@ SarimaEstimationResult optimize_sarima_from(const SarimaEstimationRequest& reque
     result.log_likelihood = pass.log_likelihood;
     result.converged = pass.optimizer_status == "converged_gradient";
     result.status = result.converged ? "converged" : std::move(pass.optimizer_status);
+    if (request.capture_lm_derivatives) {
+        result.lm_gradient = std::move(pass.lm_gradient);
+        result.lm_curvature = std::move(pass.lm_curvature);
+        result.lm_objective = pass.lm_objective;
+    }
     if (request.request_landing_point && pass.landing_derivatives) {
         result.has_landing_point = true;
     }

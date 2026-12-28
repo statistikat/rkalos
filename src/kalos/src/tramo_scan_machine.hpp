@@ -60,10 +60,27 @@ namespace kalos::detail {
 constexpr int kScanPeriod = 12;
 
 inline void set_scan_warm_design(SarimaEstimationRequest& warm, const std::vector<double>& values,
-        const std::vector<int>& missing, bool mean, const std::vector<std::vector<double>>& columns) {
+        const std::vector<int>& missing, bool mean, const std::vector<std::vector<double>>& columns,
+        const std::vector<double>& differenced, const std::vector<std::vector<double>>& design) {
+    if (!missing.empty()) {
+        // Use the same profiled missing-point columns as the scan. Sending
+        // a raw mask instead changes the likelihood and can leave the
+        // optimizer on a near-unit MA solution, hiding real outliers.
+        warm.spec_d = warm.d;
+        warm.spec_bd = warm.seasonal_d;
+        warm.d = warm.seasonal_d = 0;
+        warm.missing_columns = missing.size();
+        warm.series.values = differenced;
+        warm.series.missing.resize(differenced.size());
+        warm.design.columns = design.size();
+        warm.design.coefficients.resize(design.size());
+        warm.design.fixed.resize(design.size());
+        for (const auto& column : design)
+            warm.design.values.insert(warm.design.values.end(), column.begin(), column.end());
+        return;
+    }
     warm.series.values = values;
     warm.series.missing.assign(values.size(), 0);
-    for (int position : missing) warm.series.missing[position] = 1;
     warm.design.columns = columns.size() + (mean ? 1 : 0);
     warm.design.values.reserve(warm.design.columns * values.size());
     if (mean) warm.design.values.assign(values.size(), 1.0);
@@ -413,14 +430,21 @@ inline void build_scan_tables(const std::vector<ScanFactory>& factories,
                         "engaged, which is outside the pinned machine");
                 }
             }
-            if (!quotient && (swapped || fden.size() > 2)) {
+            if (!quotient && factories[o].kind != 3 && (swapped || fden.size() > 2)) {
                 throw std::invalid_argument("tramo scan machine: a non-exact "
                     "non-linear filter denominator leaves the pinned "
                     "simplifier's roots pass");
             }
         }
         std::vector<double> num, den;
-        if (!quotient) {
+        if (!quotient && factories[o].kind == 3 && kernel.size() > 1) {
+            // In a non-seasonally differenced model the seasonal factory
+            // still shares the regular (1-B) factor with the AR numerator.
+            const auto reduced = detail::pinned_ls_divide(ar_raw, {1.0, -1.0});
+            if (!reduced) throw std::invalid_argument("TRAMO seasonal outlier simplification failed");
+            num = *reduced;
+            den = detail::pinned_polynomial_times(ma_raw, std::vector<double>(period, 1));
+        } else if (!quotient) {
             num = detail::pinned_polynomial_times(ar_raw, {1.0});
             den = detail::pinned_polynomial_times(ma_raw, fden);
         } else if (fden.size() <= ar_raw.size()) {
@@ -609,7 +633,7 @@ struct ScanMachine {
 // exist).
 inline void prestage(ScanMachine& sm, const std::vector<double>& y,
     const std::vector<std::pair<int, TramoOutlierKind>>& prespec,
-    const char* log_error) {
+    const char* log_error, const std::vector<double>& initialized = {}) {
     if (sm.factories.empty()) {
         sm.scan_off = true;
     }
@@ -633,6 +657,8 @@ inline void prestage(ScanMachine& sm, const std::vector<double>& y,
             }
             std::sort(descending.begin(), descending.end());
             sm.missing_at = descending; // JVM IntList order is descending
+            if (!initialized.empty())
+                for (auto index : descending) sm.z[index] = initialized.at(index);
         }
     }
     if (sm.log) {
@@ -779,7 +805,6 @@ inline bool estimate_model(ScanMachine& sm) {
         // level response with its missing mask and the free constant and
         // user columns.
         SarimaEstimationRequest warm;
-        set_scan_warm_design(warm, sm.z, sm.missing_at, sm.mean, sm.user_raw);
         warm.blocks[0].initial.assign(p, 0.0);
         warm.blocks[0].fixed.assign(p, 0);
         warm.blocks[1].initial.assign(q, 0.0);
@@ -791,6 +816,7 @@ inline bool estimate_model(ScanMachine& sm) {
         warm.period = sm.orders.period;
         warm.d = sm.orders.d;
         warm.seasonal_d = sm.orders.bd;
+        set_scan_warm_design(warm, sm.z, sm.missing_at, sm.mean, sm.user_raw, sm.dly, xcols);
         warm.control = EstimationControl{sm.precision, 1e-4, true, false, true,
             true, EstimationStartingPoint::HannanRissanen,
             EstimationSolver::PinnedLevenbergMarquardt};

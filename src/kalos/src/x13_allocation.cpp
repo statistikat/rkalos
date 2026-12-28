@@ -285,8 +285,10 @@ X13Finals x13_restore(const X13RestoreInput& input) {
         out.status="available";
         return out;
     }
-    const std::vector<double> v28=op(mode, a1, a8i);
-    const std::vector<double> v24b=op(mode, f11, a8i);
+    // Without preprocessing A8i is absent. Subtracting a unit effect in
+    // LogAdditive mode would incorrectly shift E1, E2 and M2 by one.
+    const std::vector<double> v28=input.preprocessing ? op(mode, a1, a8i) : a1;
+    const std::vector<double> v24b=input.preprocessing ? op(mode, f11, a8i) : f11;
     out.e1=correct(v28, c17, op(mode, a1, f13));
     out.e2=correct(v24b, c17, d12);
     out.e3=correct(d13, c17,

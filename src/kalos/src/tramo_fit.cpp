@@ -18,8 +18,11 @@
 // witness, which enters no test case).
 
 #include <kalos/tramo_fit.hpp>
+#include <kalos/arma_diagnostics.hpp>
 
 #include "kalos/detail/fdlibm.hpp"
+#include "kalos/detail/missing_airline.hpp"
+#include "kalos/detail/special_functions.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/outlier_scoring.hpp"
 #include "kalos/calendar_generation.hpp"
@@ -76,6 +79,11 @@ std::vector<double> arma_residuals(const tramo_build_result& built, bool log,
     const int d = in.entry_orders.d, bd = in.entry_orders.bd;
     auto y = differenced_response(built.interpolated, log, period, d, bd);
     std::vector<std::vector<double>> columns;
+    for (auto index : built.missing) {
+        std::vector<double> indicator(built.interpolated.size());
+        indicator[index] = 1.;
+        columns.push_back(differenced_response(std::move(indicator), false, period, d, bd));
+    }
     if (in.entry_mean) columns.emplace_back(y.size(), 1.0);
     for (const auto& column : calendar_columns)
         columns.push_back(differenced_response(column, false, period, d, bd));
@@ -135,9 +143,17 @@ struct OutlierScanSelection {
 std::optional<OutlierScanSelection> run_scan(const TramoFitSpec& spec, const tramo_build_result& built,
                                              bool log, const TramoOrders& o, bool mean, double critical_value,
                                              const std::vector<std::vector<double>>& calendar_columns = {}) {
+    if (!spec.outliers_used) return OutlierScanSelection{TramoKernelStageResult::unchanged, {}, {}};
     TramoOutlierScanRequest request{};
     request.y = built.interpolated;
+    request.interpolate = !built.missing.empty();
+    for (auto index : built.missing) request.y[index] = std::numeric_limits<double>::quiet_NaN();
     request.calendar_regressors = calendar_columns;
+    std::vector<std::pair<int, TramoOutlierKind>> excluded;
+    for (const auto& var : spec.manual_outliers) {
+        request.calendar_regressors.push_back(var.column);
+        excluded.emplace_back(var.position, var.type);
+    }
     request.frequency = built.annual_frequency;
     request.mean = mean;
     request.log = log;
@@ -158,9 +174,10 @@ std::optional<OutlierScanSelection> run_scan(const TramoFitSpec& spec, const tra
     request.max_round = 30;
     request.max_outliers = 50;
     request.cv = critical_value;
-    request.upper_bound = built.estimation_length;
+    request.lower_bound = spec.detection_begin;
+    request.upper_bound = spec.detection_end < 0 ? built.estimation_length : spec.detection_end;
     if (o.d == 0 && o.bd == 0 && !tramo_stationary_scan_supported(request)) return std::nullopt;
-    const auto scan = tramo_outlier_rounds(request);
+    const auto scan = tramo_outlier_rounds(request, excluded, built.interpolated);
     const auto outcome = scan.status == TramoOutlierRoundsResult::Status::Failed ? TramoKernelStageResult::failed :
         scan.outliers.empty() ? TramoKernelStageResult::unchanged : TramoKernelStageResult::changed;
     std::vector<OutlierType> factories;
@@ -199,6 +216,7 @@ struct EstimationEntry {
     std::vector<DetectedOutlier> variables;
     TramoStockCalendar calendar{};
     std::vector<std::vector<double>> calendar_columns{};
+    std::vector<double> initial_parameters{};
 };
 
 struct FittedOutlierEffects {
@@ -211,6 +229,9 @@ struct FittedOutlierEffects {
     std::vector<TramoFitVariable> variables;
     TramoFittedCalendar calendar{};
     std::vector<std::vector<double>> calendar_columns{};
+    std::size_t manual_count = 0;
+    int fixed_count = 0;
+    int automatic_count() const { return static_cast<int>(names.size() - manual_count); }
 };
 
 TramoTestStatistics fitted_test_statistics(const FittedOutlierEffects& effects) {
@@ -223,7 +244,7 @@ TramoTestStatistics fitted_test_statistics(const FittedOutlierEffects& effects) 
         test.cov_diagonal.push_back(fit.cl_unscaled_covariance[i * nx + i]);
     test.ssq = fit.cl_ssq;
     test.dim = fit.cl_dim;
-    test.free_parameters = static_cast<int>(effects.parameters.size());
+    test.free_parameters = static_cast<int>(effects.parameters.size()) - effects.fixed_count;
     return test;
 }
 
@@ -239,7 +260,7 @@ TramoModelStatisticsRequest model_statistics_input(const FittedOutlierEffects& e
     request.degrees_of_freedom = test.dim - static_cast<int>(request.coefficients.size());
     request.annual_frequency = frequency;
     request.estimation_domain = n;
-    request.ami_outliers = static_cast<int>(effects.names.size());
+    request.ami_outliers = effects.automatic_count();
     request.free_parameters = test.free_parameters;
     return request;
 }
@@ -280,7 +301,7 @@ bool check_regression_test(const FittedOutlierEffects& effects, bool test_mean,
 }
 
 FittedOutlierEffects fit_estimation(const TramoFitSpec& spec, const std::vector<double>& y,
-                                   EstimationEntry& entry, int pass) {
+                                   EstimationEntry& entry, int pass, bool controller = false) {
     TramoFinalEstimatorRunRequest options;
     const auto& o = entry.orders;
     options.period = spec.annual_frequency;
@@ -291,8 +312,16 @@ FittedOutlierEffects fit_estimation(const TramoFitSpec& spec, const std::vector<
     options.pass = pass;
     options.ami = spec.using_auto_model;
     options.outliers = spec.outliers_used;
+    options.fixed_parameters = spec.fixed_parameters;
+    options.initial_parameters = entry.initial_parameters;
+    options.missing = spec.missing;
+    options.use_lm_information = controller;
     auto columns = entry.calendar_columns;
     std::vector<std::string> names;
+    for (const auto& var : spec.manual_outliers) {
+        names.push_back(var.name);
+        columns.push_back(var.column);
+    }
     for (const auto& var : entry.variables) {
         names.push_back(var.name);
         columns.emplace_back(y.size());
@@ -303,14 +332,22 @@ FittedOutlierEffects fit_estimation(const TramoFitSpec& spec, const std::vector<
     entry.orders = {t.p, t.d, t.q, t.bp, t.bd, t.bq};
     entry.mean = estimate.mean_out;
     FittedOutlierEffects effects{entry.orders, entry.mean, estimate.parameters_after, std::move(names), {}, {}, {}};
-    if (!entry.variables.empty() && estimate.cl_coefs.size() == columns.size() + static_cast<std::size_t>(entry.mean)) {
-        // DifferencingModule subtracts only the contiguous block of automatic
-        // outliers. Calendar effects remain in its response.
+    effects.manual_count = spec.manual_outliers.size();
+    effects.fixed_count = static_cast<int>(std::count_if(spec.fixed_parameters.begin(), spec.fixed_parameters.end(),
+        [](double value) { return std::isfinite(value); }));
+    if ((!entry.variables.empty() || !spec.missing.empty()) &&
+            estimate.cl_coefs.size() == columns.size() + static_cast<std::size_t>(entry.mean) &&
+            estimate.missing_corrections.size() == spec.missing.size()) {
+        // DifferencingModule starts with likelihood-corrected interpolations
+        // and subtracts only the automatic outliers. Keep calendar terms and
+        // prespecified effects in its response.
         std::vector<double> total(y.size(), 0.0);
-        for (std::size_t j = entry.calendar_columns.size(); j < columns.size(); ++j)
+        for (std::size_t j = entry.calendar_columns.size() + effects.manual_count; j < columns.size(); ++j)
             for (std::size_t i = 0; i < y.size(); ++i)
                 total[i] += estimate.cl_coefs[j + entry.mean] * columns[j][i];
         effects.corrected_response = y;
+        for (std::size_t j = 0; j < spec.missing.size(); ++j)
+            effects.corrected_response[spec.missing[j]] -= estimate.missing_corrections[j];
         for (std::size_t i = 0; i < y.size(); ++i) effects.corrected_response[i] -= total[i];
     }
     if (estimate.cl_state != 0) {
@@ -319,8 +356,12 @@ FittedOutlierEffects fit_estimation(const TramoFitSpec& spec, const std::vector<
         effects.calendar_columns = entry.calendar_columns;
         for (std::size_t i = 0; i < ncalendar; ++i)
             effects.calendar.coefficients.push_back(estimate.cl_coefs.at(i + entry.mean));
-        for (std::size_t i = ncalendar; i < columns.size(); ++i) {
-            const auto& var = entry.variables[i - ncalendar];
+        effects.variables = spec.manual_outliers;
+        for (std::size_t i = 0; i < effects.manual_count; ++i)
+            effects.variables[i].coefficient = estimate.cl_coefs.at(ncalendar + i + entry.mean);
+        const auto first_automatic = ncalendar + effects.manual_count;
+        for (std::size_t i = first_automatic; i < columns.size(); ++i) {
+            const auto& var = entry.variables[i - first_automatic];
             effects.variables.push_back({var.name, static_cast<TramoOutlierKind>(var.type), var.position,
                 estimate.cl_coefs.at(i + entry.mean), std::move(columns[i])});
         }
@@ -364,26 +405,30 @@ TramoRegressionTestDecision initial_mean_test(const TramoFitSpec& spec, const st
 }
 
 void set_calendar_test_positions(TramoRegressionTestRequest& test, const TramoStockCalendar& calendar) {
-    int position = test.mean;
-    if (calendar.trading_days != TramoTradingDays::None) {
-        test.auto_trading_days = true;
+    int position = test.mean + static_cast<int>(calendar.regressor_count());
+    if (calendar.tested_td) {
+        test.auto_trading_days = calendar.test_days;
+        test.trading_days_position = test.mean;
+        test.trading_days_dimension = calendar.tested_td;
+    } else if (calendar.trading_days != TramoTradingDays::None) {
+        test.auto_trading_days = calendar.test_days;
         test.trading_days_position = position;
-        test.trading_days_dimension = calendar.trading_days == TramoTradingDays::WorkingDays ? 1 : 6;
+        test.trading_days_dimension = tramo_trading_days_dimension(calendar.trading_days);
         position += test.trading_days_dimension;
     }
     if (calendar.leap_year) {
-        test.auto_length_of_period = true;
+        test.auto_length_of_period = calendar.test_days;
         test.length_of_period_position = position++;
     }
     if (calendar.easter) {
-        test.auto_easter = true;
+        test.auto_easter = calendar.test_easter;
         test.easter_position = position;
     }
 }
 
 void apply_calendar_decision(EstimationEntry& entry, const TramoRegressionTestDecision& decision,
                              const calendar_domain& domain) {
-    if (decision.removed_trading_days) entry.calendar.trading_days = TramoTradingDays::None;
+    if (decision.removed_trading_days) entry.calendar.remove_trading_days();
     if (decision.removed_length_of_period) entry.calendar.leap_year = false;
     if (decision.removed_easter) entry.calendar.easter = false;
     entry.calendar_columns = tramo_stock_calendar_columns(entry.calendar, domain);
@@ -394,11 +439,27 @@ void apply_calendar_decision(EstimationEntry& entry, const TramoRegressionTestDe
 std::optional<FittedOutlierEffects> fit_reference(const TramoFitSpec& spec, const tramo_build_result& built,
                                                    bool log, const std::vector<double>& y, EstimationEntry entry) {
     if (spec.outliers_used) {
-        const double cv = spec.critical_value == 0.0 ? tramo_critical_value(built.estimation_length)
-                                                    : spec.critical_value;
+        // Interpolated observations have a regression column, but do not
+        // count towards the automatic detection threshold.
+        const double cv = spec.critical_value == 0.0
+            ? tramo_critical_value(built.estimation_length - built.missing.size()) : spec.critical_value;
         auto selection = run_scan(spec, built, log, entry.orders, entry.mean, cv, entry.calendar_columns);
         if (!selection) return std::nullopt;
         entry.variables = std::move(selection->variables);
+        if (!entry.variables.empty()) entry.initial_parameters.clear();
+    }
+    // TramoKernel.iterate estimates at intermediate precision before
+    // FinalEstimator. With partially fixed coefficients the final pass
+    // starts from that fit unless detection changed the design.
+    if (!spec.fixed_parameters.empty() && entry.variables.empty() &&
+            (spec.outliers_used || spec.transform_function == tramo_transform_function::automatic) &&
+            std::any_of(spec.fixed_parameters.begin(), spec.fixed_parameters.end(),
+                        [](double x) { return std::isnan(x); })) {
+        auto intermediate = spec;
+        intermediate.precision = spec.intermediate_precision;
+        const auto preliminary = fit_estimation(intermediate, y, entry, 0);
+        if (!preliminary.fit.returned || !preliminary.fit.cl_state) return std::nullopt;
+        entry.initial_parameters = preliminary.parameters;
     }
     for (int retry = 0; ; ++retry) {
         auto fitted = fit_estimation(spec, y, entry, 0);
@@ -471,29 +532,29 @@ struct AutomaticRound {
 
 AutomaticRound initial_automatic_round(const TramoFitSpec& spec, int observations) {
     const double cv = spec.outliers_used && spec.critical_value == 0.0
-        ? tramo_critical_value(observations) : spec.critical_value;
+        ? tramo_critical_value(observations - spec.missing.size()) : spec.critical_value;
     return {1, 1, spec.pcr, cv, true};
 }
 
 std::optional<IdentifiedCandidate> fit_automatic_candidate(const TramoFitSpec& spec, const tramo_build_result& built,
         bool log, bool seasonal, const FittedOutlierEffects& working, const AutomaticRound& round) {
     const auto& original = working.orders;
-    const bool identify = round.identify && !(round.round == 2 && working.variables.empty());
+    const bool identify = round.identify && !(round.round == 2 && working.automatic_count() == 0);
     TramoFitSeamInputs design;
     design.entry_orders = original;
     design.entry_mean = working.mean;
     design.entry_variables = working.variables;
     design.entry_outliers = working.names;
     if (identify && (original.d < 2 || original.bd < 1)) {
-        const bool raw = working.names.empty();
+        const bool raw = working.automatic_count() == 0 && (spec.missing.empty() || working.corrected_response.empty());
         if (!raw && working.corrected_response.empty()) return std::nullopt;
         const auto d = difference_orders(spec, raw ? built.interpolated : working.corrected_response,
                                          raw && log, original, working.mean, round.round == 1, seasonal, built.estimation_length);
         design.entry_orders = {d.spec_p, d.spec_d, d.spec_q, d.spec_bp, d.spec_bd, d.spec_bq};
         design.entry_mean = d.mean;
         if (round.pass == 1 && d.spec_d + built.annual_frequency * d.spec_bd != original.d + built.annual_frequency * original.bd) {
-            design.entry_variables.clear();
-            design.entry_outliers.clear();
+            design.entry_variables.resize(working.manual_count);
+            design.entry_outliers.resize(working.manual_count);
         }
     }
     EstimationEntry entry{design.entry_orders, design.entry_mean, {}, working.calendar.selection, working.calendar_columns};
@@ -541,17 +602,19 @@ TramoRefStatsGateResult compare_automatic_candidate(const TramoFitSpec& spec, in
     if (model.orders.bp > 0) request.bphi1 = model.parameters.at(model.orders.p);
     request.ljung_box_complement = 1.0 - current.ljung_box_pvalue;
     request.standard_error = current.se;
-    request.current_outliers = static_cast<int>(model.names.size());
+    request.current_outliers = model.automatic_count();
     request.reference_orders = reference.orders;
     request.reference_mean = reference.mean;
-    request.reference_outliers = static_cast<int>(reference.names.size());
+    request.reference_outliers = reference.automatic_count();
     request.reference_ljung_box_complement = 1.0 - previous.ljung_box_pvalue;
     request.reference_standard_error = previous.se;
     return tramo_ref_stats_gate(request);
 }
 
 TramoFitFinalRecord project_fitted_record(const FittedOutlierEffects& effects,
-                                         const std::vector<double>& observations, bool log, int frequency) {
+                                         const std::vector<double>& observations, bool log, int frequency,
+                                         const std::vector<double>* original = nullptr, bool transformed = false,
+                                         const std::vector<int>& missing = {}) {
     const auto& fit = effects.fit;
     const auto& o = effects.orders;
     TramoFitFinalRecord r;
@@ -559,6 +622,8 @@ TramoFitFinalRecord project_fitted_record(const FittedOutlierEffects& effects,
     r.mean = effects.mean;
     r.orders = o;
     r.parameters = effects.parameters;
+    r.arma_score = fit.landing_score;
+    r.arma_covariance = fit.landing_covariance;
     r.outlier_names = effects.names;
     r.variables = effects.variables;
     r.calendar = effects.calendar;
@@ -568,11 +633,14 @@ TramoFitFinalRecord project_fitted_record(const FittedOutlierEffects& effects,
     r.ssq = r.ls_ssq = fit.cl_ssq;
     r.log_determinant = fit.cl_log_determinant;
     r.unscaled_covariance = fit.cl_unscaled_covariance;
-    r.free_arma_parameters = static_cast<int>(r.parameters.size());
+    r.free_arma_parameters = static_cast<int>(r.parameters.size()) - effects.fixed_count;
     r.scaling_factor = true;
-    const auto level = differenced_response(observations, log, frequency, 0, 0);
+    auto level = differenced_response(observations, log && !transformed, frequency, 0, 0);
+    require(missing.size() == fit.missing_corrections.size(), "invalid missing corrections");
+    r.nmissing = static_cast<int>(missing.size());
+    for (std::size_t j = 0; j < missing.size(); ++j) level[missing[j]] -= fit.missing_corrections[j];
     r.differenced_response = differenced_response(level, false, frequency, o.d, o.bd);
-    require(static_cast<int>(r.differenced_response.size()) == r.dim &&
+    require(static_cast<int>(r.differenced_response.size()) == r.dim + r.nmissing &&
             r.nx == static_cast<int>(r.variables.size() + r.calendar.coefficients.size()) + r.mean, "invalid fitted model dimensions");
 
     // RegArimaUtility.fullResiduals subtracts each fitted regressor on the
@@ -600,7 +668,9 @@ TramoFitFinalRecord project_fitted_record(const FittedOutlierEffects& effects,
     r.ls_ll = fit.cl_log_likelihood;
     if (log) {
         double sum = 0.0;
-        for (std::size_t i = level.size() - r.dim; i < level.size(); ++i) sum += level[i];
+        for (std::size_t i = level.size() - r.dim - r.nmissing; i < level.size(); ++i)
+            if (!std::binary_search(missing.begin(), missing.end(), static_cast<int>(i)))
+                sum += original ? detail::fdlibm_log((*original)[i]) : level[i];
         r.ls_tadj = -sum;
     }
     r.ls_all = r.ls_ll + r.ls_tadj;
@@ -675,6 +745,9 @@ void assemble_fitted_result(TramoFitResult& result, const TramoFitFinalRecord& f
     result.mean = fin.mean;
     result.orders = fin.orders;
     result.parameters = fin.parameters;
+    result.arma_score = fin.arma_score;
+    result.arma_covariance = fin.arma_covariance;
+    result.fixed_arma_parameters = fin.parameters.size() - static_cast<std::size_t>(fin.free_arma_parameters);
     result.variables = fin.variables;
     result.calendar = fin.calendar;
     for (auto& variable : result.variables)
@@ -741,12 +814,101 @@ const char* module_name(TramoKernelSeamKind kind) {
     }
 }
 
+void apply_fit_control(const TramoFitControl& control, tramo_build_request& build, TramoFitSpec& spec) {
+    const int n = static_cast<int>(build.values.size());
+    const int period = build.annual_frequency;
+    if (control.orders) {
+        const auto& o = *control.orders;
+        for (int order : {o.p, o.d, o.q, o.bp, o.bd, o.bq})
+            require(order >= 0 && order < n, "invalid fixed ARIMA order");
+        require(n - o.d - 1LL * period * o.bd > o.p + 1LL * o.q + o.bp + o.bq +
+                control.mean.value_or(false) + static_cast<long long>(control.outliers.size()),
+                "fixed model has insufficient observations");
+        build.using_auto_model = false;
+        build.arima.d = o.d;
+        build.arima.bd = o.bd;
+        build.arima.phi.resize(o.p);
+        build.arima.theta.resize(o.q);
+        build.arima.bphi.resize(o.bp);
+        build.arima.btheta.resize(o.bq);
+    }
+    if (control.mean || control.orders) {
+        // The JD+ order setter clears the regression mean unless requested.
+        build.mean = {};
+        build.mean.used = build.mean.trend_constant = control.mean.value_or(false);
+    }
+    if (control.transform) build.transform_function = *control.transform;
+    if (!control.initial_parameters.empty())
+        require(control.initial_parameters.size() == control.fixed_parameters.size() &&
+                std::all_of(control.initial_parameters.begin(), control.initial_parameters.end(),
+                            [](double v) { return std::isfinite(v); }),
+                "invalid starting ARIMA coefficients");
+    if (!control.fixed_parameters.empty()) {
+        require(!build.using_auto_model, "fixed ARIMA coefficients require fixed orders");
+        const auto& a = build.arima;
+        require(control.fixed_parameters.size() == a.phi.size() + a.bphi.size() + a.theta.size() + a.btheta.size(),
+                "ARIMA coefficient count does not match orders");
+        spec.fixed_parameters = control.fixed_parameters;
+    }
+    spec.precision = control.precision;
+    spec.final_unit_root_threshold = control.unit_root_limit;
+    spec.fct = control.fct;
+    spec.outliers_ml = control.outliers_ml;
+    spec.accept_airline = control.accept_airline;
+    spec.pcr = control.pcr;
+    spec.tsig = control.tsig;
+    spec.reduce_va = control.reduce_va;
+    spec.cancel = control.cancel;
+    spec.ub1 = control.ub1;
+    spec.ub2 = control.ub2;
+    require(std::isfinite(control.critical_value) && control.critical_value >= 0, "invalid critical value");
+    spec.critical_value = control.critical_value;
+    require(control.tcrate > 0 && control.tcrate < 1, "TC decay must be in (0, 1)");
+    spec.delta_tc = control.tcrate;
+    spec.detection_begin = control.detection_begin;
+    spec.detection_end = control.detection_end == -1 ? n : control.detection_end;
+    require(spec.detection_begin >= 0 && spec.detection_begin <= spec.detection_end && spec.detection_end <= n,
+            "outlier detection span is outside the series");
+    if (control.outlier_types) {
+        spec.ao = spec.ls = spec.tc = spec.so = false;
+        for (const auto type : *control.outlier_types) {
+            if (type == TramoOutlierKind::Ao) spec.ao = true;
+            else if (type == TramoOutlierKind::Ls) spec.ls = true;
+            else if (type == TramoOutlierKind::Tc) spec.tc = true;
+            else if (type == TramoOutlierKind::So) spec.so = true;
+            else require(false, "unknown outlier type");
+        }
+    }
+    for (const auto& [pos, kind] : control.outliers) {
+        require(pos >= 0 && pos < n, "prespecified outlier outside the series");
+        require(kind == TramoOutlierKind::Ao || kind == TramoOutlierKind::Ls ||
+                kind == TramoOutlierKind::Tc || kind == TramoOutlierKind::So,
+                "unknown prespecified outlier type");
+        for (const auto& v : spec.manual_outliers)
+            require(v.position != pos || v.type != kind, "duplicate prespecified outlier");
+        const auto type = static_cast<OutlierType>(kind);
+        const auto name = monthly_outlier_name(type, (pos + build.start_month - 1) * (12 / period), build.start_year, 1);
+        std::vector<double> column(n);
+        fill_outlier_column(type, pos, period, spec.delta_tc, column);
+        spec.manual_outliers.push_back({name, kind, pos, 0, std::move(column), spec.delta_tc});
+    }
+    std::stable_sort(spec.manual_outliers.begin(), spec.manual_outliers.end(),
+                     [](const auto& a, const auto& b) { return a.position < b.position; });
+}
+
 TramoFitSpec prepare_stock_template(const std::vector<double>& series, int start_year, int start_month,
-                                      const char* name, TramoFitResult& result, int period = 12) {
+                                      const char* name, TramoFitResult& result, int period = 12,
+                                      const TramoFitControl* control = nullptr,
+                                      const std::vector<int>& interpolated = {}) {
     const auto& preset = *tramo_template(name);
-    require(series.size() >= 24 && series.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()) &&
-            std::all_of(series.begin(), series.end(), [](double v) { return std::isfinite(v); }),
-            std::string(name) + " requires at least 24 complete monthly or quarterly observations");
+    // With quarterly airline differencing, 22 observations leave 17
+    // residuals for the 16-lag independence test.
+    const std::size_t minimum = period == 4 ? 22 : 24;
+    require(series.size() >= minimum && series.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()) &&
+            ((control && control->allow_endpoint_gaps) || (std::isfinite(series.front()) && std::isfinite(series.back()))) &&
+            std::none_of(series.begin(), series.end(), [](double v) { return std::isinf(v); }),
+            std::string(name) + " requires at least " + std::to_string(minimum) +
+            (period == 4 ? " quarterly" : " monthly") + " observations and finite endpoints");
     tramo_build_request build;
     build.annual_frequency = period;
     build.values = series;
@@ -757,26 +919,114 @@ TramoFitSpec prepare_stock_template(const std::vector<double>& series, int start
     build.mean = preset.mean;
     build.transform_function = preset.transform_function;
     build.using_auto_model = preset.using_auto_model;
-    result.builder = build_tramo_model(build);
-
     TramoFitSpec spec;
-    spec.using_auto_model = preset.using_auto_model;
-    spec.mean_is_test = preset.mean.test;
     spec.ao = preset.outliers_ao;
     spec.ls = preset.outliers_ls;
     spec.tc = preset.outliers_tc;
     spec.so = preset.outliers_so;
     spec.annual_frequency = period;
-    spec.delta_tc = transitory_change_rate(period, preset.delta_tc);
+    // TRAMO passes the raw decay to TransitoryChangeFactory even on quarterly data.
+    spec.delta_tc = preset.delta_tc;
+    if (control) apply_fit_control(*control, build, spec);
+    result.builder = build_tramo_model(build);
+    if (!interpolated.empty()) result.builder.missing = interpolated;
+    spec.missing = result.builder.missing;
+    spec.using_auto_model = build.using_auto_model;
+    spec.transform_function = build.transform_function;
+    spec.mean_is_test = build.mean.test;
+    spec.outliers_used = (spec.ao || spec.ls || spec.tc || spec.so) && spec.detection_begin != spec.detection_end;
+    const bool seasonal = build.using_auto_model || build.arima.bd || !build.arima.bphi.empty() || !build.arima.btheta.empty();
+    if (build.transform_function != tramo_transform_function::automatic) {
+        auto& transform = result.transformation;
+        transform.log_transform = build.transform_function == tramo_transform_function::log;
+        transform.seasonal = seasonal;
+        if (build.using_auto_model) {
+            transform.seasonality = tramo_seasonality(differenced_response(result.builder.interpolated, transform.log_transform, period, 0, 0), period);
+            transform.seasonal = transform.seasonality.to_int >= 2;
+        }
+        return spec;
+    }
     TramoTransformDecisionRequest transform{};
-    transform.values = series;
+    transform.values = result.builder.interpolated;
     transform.period = period;
     transform.mean = result.builder.mean;
-    transform.detect_seasonality = preset.using_auto_model;
-    transform.log_preference = detail::fdlibm_log(0.95);
+    transform.detect_seasonality = build.using_auto_model;
+    transform.spec_seasonality = seasonal;
+    transform.log_preference = detail::fdlibm_log(spec.fct == 0 ? 0.95 : spec.fct);
     transform.precision = spec.intermediate_precision;
+    if (control && control->calendar) {
+        auto terms = control->calendar->terms;
+        if (terms.test_days || control->calendar->automatic) {
+            terms.remove_trading_days();
+            terms.leap_year = false;
+        }
+        if (terms.test_easter) terms.easter = false;
+        const calendar_domain domain{start_year, (start_month - 1) * (12 / period) + 1,
+                                     period, static_cast<int>(series.size())};
+        transform.regressors = tramo_stock_calendar_columns(terms, domain);
+    }
+    for (const auto& var : spec.manual_outliers) transform.regressors.push_back(var.column);
+    if (control && control->transform_outliers) {
+        // The preliminary AO/LS scan only changes the log/level comparison.
+        // Its variables are discarded before ordinary outlier detection.
+        auto robust = spec;
+        robust.outliers_used = robust.ao = robust.ls = true;
+        robust.tc = robust.so = robust.outliers_ml = false;
+        robust.intermediate_precision = 1e-3;
+        robust.detection_begin = 0;
+        robust.detection_end = -1;
+        robust.manual_outliers.clear(); // already present in transform.regressors
+        const auto orders = control->orders.value_or(TramoOrders{0, 1, 1, 0, seasonal, seasonal});
+        const auto scan = run_scan(robust, result.builder, false, orders, result.builder.mean, 5.0, transform.regressors);
+        if (scan) for (const auto& item : scan->variables) {
+            auto& column = transform.regressors.emplace_back(series.size());
+            fill_outlier_column(item.type, item.position, period, spec.delta_tc, column);
+        }
+    }
     result.transformation = decide_tramo_transform(transform);
     return spec;
+}
+
+// ModelVerifier decides whether the optional ModelBenchmarking controller
+// needs to fit the simpler airline model. It uses concentrated residuals.
+bool verified_for_benchmark(const FittedOutlierEffects& fit, int period, int observations) {
+    const auto& e = fit.fit.cl_residuals;
+    const double n = static_cast<double>(e.size());
+    if (fit.automatic_count() > 0.03 * observations || n <= 7) return false;
+    const auto normal = tramo_residual_normality(e);
+    if (!normal || normal->value > 6) return false;
+    const auto lb = tramo_residual_ljung_box(e, static_cast<int>(fit.parameters.size()) - fit.fixed_count,
+                                             period == 12 ? 24 : 4 * period);
+    if (lb.p < 0.05) return false;
+    double sum = 0, squares = 0;
+    for (double value : e) {
+        sum += value;
+        squares += value * value;
+    }
+    const double mean = sum / n;
+    double second = 0, third = 0, above = 0, runs = 1;
+    bool previous = e.front() >= mean;
+    for (double value : e) {
+        const double centered = value - mean;
+        second += centered * centered;
+        third += centered * centered * centered;
+        const bool current = value >= mean;
+        above += current;
+        runs += current != previous;
+        previous = current;
+    }
+    const double variance = second / n;
+    if (third / n > 2.576 * variance * std::sqrt(variance)) return false;
+    const double pairs = 2 * above * (n - above);
+    const double run_variance = std::max(1e-9, pairs * (pairs - n) / (n * n * (n - 1)));
+    if ((runs - 1 - pairs / n) / std::sqrt(run_variance) > 2.576) return false;
+    const double t = mean / std::sqrt(squares / n / n);
+    const auto p = detail::special_inc_beta(n / 2, 0.5, n / (n + t * t));
+    if (p && *p < 0.01) return false;
+    const auto panel = tramo_model_statistics(model_statistics_input(fit, period, observations));
+    if (panel.seasonal_ljung_box > 6) return false;
+    const auto tests = tramo_monthly_seasonal_tests(e, TramoSeasonalTestInput::residuals, period);
+    return battery_ladder_score(tests, period) <= 1;
 }
 
 BatteryState controller_state(const FittedOutlierEffects& model, const std::vector<double>& y,
@@ -787,8 +1037,8 @@ BatteryState controller_state(const FittedOutlierEffects& model, const std::vect
     state.bp = o.bp; state.bd = o.bd; state.bq = o.bq;
     state.mean = model.mean;
     const auto& calendar = model.calendar.selection;
-    state.has_calendar = !model.calendar_columns.empty();
-    state.nvar = static_cast<int>(model.names.size()) + calendar.leap_year + calendar.easter +
+    state.has_calendar = model.calendar_columns.size() != calendar.regressor_count();
+    state.nvar = static_cast<int>(model.names.size() + calendar.regressor_count()) + calendar.leap_year + calendar.easter +
                  (calendar.trading_days != TramoTradingDays::None);
     state.phi.assign(model.parameters.begin(), model.parameters.begin() + o.p);
     if (o.bp) state.bphi1 = model.parameters.at(o.p);
@@ -902,6 +1152,8 @@ TramoFitResult estimate_tramo_tr1(const std::vector<double>& series, int start_y
 }
 
 TramoFitResult estimate_tramo_tr1_at_frequency(const std::vector<double>& series, int start_year, int start_period, int period) {
+    if (std::any_of(series.begin(), series.end(), [](double x) { return std::isnan(x); }))
+        return estimate_tramo_controlled(series, start_year, start_period, "TR1", period, {});
     TramoFitResult result;
     const auto spec = prepare_stock_template(series, start_year, start_period, "TR1", result, period);
     const bool log = result.transformation.log_transform;
@@ -923,32 +1175,124 @@ TramoFitResult estimate_tramo_tr1_at_frequency(const std::vector<double>& series
 }
 
 namespace {
-TramoFitResult fit_automatic_template(const std::vector<double>& series, int start_year, int start_month, const std::string& name, int period = 12) {
-    const bool full = name == "TRfull";
+TramoFitResult fit_automatic_template(const std::vector<double>& observed, int start_year, int start_month,
+        const std::string& name, int period = 12, const TramoFitControl* control = nullptr,
+        const std::vector<std::vector<double>>& fixed_calendar = {}, const std::vector<int>& gaps = {}) {
+    auto calendar = control && control->calendar ? *control->calendar : tramo_template_calendar(name);
+    const bool full = calendar.automatic;
     TramoFitResult result;
-    const auto spec = prepare_stock_template(series, start_year, start_month, name.c_str(), result, period);
+    const auto spec = prepare_stock_template(observed, start_year, start_month, name.c_str(), result, period, control, gaps);
+    const auto interpolated = spec.missing.empty() ? std::vector<double>{} : result.builder.interpolated;
+    const auto& series = spec.missing.empty() ? observed : interpolated;
+    calendar.fixed_parameters = spec.fixed_parameters;
     const auto& built = result.builder;
     const auto& transform = result.transformation;
+    const bool external = control && !control->fixed_effect.empty();
+    const bool fixed = external || !fixed_calendar.empty();
+    if (external)
+        require(control->fixed_effect.size() == series.size() &&
+                std::all_of(control->fixed_effect.begin(), control->fixed_effect.end(),
+                            [](double v) { return std::isfinite(v); }),
+                "expected one finite fixed effect per observation");
+    // All selection stages must see log(y) - effect directly. Logging a
+    // pre-adjusted series introduces rounding before the optimizer runs.
+    const bool take_log = transform.log_transform && !fixed;
     const int month = (start_month - 1) * (12 / period) + 1;
     const calendar_domain domain{start_year, month, period, built.estimation_length};
-    const auto y = differenced_response(series, transform.log_transform, period, 0, 0);
+    if (!transform.log_transform) {
+        calendar.terms.preadjustment = tramo_lop::none;
+        calendar.auto_adjust = false;
+    }
+    // Explicit period adjustment precedes the regression tests. Automatic
+    // adjustment is decided by those tests and takes effect afterwards.
+    const auto adjust = [&](tramo_lop type) {
+        result.builder.preadjustment = type;
+        const auto factors = tramo_period_factors(type, domain);
+        if (fixed) result.builder.interpolated = series;
+        for (std::size_t i = 0; i < factors.size(); ++i)
+            result.builder.interpolated[i] = series[i] * factors[i];
+        auto response = differenced_response(built.interpolated, transform.log_transform, period, 0, 0);
+        // JD+ subtracts each fixed coefficient separately. Summing them
+        // first changes the initial residuals enough to affect model choice.
+        for (const auto& effect : fixed_calendar)
+            for (std::size_t i = 0; i < response.size(); ++i) response[i] -= effect[i];
+        if (external)
+            for (std::size_t i = 0; i < response.size(); ++i) response[i] -= control->fixed_effect[i];
+        if (fixed) result.builder.interpolated = response;
+        return response;
+    };
+    auto y = adjust(calendar.terms.preadjustment);
+    const TramoOrders orders = control && control->orders ? *control->orders :
+        TramoOrders{0, 1, 1, 0, transform.seasonal, transform.seasonal};
     EstimationEntry initial;
-    if (full) initial = first_full_entry(series, start_year, start_month, result);
-    else if (name == "TR2" || name == "TR4" || name == "TR5") {
-        const bool seasonal = !spec.using_auto_model || transform.seasonal;
-        const auto td = name == "TR5" ? TramoTradingDays::TradingDays : TramoTradingDays::WorkingDays;
-        const auto selected = tramo_test_initial_calendar(y, start_year, month, td, seasonal,
-            tramo_ami_check_mu(spec.using_auto_model, spec.mean_is_test), built.mean, period);
-        initial = {{0, 1, 1, 0, seasonal, seasonal}, selected.mean, {}, selected.selection,
+    if (full || calendar.terms.easter || calendar.terms.trading_days != TramoTradingDays::None ||
+        calendar.terms.leap_year || calendar.terms.regressors) {
+        std::vector<std::vector<double>> manual;
+        for (const auto& var : spec.manual_outliers) manual.push_back(var.column);
+        const bool test_mean = tramo_ami_check_mu(spec.using_auto_model, spec.mean_is_test);
+        const auto selected = tramo_test_initial_calendar(y, start_year, month, calendar, orders, test_mean,
+                                                          built.mean, period, manual, spec.missing);
+        initial = {orders, selected.mean, {}, selected.selection,
             tramo_stock_calendar_columns(selected.selection, domain)};
     } else {
-        const TramoOrders orders{0, 1, 1, 0, transform.seasonal ? 1 : 0, transform.seasonal ? 1 : 0};
-        initial = {orders, initial_mean_test(spec, y, orders, built.mean).mean, {}};
+        initial = {orders, initial_mean_test(spec, y, orders, built.mean).mean, {}, calendar.terms};
     }
-    auto reference = fit_reference(spec, built, transform.log_transform, y, std::move(initial));
+    if (initial.calendar.preadjustment != built.preadjustment) y = adjust(initial.calendar.preadjustment);
+    const auto finish = [&](const FittedOutlierEffects& fit) {
+        const bool adjusted = built.preadjustment != tramo_lop::none;
+        const auto record = project_fitted_record(fit, built.interpolated, transform.log_transform,
+            period, adjusted || fixed ? &series : nullptr, fixed, spec.missing);
+        if (adjusted || fixed) result.builder.interpolated = series;
+        if (external) {
+            for (std::size_t i = 0; i < series.size(); ++i) {
+                const double effect = control->fixed_effect[i];
+                result.builder.interpolated[i] = transform.log_transform ?
+                    series[i] / detail::fdlibm_exp(effect) : series[i] - effect;
+            }
+        }
+        for (std::size_t j = 0; j < spec.missing.size(); ++j) {
+            auto& value = result.builder.interpolated[spec.missing[j]];
+            const auto correction = fit.fit.missing_corrections[j];
+            value = transform.log_transform ? detail::fdlibm_exp(detail::fdlibm_log(value) - correction) :
+                value - correction;
+        }
+        result.prediction_covariance = fit.fit.prediction_covariance;
+        assemble_fitted_result(result, record, spec.delta_tc);
+    };
+    // With fixed coefficients, ModelDescription.estimate optimizes from
+    // the supplied SARIMA model. Automatic transformation resets its free terms.
+    const bool automatic_transform = spec.transform_function == tramo_transform_function::automatic;
+    if (control && !control->initial_parameters.empty() && !automatic_transform) {
+        const auto& seed = control->initial_parameters;
+        // The solver takes parameters in [phi, bphi, theta, btheta] order.
+        initial.initial_parameters = seed;
+        auto& start = initial.initial_parameters;
+        std::rotate(start.begin() + orders.p, start.begin() + orders.p + orders.q,
+                    start.begin() + orders.p + orders.q + orders.bp);
+    }
+    const auto initial_columns = initial.calendar_columns.size();
+    const auto initial_mean = initial.mean;
+    auto reference = fit_reference(spec, built, take_log, y, std::move(initial));
     require(reference.has_value(), name + " initial reference estimation unavailable");
     if (!spec.using_auto_model) {
-        assemble_fitted_result(result, project_fitted_record(*reference, series, transform.log_transform, period), spec.delta_tc);
+        // AMI repeats detection after the first regression tests. On a
+        // fixed-order fit it sees a new design only when a term was removed.
+        const bool warm = reference->fixed_count && reference->automatic_count() == 0 &&
+            static_cast<std::size_t>(reference->fixed_count) < reference->parameters.size();
+        if (spec.outliers_used && (warm || initial_columns != reference->calendar_columns.size() ||
+                                   initial_mean != reference->mean)) {
+            EstimationEntry second{reference->orders, reference->mean, {}, reference->calendar.selection,
+                                   reference->calendar_columns};
+            const auto cv = initial_automatic_round(spec, built.estimation_length).cv;
+            auto scan = run_scan(spec, built, take_log, second.orders, second.mean,
+                                 cv, second.calendar_columns);
+            require(scan.has_value(), "unsupported fixed-order outlier design");
+            second.variables = std::move(scan->variables);
+            if (warm && second.variables.empty()) second.initial_parameters = reference->parameters;
+            reference = fit_estimation(spec, y, second, 1);
+            require(reference->fit.returned && reference->fit.cl_state, "fixed-order refit failed");
+        }
+        finish(*reference);
         result.initial_regression_checked = true;
         result.final_model_computed = true;
         return result;
@@ -956,7 +1300,7 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
     auto round = initial_automatic_round(spec, built.estimation_length);
     auto fit = *reference;
     while (true) {
-        auto candidate = fit_automatic_candidate(spec, built, transform.log_transform, transform.seasonal, fit, round);
+        auto candidate = fit_automatic_candidate(spec, built, take_log, transform.seasonal, fit, round);
         require(candidate.has_value(), name + " automatic candidate unavailable");
         if (round.pass > 3) {
             fit = std::move(candidate->effects);
@@ -969,36 +1313,70 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
         if (gate.accepted) break;
         if (gate.last_solution) {
             fit.orders = gate.orders_after;
-            fit.variables.clear();
-            fit.names.clear();
+            fit.variables.resize(fit.manual_count);
+            fit.names.resize(fit.manual_count);
             fit.corrected_response.clear();
         }
     }
     const auto estimate_controller_model = [&](const TramoOrders& orders, bool mean,
             const TramoStockCalendar& calendar) -> std::optional<FittedOutlierEffects> {
         auto columns = tramo_stock_calendar_columns(calendar, domain);
-        auto scan = run_scan(spec, built, transform.log_transform, orders, mean, round.cv, columns);
+        auto scan = run_scan(spec, built, take_log, orders, mean, round.cv, columns);
         require(scan.has_value(), "controller candidate requires an unsupported outlier design");
         EstimationEntry next{orders, mean, std::move(scan->variables), calendar, std::move(columns)};
         auto options = spec;
         options.using_auto_model = false;
-        auto fitted = fit_estimation(options, y, next, 1);
+        auto fitted = fit_estimation(options, y, next, 1, true);
         if (!fitted.fit.returned || fitted.fit.cl_state == 0) return std::nullopt;
         return fitted;
+    };
+    const auto state_for = [&](const FittedOutlierEffects& model) {
+        auto state = controller_state(model, y, start_year, start_month, period);
+        // Fixed calendar variables still count as calendar terms in the
+        // seasonal under-differencing test, even without fitted columns.
+        if (!fixed_calendar.empty()) {
+            state.has_calendar = true;
+            ++state.nvar;
+        }
+        return state;
     };
     std::vector<std::optional<FittedOutlierEffects>> trials;
     const auto estimate = [&](const TramoOrders& orders, bool mean) -> std::optional<BatteryState> {
         trials.push_back(estimate_controller_model(orders, mean, fit.calendar.selection));
         if (!trials.back()) return std::nullopt;
-        return controller_state(*trials.back(), y, start_year, start_month, period);
+        return state_for(*trials.back());
     };
+    // TramoKernel benchmarks the incumbent between the two rounds of
+    // under-differencing tests. A later test can repair the model that
+    // failed verification, so benchmarking the final fit is too late.
+    TramoControllerBenchmark benchmark;
+    if (control && control->ami_compare) {
+        benchmark = [&](int selected, bool seasonal) -> std::optional<BatteryState> {
+            const auto& current = selected < 0 ? fit : trials.at(selected).value();
+            const TramoOrders airline{0, 1, 1, 0, seasonal, seasonal};
+            if (orders_equal(current.orders, airline) ||
+                verified_for_benchmark(current, period, built.estimation_length)) return std::nullopt;
+            auto candidate = estimate_controller_model(airline, !seasonal || current.mean, current.calendar.selection);
+            if (candidate && candidate->mean) {
+                const auto t = tramo_test_tstats(fitted_test_statistics(*candidate), true);
+                if (!(std::abs(t.front()) >= 1.96))
+                    candidate = estimate_controller_model(airline, false, current.calendar.selection);
+            }
+            if (!candidate) return std::nullopt;
+            const auto incumbent = tramo_model_comparison_panel(model_statistics_input(current, period, built.estimation_length));
+            const auto trial = tramo_model_comparison_panel(model_statistics_input(*candidate, period, built.estimation_length));
+            if (!incumbent || !trial || !tramo_candidate_preferred(*incumbent, *trial)) return std::nullopt;
+            trials.push_back(std::move(candidate));
+            return state_for(*trials.back());
+        };
+    }
     bool seasonal = transform.seasonal;
     int score = transform.seasonality.to_int;
     for (bool restart : {false, true}) {
         if (restart) {
             round.pass = 1;
             round.identify = true;
-            auto reconsidered = fit_automatic_candidate(spec, built, transform.log_transform, seasonal, fit, round);
+            auto reconsidered = fit_automatic_candidate(spec, built, take_log, seasonal, fit, round);
             require(reconsidered.has_value(), "TR3 seasonality restart estimation failed");
             fit = std::move(reconsidered->effects);
         }
@@ -1012,14 +1390,16 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
         if (regression.estimation_cleared) {
             EstimationEntry next{fit.orders, regression.mean, {}, fit.calendar.selection, fit.calendar_columns};
             apply_calendar_decision(next, regression, domain);
-            for (const auto& var : fit.variables)
+            for (std::size_t i = fit.manual_count; i < fit.variables.size(); ++i) {
+                const auto& var = fit.variables[i];
                 next.variables.push_back({static_cast<OutlierType>(var.type), var.position, var.name});
+            }
             fit = fit_estimation(spec, y, next, 4);
             require(fit.fit.returned && fit.fit.cl_state != 0, "TR3 fourth-pass estimation failed");
         }
-        const auto entry = controller_state(fit, y, start_year, start_month, period);
+        const auto entry = state_for(fit);
         trials.clear();
-        const auto controllers = tramo_monthly_controllers(entry, seasonal, score, estimate, restart, period);
+        const auto controllers = tramo_monthly_controllers(entry, seasonal, score, estimate, restart, period, benchmark);
         if (controllers.selected_candidate >= 0) fit = std::move(trials.at(controllers.selected_candidate).value());
         if (!controllers.restart) break;
         seasonal = controllers.seasonal;
@@ -1045,8 +1425,7 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
             }
         }
     }
-    const auto record = project_fitted_record(fit, series, transform.log_transform, period);
-    assemble_fitted_result(result, record, spec.delta_tc);
+    finish(fit);
     result.initial_regression_checked = true;
     result.reference_model_computed = true;
     result.first_candidate_computed = true;
@@ -1054,7 +1433,173 @@ TramoFitResult fit_automatic_template(const std::vector<double>& series, int sta
     return result;
 }
 
+// A fixed calendar coefficient is subtracted before estimating the model.
+// Keep free contrasts in their original order so that their covariance
+// and the subsequent outlier tests use the same design as the full fit.
+TramoFitResult fit_with_fixed_calendar(const std::vector<double>& series, int year, int first,
+        const std::string& name, int period, const TramoFitControl& control, const std::vector<int>& gaps = {}) {
+    auto options = control;
+    options.fixed_td.clear();
+    options.fixed_lp.reset();
+    options.fixed_easter.reset();
+    if (!options.calendar) options.calendar = tramo_template_calendar(name);
+    auto& cal = *options.calendar;
+    auto& terms = cal.terms;
+    const auto original = terms;
+    const bool retain_td = !cal.automatic && !terms.test_days;
+    const std::size_t dim = tramo_trading_days_dimension(terms.trading_days);
+    const bool td = retain_td && dim && !control.fixed_td.empty();
+    const bool lp = retain_td && terms.leap_year && control.fixed_lp.has_value();
+    const bool easter = terms.easter && control.fixed_easter.has_value();
+    require(!easter || !terms.test_easter, "fixed Easter coefficients cannot be tested");
+    if (!td && !lp && !easter)
+        return fit_automatic_template(series, year, first, name, period, &options, {}, gaps);
+    const calendar_domain domain{year, (first - 1) * (12 / period) + 1, period, static_cast<int>(series.size())};
+    const auto columns = tramo_stock_calendar_columns(terms, domain);
+    const std::size_t users = terms.regressor_count();
+    std::vector<std::vector<double>> effects;
+    const auto add = [&](std::size_t j, double value) {
+        require(std::isfinite(value), "non-finite fixed calendar coefficient");
+        auto& effect = effects.emplace_back(columns.at(j));
+        for (auto& x : effect) x *= value;
+    };
+    const auto coefficient = [&](std::size_t j) {
+        return control.fixed_td.size() == 1 ? control.fixed_td.front() : control.fixed_td.at(j);
+    };
+    if (td) {
+        require(control.fixed_td.size() == dim || control.fixed_td.size() == 1,
+                "expected one trading-day coefficient per contrast");
+        auto free = std::make_shared<TramoRegressors>();
+        free->first_period = 1LL * year * period + first - 1;
+        free->columns.assign(columns.begin(), columns.begin() + users);
+        if (terms.regressors) free->unallocated = terms.regressors->unallocated;
+        for (std::size_t j = 0; j < dim; ++j) {
+            const auto value = coefficient(j);
+            if (std::isnan(value)) free->columns.push_back(columns[users + j]);
+            else add(users + j, value);
+        }
+        free->unallocated.resize(free->columns.size(), false);
+        if (!free->columns.empty()) terms.regressors = std::move(free);
+        terms.trading_days = TramoTradingDays::None;
+    }
+    if (lp) {
+        add(users + dim, *control.fixed_lp);
+        terms.leap_year = false;
+    }
+    if (easter) {
+        add(columns.size() - 1, *control.fixed_easter);
+        terms.easter = false;
+    }
+    auto result = fit_automatic_template(series, year, first, name, period, &options, effects, gaps);
+    // Restore the calendar for the full-domain SEATS and prediction stages.
+    // Regression coefficients and covariance describe only the free terms.
+    auto& fitted = result.calendar;
+    auto& selection = fitted.selection;
+    if (td) {
+        selection.trading_days = original.trading_days;
+        selection.regressors = original.regressors;
+    }
+    if (lp) selection.leap_year = true;
+    if (easter) selection.easter = true;
+    const auto estimated = std::move(fitted.coefficients);
+    fitted.coefficients.clear();
+    std::size_t pos = 0;
+    const auto append = [&](std::optional<double> value) {
+        fitted.fixed.push_back(value.has_value());
+        fitted.coefficients.push_back(value ? *value : estimated.at(pos++));
+    };
+    for (std::size_t i = 0; i < selection.regressor_count(); ++i) append({});
+    const auto count = tramo_trading_days_dimension(selection.trading_days);
+    for (int j = 0; j < count; ++j) {
+        if (td && !std::isnan(coefficient(j))) append(coefficient(j));
+        else append({});
+    }
+    if (selection.leap_year) append(lp ? control.fixed_lp : std::nullopt);
+    if (selection.easter) append(easter ? control.fixed_easter : std::nullopt);
+    require(pos == estimated.size(), "inconsistent fitted calendar design");
+    return result;
+}
+
 } // namespace
+
+TramoFitResult estimate_tramo_controlled(const std::vector<double>& series, int start_year,
+        int start_period, const std::string& name, int period, const TramoFitControl& control) {
+    const auto* preset = tramo_template(name);
+    require(preset != nullptr, "unknown TRAMO template");
+    require(period == 4 || period == 12, "invalid TRAMO frequency");
+    require(start_year >= 1 && start_year <= 9999 && start_period >= 1 && start_period <= period,
+            "invalid TRAMO start date");
+    require(series.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max() - period),
+            "TRAMO domain exceeds the index range");
+    const int n = static_cast<int>(series.size());
+    const int begin = control.estimation_begin;
+    const int end = control.estimation_end == -1 ? n : control.estimation_end;
+    if (begin == 0 && end == n) {
+        if (!control.fixed_td.empty() || control.fixed_lp || control.fixed_easter)
+            return fit_with_fixed_calendar(series, start_year, start_period, preset->name, period, control);
+        return fit_automatic_template(series, start_year, start_period, preset->name, period, &control);
+    }
+    require(begin >= 0 && end <= n && begin < end, "estimation span is outside the series");
+    // Only the likelihood, residuals and model-selection passes are confined
+    // to the estimation span. Regressor matrices already use absolute dates.
+    auto options = control;
+    options.estimation_begin = 0;
+    options.estimation_end = -1;
+    const int stop = control.detection_end == -1 ? n : control.detection_end;
+    require(control.detection_begin >= 0 && control.detection_begin <= stop && stop <= n,
+            "outlier detection span is outside the series");
+    options.detection_begin = std::clamp(control.detection_begin, begin, end) - begin;
+    options.detection_end = std::clamp(stop, begin, end) - begin;
+    options.outliers.clear();
+    for (const auto& [pos, kind] : control.outliers) {
+        require(pos >= 0 && pos < n, "prespecified outlier outside the series");
+        if (pos >= begin && pos < end) options.outliers.emplace_back(pos - begin, kind);
+    }
+    if (!control.fixed_effect.empty()) {
+        require(control.fixed_effect.size() == series.size(), "expected one fixed effect per observation");
+        options.fixed_effect.assign(control.fixed_effect.begin() + begin, control.fixed_effect.begin() + end);
+    }
+    const int first = start_period - 1 + begin;
+    // JD3 interpolates the original series before clipping the estimation
+    // sample. This matters when its first or last observation is missing.
+    std::vector<double> sample(series.begin() + begin, series.begin() + end);
+    std::vector<int> gaps;
+    if (std::any_of(series.begin(), series.end(), [](double v) { return !std::isfinite(v); })) {
+        auto initialized = series;
+        for (int index : detail::initialize_missing(initialized, control.allow_endpoint_gaps)) {
+            require(index >= begin && index < end, "missing observations must lie within the TRAMO estimation span");
+            sample[index - begin] = initialized[index];
+            gaps.push_back(index - begin);
+        }
+    }
+    const auto year = start_year + first / period;
+    const auto position = first % period + 1;
+    require(year <= 9999, "invalid TRAMO start date");
+    auto fit = (!options.fixed_td.empty() || options.fixed_lp || options.fixed_easter)
+        ? fit_with_fixed_calendar(sample, year, position, preset->name, period, options, gaps)
+        : fit_automatic_template(sample, year, position, preset->name, period, &options, {}, gaps);
+    auto& build = fit.builder;
+    build.domain_year = start_year;
+    build.domain_position = start_period - 1;
+    build.domain_length = n;
+    const auto estimated = std::move(build.interpolated);
+    build.interpolated = series;
+    for (std::size_t i = 0; i < control.fixed_effect.size(); ++i) {
+        const auto effect = control.fixed_effect[i];
+        build.interpolated[i] = fit.log ? series[i] / detail::fdlibm_exp(effect) : series[i] - effect;
+    }
+    for (auto& index : build.missing) {
+        build.interpolated[index + begin] = estimated[index];
+        index += begin;
+    }
+    for (auto& variable : fit.variables) {
+        variable.position += begin;
+        variable.column.assign(n, 0.0);
+        fill_outlier_column(static_cast<OutlierType>(variable.type), variable.position, period,
+                            variable.tc_rate, variable.column);
+    }
+    return fit;
+}
 
 TramoFitResult estimate_tramo_tested_calendar(const std::vector<double>& series, int start_year, int start_month,
         const std::string& name, int period) {

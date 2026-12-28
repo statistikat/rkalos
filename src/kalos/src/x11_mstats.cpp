@@ -114,7 +114,9 @@ X11Mstats x13_mstats(const X13FitResult& fit) {
         return out;
     }
     const int nf=fit.frequency;
-    const bool mult=fit.mode_effective!=X11DecompositionMode::additive;
+    // Mstatistics tests mode != Additive. Undefined uses relative variation
+    // in the battery even though X-11 itself calculated additive components.
+    const bool mult=fit.undefined_mode || fit.mode_effective!=X11DecompositionMode::additive;
     const auto& pre=fit.preadjustment;
     const auto n=pre.a1.size();
     if(n==0||nf<2||fit.first_period<1||fit.first_period>nf||fit.backcast<0||fit.forecast<0)
@@ -181,7 +183,7 @@ X11Mstats x13_mstats(const X13FitResult& fit) {
     // filter equalling S3X5 (verified: ao reports isD9default=false with the
     // walk's isUsingDefault=true).
     const bool s3x5=msr.engaged&&msr.selected_filter==5;
-    if(!msrdef.mean_irregular_evolutions.empty())
+    if(fit.seasonal_component && !msrdef.mean_irregular_evolutions.empty())
         out.raw[5]=0.4*std::fabs(msrdef.global_msr-4.);
     const double icr=fit.selection.final.ic_ratio;
     out.raw[2]=0.5*(icr-1.);
@@ -210,7 +212,7 @@ X11Mstats x13_mstats(const X13FitResult& fit) {
     double varC=variance(stC,false,false);
     double varS=variance(Sc,mult,true);
     double varI=variance(Imod,mult,true);
-    double varP=variance(P,mult,false);
+    double varP=fit.preprocessing ? variance(P,mult,false) : 0.;
     double varTD=TD.empty()?0.:variance(TD,mult,true);
     varP/=varO;varTD/=varO;varS/=varO;varC/=varO;varI/=varO;
 
@@ -235,7 +237,7 @@ X11Mstats x13_mstats(const X13FitResult& fit) {
     const int lag=nf==12?3:1;
     {
         const double vc=amv_single(Cc,lag,mult),vi0=amv_single(Imod,lag,mult);
-        const double vs=amv_single(Sc,lag,mult),vp=amv_single(P,lag,mult);
+        const double vs=amv_single(Sc,lag,mult),vp=fit.preprocessing ? amv_single(P,lag,mult) : 0.;
         const double vt=TD.empty()?0.:amv_single(TD,lag,mult);
         const double vc2=vc*vc,vi=vi0*vi0,vs2=vs*vs,vp2=vp*vp,vt2=vt*vt;
         const double tot=vc2+vi+vs2+vp2+vt2;
@@ -272,7 +274,7 @@ X11Mstats x13_mstats(const X13FitResult& fit) {
         // qualified mirror needs three years; shorter calendars (where the
         // pinned class dereferences its null ANOVA) leave the word uncomputed.
         const auto cs=combined_si_seasonality(si_source,nf,fit.first_period,
-            fit.mode_effective==X11DecompositionMode::multiplicative);
+            fit.undefined_mode || fit.mode_effective==X11DecompositionMode::multiplicative);
         if(cs) {
             const double fs=cs->stable_f,fe=cs->moving_f;
             double a=7./fs,b=fs==0.?9.:3.*fe/fs;

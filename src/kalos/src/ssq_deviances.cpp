@@ -398,6 +398,11 @@ std::optional<std::vector<double>> acf_values(    const std::vector<double>& ar,
                 c[v - u] += w[u] * w[v];
             }
         }
+        // SymmetricFilter.convolutionOf finishes with Polynomial.ofInternal.
+        // Trim the autocovariance polynomial here, not the MA product. A
+        // small final cross-term can still affect earlier lags and alter
+        // numerical derivatives at a zero AR/MA restart.
+        trim_used(c);
         ac = std::move(c);
     } else {
         const std::size_t madeg = ma.size() - 1;
@@ -1826,18 +1831,19 @@ struct MultiDeviancesScratch {
     }
 
     std::optional<PinnedMachinePoint> solve(PinnedComputerShape shape,
-        PinnedRegressionDiagnostics* diagnostics);
+        PinnedRegressionDiagnostics* diagnostics, std::size_t missing_columns = 0);
 
     std::optional<PinnedMachinePoint> evaluate(
         const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
         int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
-        PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics);
+        PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics, std::size_t missing_columns = 0);
 };
 
 std::optional<PinnedMachinePoint> MultiDeviancesScratch::evaluate(
     const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
     int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
-    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
+    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics, std::size_t missing_columns) {
+    if (missing_columns > design.size() || missing_columns >= y.size()) return std::nullopt;
     if (diagnostics && design.empty()) {
         diagnostics->unscaled_covariance.clear();
         return scalar_deviances(y, p, bp, q, bq, period, {}, jvm, &diagnostics->qr_residuals);
@@ -1845,7 +1851,7 @@ std::optional<PinnedMachinePoint> MultiDeviancesScratch::evaluate(
     const default_fp_environment fp_guard;
     if (!prepare(y, p, bp, q, bq, period, design, jvm)) return std::nullopt;
     filter(y, design);
-    return solve(shape, diagnostics);
+    return solve(shape, diagnostics, missing_columns);
 }
 
 bool MultiDeviancesScratch::prepare(const std::vector<double>& y, std::size_t p, std::size_t bp,
@@ -1897,7 +1903,7 @@ bool MultiDeviancesScratch::prepare(const std::vector<double>& y, std::size_t p,
 }
 
 std::optional<PinnedMachinePoint> MultiDeviancesScratch::solve(
-    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
+    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics, std::size_t missing_columns) {
     PinnedMachinePoint pt;
     pt.ldet = kf.ldet;
 
@@ -1909,13 +1915,23 @@ std::optional<PinnedMachinePoint> MultiDeviancesScratch::solve(
     // shape (item 23-F F.2, the zero-parameter FinalEstimator round) fixes
     // every whitened column and takes the rank requirement: rank below the
     // column count is the pinned "Gls failed" throw.
-    const std::size_t nfixed = shape == PinnedComputerShape::Fixed ? xx.size() : 0;
+    const std::size_t nfixed = shape == PinnedComputerShape::Fixed ? xx.size() : missing_columns;
     auto sol = least_squares_n(decomp, xx, nfixed, w, kRcond,
         diagnostics ? &diagnostics->qr_residuals : nullptr);
     if (sol.singular) {
         return std::nullopt;
     }
     pt.rank = sol.rank;
+    // JD+ integrates the unknown observations using the first QR block.
+    // Its determinant enters the profile but those coordinates do not
+    // count as observations or estimated regression coefficients.
+    if (missing_columns) {
+        if (sol.rank < missing_columns) return std::nullopt;
+        double log_volume = 0.0;
+        for (std::size_t j = 0; j < missing_columns; ++j)
+            log_volume += fdlibm_log(std::abs(decomp.qr[j * (decomp.m + 1)]));
+        pt.ldet += 2.0 * log_volume;
+    }
     if (shape == PinnedComputerShape::Fixed && sol.rank < xx.size()) {
         return std::nullopt; // "Gls failed" (EcoException at the caller)
     }
@@ -1938,7 +1954,7 @@ std::optional<PinnedMachinePoint> MultiDeviancesScratch::solve(
         pt.ssq_err = sol.ssq_err;
     }
 
-    const double n = static_cast<double>(w.size());
+    const double n = static_cast<double>(w.size() - missing_columns);
     pt.factor = fdlibm_exp(pt.ldet / n);
     if (!std::isfinite(pt.factor)) {
         return std::nullopt;
@@ -1981,9 +1997,9 @@ PinnedDeviancesWorkspace::~PinnedDeviancesWorkspace() = default;
 std::optional<PinnedMachinePoint> PinnedDeviancesWorkspace::evaluate(
     const std::vector<double>& y, std::size_t p, std::size_t bp, std::size_t q, std::size_t bq,
     int period, const std::vector<std::vector<double>>& design, const std::vector<double>& jvm,
-    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics) {
+    PinnedComputerShape shape, PinnedRegressionDiagnostics* diagnostics, std::size_t missing_columns) {
     if (!storage_) storage_ = std::make_unique<Storage>();
-    return storage_->evaluate(y, p, bp, q, bq, period, design, jvm, shape, diagnostics);
+    return storage_->evaluate(y, p, bp, q, bq, period, design, jvm, shape, diagnostics, missing_columns);
 }
 
 std::array<std::optional<PinnedMachinePoint>, 2> PinnedDeviancesWorkspace::evaluate_pair(

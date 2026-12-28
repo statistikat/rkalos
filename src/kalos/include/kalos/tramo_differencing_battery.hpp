@@ -181,6 +181,9 @@ struct BatteryDecision {
 };
 
 using TramoControllerEstimator = std::function<std::optional<BatteryState>(const TramoOrders&, bool mean)>;
+// Receives the incumbent's estimation index (-1 for entry) and current
+// seasonality. A replacement becomes the next estimated candidate.
+using TramoControllerBenchmark = std::function<std::optional<BatteryState>(int, bool)>;
 
 struct TramoMonthlyControllerResult {
     BatteryDecision::Result seasonality, regular1, seasonal1, regular2, seasonal2;
@@ -195,7 +198,8 @@ struct TramoMonthlyControllerResult {
 // represents the JVM estimator's failed attempt.
 TramoMonthlyControllerResult tramo_monthly_controllers(const BatteryState& entry, bool seasonal,
                                                        int seasonality_score, const TramoControllerEstimator& estimate,
-                                                       bool has_seasonality_reference = false, int period = 12);
+                                                       bool has_seasonality_reference = false, int period = 12,
+                                                       const TramoControllerBenchmark& benchmark = {});
 
 // Replays the SeasonalityController pass, the four battery steps and the
 // second pass over the pinned inputs. The pass-1 re-estimation and every

@@ -2,6 +2,7 @@
 
 #include "kalos/tramo_seats_model_validator.hpp"
 
+#include "kalos/detail/missing_airline.hpp"
 #include <cstdint>
 
 namespace kalos {
@@ -19,15 +20,19 @@ struct tramo_tr0_residuals {
 struct tramo_tr0_result {
     tramo_seats_model_request model;
     double mean_coefficient = 0;
+    double mean_variance = 0;
     double log_likelihood = 0;
     double residual_ssq = 0;
     int effective_observations = 0;
     int estimated_parameters = 0;
     tramo_tr0_residuals residuals;
+    detail::MissingAirlineUncertainty missing{};
+    std::vector<double> arma_score, arma_covariance;
 };
 
 // The fully specified TR0 airline model estimates both MA coefficients and
-// the mean correction from a complete monthly series. It skips the automatic
+// the mean correction from a monthly or quarterly series, jointly estimating
+// any interior missing observations. It skips the automatic
 // transformation, outlier and model-identification stages.
 tramo_tr0_result estimate_tramo_tr0(const std::vector<double>& series, int start_year, int start_period, int period = 12);
 

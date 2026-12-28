@@ -52,18 +52,20 @@ native_x13_refresh <- function(series, previous) {
   result
 }
 
+native_x11_refresh_options <- c("seasonal_component", "calendar_sigma", "sigma_groups", "exclude_forecasts", "bias")
+
 #' @rdname native_x13_refresh
 #' @export
 native_x13_structure <- function(previous) {
   if (!identical(previous$status, "available")) stop("Supply an available native X-13 fit.", call. = FALSE)
   if (!(previous$scope %||% "") %in% c("stock_estimated_x13_fit", "automatic_spec_x13_fit_only") ||
       !is.null(previous$external_regression) ||
-      !(previous$mode_effective %||% "") %in% c("additive", "multiplicative"))
-    stop("Refresh supports stock native X-13 with additive or multiplicative decomposition.", call. = FALSE)
+      !(previous$mode_effective %||% "") %in% c("additive", "multiplicative", "log_additive", "pseudo_additive"))
+    stop("Refresh requires a stock native X-13 decomposition.", call. = FALSE)
 
   model <- previous$model
   expected_mode <- if (isTRUE(model$log)) "multiplicative" else "additive"
-  if (!identical(previous$mode_effective, expected_mode))
+  if (!previous$mode_effective %in% c(expected_mode, "pseudo_additive", if (isTRUE(model$log)) "log_additive"))
     stop("The effective X-11 mode disagrees with the fitted transformation.", call. = FALSE)
   orders <- unlist(model[c("p", "d", "q", "bp", "bd", "bq")])
   if (length(orders) != 6L || anyNA(orders) || any(orders < 0))
@@ -84,6 +86,10 @@ native_x13_structure <- function(previous) {
     sigma = previous$sigma, msr_policy = previous$selection$msr_policy,
     lower_sigma = previous$lower_sigma, upper_sigma = previous$upper_sigma,
     forecast = previous$effective_forecast, backcast = previous$effective_backcast)
+  controls <- previous$request$control
+  retain <- intersect(names(controls), native_x11_refresh_options)
+  if (length(retain)) x11$control <- controls[retain]
+  if (previous$mode_effective %in% c("log_additive", "pseudo_additive")) x11$mode <- previous$mode_effective
   list(orders = orders, log = model$log, mean = model$mean,
     calendar = calendar[setdiff(names(calendar), "coefficients")], outliers = model$variables$name,
     types = as.integer(model$variables$type_index), positions = as.integer(model$variables$position),

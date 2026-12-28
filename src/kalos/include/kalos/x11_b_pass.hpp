@@ -75,6 +75,6 @@ X11BPass x11_b_pass(const MaskedSeries& series,int frequency,int first_period,
     int trend_length,X11SigmaPolicy policy,
     double lower_sigma=1.5,double upper_sigma=2.5,
     X11DecompositionMode mode=X11DecompositionMode::additive,
-    const Interrupt& interrupt={});
+    const Interrupt& interrupt={},const X11Options& options={},int backcast=0,int forecast=0);
 } // namespace kalos
 #endif

@@ -295,6 +295,26 @@ std::vector<std::vector<double>> trading_days_contrast(day_clustering clustering
     return cols;
 }
 
+std::vector<std::vector<double>> stock_trading_days(int day, const calendar_domain& domain) {
+    validate_domain(domain);
+    if (day < -31 || day > 31)
+        throw std::invalid_argument("calendar_generation: invalid stock observation day");
+    const int width = ratio_of(domain.frequency);
+    std::vector<std::vector<double>> columns(6, std::vector<double>(domain.length));
+    for (int i = 0; i < domain.length; ++i) {
+        const int offset = domain.month - 1 + width * (i + 1) - 1;
+        const int y = domain.year + offset / 12;
+        const int m = offset % 12 + 1;
+        const int days = month_len(y, m);
+        const int weekday = day > 0 ? weekday_mon(y, m, std::min(day, days)) :
+            (weekday_mon(y, m, days) + day + 35) % 7;
+        if (weekday == 6) {
+            for (auto& column : columns) column[i] = -1;
+        } else columns[weekday][i] = 1;
+    }
+    return columns;
+}
+
 std::vector<double> length_of_period_column(calendar_lop type,
                                             const calendar_domain& domain) {
     validate_domain(domain);

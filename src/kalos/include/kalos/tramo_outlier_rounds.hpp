@@ -126,5 +126,12 @@ bool tramo_stationary_scan_supported(const TramoOutlierScanRequest& request);
 TramoOutlierRoundsResult tramo_outlier_rounds(
     const TramoOutlierScanRequest& request);
 
+// For a supplied regression design, exclude the corresponding outlier
+// cells by kind, independent of the enabled detection factories. A scan
+// over a restricted span can reuse full-domain interpolations at its edges.
+TramoOutlierRoundsResult tramo_outlier_rounds(const TramoOutlierScanRequest& request,
+    const std::vector<std::pair<int, TramoOutlierKind>>& excluded,
+    const std::vector<double>& initialized = {});
+
 } // namespace kalos
 #endif

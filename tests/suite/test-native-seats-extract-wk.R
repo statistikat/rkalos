@@ -4,8 +4,7 @@ read <- function(file) utils::read.csv(file.path(dir, file), colClasses = "chara
 cases <- read("cases.csv")
 inputs <- read("inputs.csv")
 facts <- read("model-facts.csv")
-refusals <- c(x_var0 = "innovation variance 0",
-              x_kalman = "KalmanSmoother", x_kalman_wn = "KalmanSmoother")
+refusals <- c(x_var0 = "innovation variance 0")
 count <- points <- 0L
 for (i in seq_len(nrow(cases))) {
   ca <- cases[i, ]
@@ -76,22 +75,48 @@ for (i in seq_len(nrow(cases))) {
         expect_identical(stats::frequency(values), as.double(ca$freq), info = id)
       }
       want <- fixture_doubles(tokens[-seq_len(8)])
-      # Compare the actual finite bit patterns, including signed zero.
-      expect_identical(writeBin(as.numeric(values), raw()), writeBin(want, raw()), info = paste(id, key, j))
+      if (knobs[9] == "KalmanSmoother") {
+        expect_true(all(abs(as.numeric(values) - want) < 1e-8), info = paste(id, key, j))
+      } else {
+        # Burman remains bit-for-bit, including signed zero.
+        expect_identical(writeBin(as.numeric(values), raw()), writeBin(want, raw()), info = paste(id, key, j))
+      }
       count <- count + 1L
       points <- points + n
     }
   }
 }
 expect_identical(nrow(cases), 36L)
-expect_identical(count, 1135L)
-expect_identical(points, 59908L)
+expect_identical(count, 1201L)
+expect_identical(points, 63652L)
 expect_identical(rkalos::capabilities()$seats_approximation$frequency, 12L)
 expect_true("seats_extract_wk" %in% rkalos::capabilities()$primitives)
 expect_false(rkalos::capabilities()$fit)
 expect_error(rkalos::seats_extract_wk(AirPassengers, 1, forecast = -.Machine$integer.max), "index range")
-expect_error(rkalos::seats_extract_wk(AirPassengers, 1, approximation = "noisy"), "Noisy approximation")
+# Negative component spectral sum. JDemetra+ 3.9 replaces the aggregate
+# MA polynomial and variance before applying the Burman filters.
+noisy <- rkalos::seats_extract_wk(AirPassengers, 1, d = 1L, bd = 1L, phi = -0.4,
+                                 theta = -0.9, btheta = 0.8, approximation = "noisy")
+expect_identical(noisy$status, "ok")
+index <- which(noisy$final$component == "SeasonallyAdjusted" & noisy$final$information == "Value")
+expect_true(max(abs(noisy$final$values[[index]][c(1, 43, 51, 144)] -
+  c(114.04529176932, 223.325135158932, 232.978535333326, 444.701573936444))) < 1e-8)
 expect_error(rkalos::seats_extract_wk(AirPassengers, 1, phi = NA_real_), "finite numeric vector")
 expect_error(rkalos::seats_extract_wk(AirPassengers, 1, d = 0.5), "integer")
 expect_error(rkalos::seats_extract_wk(c(AirPassengers), 1), "univariate numeric ts")
 expect_error(rkalos::seats_extract_wk(-AirPassengers, 1, log = TRUE), "positive observations")
+
+# Missing observations before the series supply no extra information.
+# For an integrated airline with a mean, JD 3.9's first trend uncertainty
+# becomes unstable as backcasts are added. Use its no-backcast value.
+first_trend_error <- function(nb) {
+  fit <- rkalos::seats_extract_wk(AirPassengers, 13, d = 1L, bd = 1L,
+    theta = -0.45, btheta = -0.35, mean_correction = TRUE,
+    method = "kalman_smoother", backcast = nb)
+  rows <- fit$initial
+  rows$values[[which(rows$component == "Trend" & rows$information == "Stdev")]][1L]
+}
+errors <- vapply(c(0L, 12L, 24L, 48L), first_trend_error, numeric(1L))
+expect_true(max(abs(errors - 1.8001376059895176)) < 1e-6)
+expect_error(rkalos::seats_extract_wk(AirPassengers, 13, forecast = .Machine$integer.max,
+  method = "kalman_smoother"), "index range")

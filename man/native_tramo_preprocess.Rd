@@ -7,8 +7,8 @@
 native_tramo_preprocess(series, template = "TR1")
 }
 \arguments{
-\item{series}{Complete finite univariate monthly \code{ts} with at least
-24 observations.}
+\item{series}{Univariate monthly \code{ts} with at least 24 observations
+and finite endpoints. The model estimates internal \code{NA} values.}
 
 \item{template}{\code{"TR1"}, \code{"TR3"}, or \code{"TRfull"}.
 \code{"RSA1"}, \code{"RSA3"}, and \code{"RSAfull"} are equivalent

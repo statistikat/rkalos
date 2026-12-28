@@ -6,13 +6,12 @@ Authors@R: person("Alexander", "Kowarik", email = "alexander.kowarik@statistik.g
     role = c("aut", "cre"), comment = c(ORCID = "0000-0001-8598-4130"))
 Description: R bindings to the independent Kalos C++ engine for
     fixed-order seasonal autoregressive integrated moving-average estimation,
-    inference, prediction and X-11 primitives. For the monthly series and
-    presets tested, X-13 and TRAMO/SEATS produce the same seasonally adjusted
-    values as 'JDemetra+' within documented numerical tolerances.
+    inference, prediction and seasonal adjustment. Monthly and quarterly
+    X-13 and TRAMO/SEATS models support automatic selection, calendar and
+    user regressors, outliers, internal missing observations and forecasts.
+    Reference comparisons use 'JDemetra+' with documented numerical tolerances.
     Bundled core sources use the BLAS and LAPACK configured by R by default.
-    An OpenBLAS C API build is available for comparison with the qualified core.
-    Qualified monthly seasonal-adjustment routes include restricted and
-    automatic X-13 fits and additive RSA0 TRAMO/SEATS fits.
+    An OpenBLAS C API build is available for comparison.
 License: GPL (>= 3)
 URL: https://github.com/statistikat/rkalos
 BugReports: https://github.com/statistikat/rkalos/issues

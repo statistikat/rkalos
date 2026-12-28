@@ -1,7 +1,10 @@
 #include "kalos/arima_forecasts.hpp"
+#include "kalos/detail/seats_exact_forecasts.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <optional>
 
 // Faithful port of the JVM ExactArimaForecasts consumer stack as
 // X13Kernel.initialStep drives it (item 21-H.4; pinning record
@@ -16,6 +19,21 @@
 
 namespace kalos {
 namespace {
+
+// Mean correction adds a zero at B=1 to the MA polynomial. If the
+// original MA already cancels there to half precision, the augmented
+// polynomial has a nearly repeated zero. Small differences in the
+// diffuse covariance then grow over the CKMS filtering steps.
+bool near_unit_ma(const std::vector<double>& ma)
+{
+    double value = 0.0, scale = 0.0;
+    for (double coefficient : ma)
+    {
+        value += coefficient;
+        scale += std::abs(coefficient);
+    }
+    return std::abs(value) <= std::sqrt(std::numeric_limits<double>::epsilon()) * scale;
+}
 
 // JVM Polynomial/BackFilter convolution (natural order, full result).
 std::vector<double> poly_times(const std::vector<double>& a, const std::vector<double>& b)
@@ -512,8 +530,15 @@ ArimaForecastsResult arima_forecasts(const ArimaForecastModel& model,
     std::vector<double> ur = differencing_regular(model.d);
     ur = poly_times(ur, differencing_seasonal(model.period, model.bd));
     f.var = 1.0; // SarimaModel innovation variance is 1
+    std::optional<detail::seats_xf::ExactFc> exact;
     if (model.mean_correction)
     {
+        // The shared ExactArimaForecasts implementation preserves the JVM
+        // pivoting and covariance update order for this sensitive case.
+        // Pass the original polynomials: prepare folds in (1-B) itself.
+        if (near_unit_ma(f.ma))
+            exact.emplace().prepare({detail::Poly(f.sta_ar), detail::Poly(ur),
+                                     detail::Poly(f.ma), f.var, true}, true);
         // prepare(m, true): ArimaModel(sta_ar, dif (1-B), ma (1-B), var);
         // ArimaData and the stationary transform (acgf inputs) live on this
         // folded surface - the (1-B) factors do NOT cancel in the JVM's
@@ -541,6 +566,22 @@ ArimaForecastsResult arima_forecasts(const ArimaForecastModel& model,
     {
         if (h == 0)
             return {true, {}};
+        if (exact)
+        {
+            if (h > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+                input.size() < f.dif.size() - 1)
+                return {false, {}};
+            try
+            {
+                auto result = exact->forecasts(input, static_cast<int>(h));
+                mean = exact->get_mean();
+                return {true, std::move(result)};
+            }
+            catch (const detail::seats_acf::arima_exception&) { return {false, {}}; }
+            catch (const detail::seats_xf::xf_ssf_exception&) { return {false, {}}; }
+            catch (const detail::seats_xf::eco_abort&) { return {false, {}}; }
+            catch (const detail::seats_xf::demetra_abort&) { return {false, {}}; }
+        }
         FilterState st = ckms_run(f, input, diffuse);
         if (st.invalid)
             return {false, {}};

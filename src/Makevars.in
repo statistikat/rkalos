@@ -31,11 +31,14 @@ OBJECTS = RcppExports.o \
   rcpp_residual_trading_days_tests.o \
   kalos/src/tramo_differencing_battery.o \
   kalos/src/tramo_seasonal_f_test.o \
+  rcpp_fitted_arma.o \
+  rcpp_spectral_peaks.o \
   kalos/src/tramo_seasonal_spectrum.o \
   kalos/src/tramo_regression_tests.o \
   kalos/src/tramo_tr3_forecast.o \
   kalos/src/tramo_tr1_forecast.o \
   kalos/src/tramo_tr0.o \
+  kalos/src/missing_airline.o \
   kalos/src/tramo_seats_pipeline.o \
   kalos/src/seats_extract_wk.o \
   kalos/src/tramo_seats_model_validator.o \

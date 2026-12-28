@@ -93,6 +93,11 @@ struct final_information_result {
 
 final_information_result final_information(const final_information_request& req);
 
+// Scale the optimizer's gradient and curvature for the fast derivatives
+// branch of RegArmaProcessor, using the same inverse as the exact branch.
+final_information_result final_information_from_derivatives(
+    int nobs, double objective, std::vector<double> gradient, std::vector<double> curvature);
+
 } // namespace kalos
 
 #endif

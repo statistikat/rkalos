@@ -108,6 +108,7 @@ struct X13FitResult {
     // these are its final-components fields (docs/contracts/
     // x13-fit-contract.md).
     std::vector<double> finalSA,finalTrend,finalIrregular;
+    bool preprocessing=true, seasonal_component=true, undefined_mode=false;
 };
 // The restricted fixed-model X-13 fit. Unsupported-domain requests (see
 // the scope header) return the explicit status; the pinned mode forcing

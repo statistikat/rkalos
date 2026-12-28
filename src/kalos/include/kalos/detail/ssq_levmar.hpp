@@ -120,8 +120,8 @@ public:
 //   epsilon); checkBoundaries is the monitor SarimaMapping.checkBoundaries
 //   (FilterUtility.checkStability per block at limit 1 — the same check the
 //   qualified gls-mapping domain uses); validate = checkBoundaries else, per
-//   SarimaOrders block, the private stabilize(..., 0.99) for a fully free
-//   block and the private fstabilize for a block containing fixed entries.
+//   SarimaOrders block, stabilize(..., 0.99 for AR or 1.0 for MA) for
+//   a fully free block and fstabilize for one with fixed entries.
 // The pinned fstabilize escape throws FunctionException("Invalid mapping");
 // the pinned iterateQR catch (Exception) feeds that to the damping tail, so
 // the seam reports SsqParamValidation::Invalid, which the transcription
@@ -165,6 +165,9 @@ struct SsqLmResult {
     int stop = 0;
     bool converged = false;     // pinned calc() return
     bool has_converged = false; // pinned hasConverged(): stop == 2
+    // Optional gradient and Gauss-Newton curvature at the last Jacobian.
+    // The final accepted parameter step can follow that evaluation.
+    std::vector<double> gradient, curvature;
 };
 
 // Pinned LevenbergMarquardtMinimizer.minimize + calc + iterateQR over the
@@ -177,7 +180,7 @@ struct SsqLmResult {
 // byte-identical to the pre-seam code path.
 SsqLmResult minimize_ssq_levmar(const SsqVectorFunction& fn, std::vector<double> start,
     double fn_precision, const Interrupt& interrupt = {},
-    const SsqFixedSeam* fixed_seam = nullptr);
+    const SsqFixedSeam* fixed_seam = nullptr, bool capture_derivatives = false);
 
 } // namespace kalos::detail
 

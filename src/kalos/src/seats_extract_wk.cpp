@@ -30,10 +30,12 @@
 #include <vector>
 
 #include "kalos/estimation_control.hpp"
+#include "kalos/tramo_transform_decision.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
 #include "kalos/detail/fdlibm.hpp"
 #include "kalos/detail/seats_burman_estimates.hpp"
 #include "kalos/detail/seats_exact_forecasts.hpp"
+#include "kalos/detail/seats_kalman.hpp"
 #include "kalos/detail/seats_ucarima_model.hpp"
 #include "kalos/detail/seats_wk_estimators.hpp"
 #include "kalos/detail/seats_wk_diagnostics.hpp"
@@ -109,7 +111,7 @@ Opt ts_add(const Opt& a, const Opt& b) {  // TsData.add static (null quirks)
 // non-null) - a null argument at j >= k dereferences null in fastFn.
 Opt ts_add_v(const Opt& a, const Opt& b, const Opt& c) {
   const Opt* args[2] = {&b, &c};
-  int k = args[0] ? 0 : (args[1] ? 1 : -1);
+  int k = *args[0] ? 0 : (*args[1] ? 1 : -1);
   if (k < 0) return a;
   Opt acc = a;
   int j = k;
@@ -225,6 +227,41 @@ struct Dec {
   void put(int t, int i, const Opt& x) { items[t][i] = x; }
   const Opt& get(int t, int i) const { return items[t][i]; }
 };
+
+Dec kalman_decompose(const UcarimaModel& model, const Ts& data, bool mean,
+                     double variance, int nf, int nb) {
+  if (static_cast<std::int64_t>(nb) + nf + static_cast<std::int64_t>(data.v.size()) >
+      std::numeric_limits<int>::max())
+    throw std::invalid_argument("seats_extract_wk: extended series exceeds the monthly index range");
+  const auto result = detail::seats_kalman::smooth(model, data.v, mean, variance, nf, nb);
+  Dec d;
+  d.put(kSeries, kValue, data);
+  constexpr int types[] = {kTrend, kSeasonal, kIrregular, kSeries, kAdjusted};
+  const int n = static_cast<int>(data.v.size());
+  const bool seasonal = !model.comps[1].is_null();
+  for (int i = 0; i < 5; ++i) {
+    if (i < 3 && model.comps[i].is_null() && !(i == 0 && mean)) continue;
+    const auto& values = result[i].estimates;
+    const auto& errors = result[i].errors;
+    const int type = types[i];
+    if (type != kSeries)
+      d.put(type, kValue, Ts{data.m0, vd(values.begin() + nb, values.begin() + nb + n)});
+    if (type == kAdjusted) {
+      if (seasonal) d.put(type, kStdev, d.get(kSeasonal, kStdev));
+    } else if (type != kSeries) {
+      d.put(type, kStdev, Ts{data.m0, vd(errors.begin() + nb, errors.begin() + nb + n)});
+    }
+    if (nf) {
+      d.put(type, kForecast, Ts{data.end(), vd(values.end() - nf, values.end())});
+      d.put(type, kStdevForecast, Ts{data.end(), vd(errors.end() - nf, errors.end())});
+    }
+    if (nb) {
+      d.put(type, kBackcast, Ts{data.m0 - nb, vd(values.begin(), values.begin() + nb)});
+      d.put(type, kStdevBackcast, Ts{data.m0 - nb, vd(errors.begin(), errors.begin() + nb)});
+    }
+  }
+  return d;
+}
 
 struct MonthStart {
   std::int64_t year;
@@ -691,18 +728,16 @@ double airline_approximation_sma(double theta, int period) {
 }
 
 bool approximate_model(tramo_seats_model_request& model, const tramo_seats_model_result& dec) {
-  // Start with the validator's parameter cutoffs. Select the next
-  // approximation in the Java order for a seasonally integrated model.
+  // Start with the validator's parameter cutoffs and apply the first
+  // matching DefaultModelApproximator rule.
   model.d = dec.orders_d;
   model.bd = dec.orders_bd;
   model.phi = dec.phi;
   model.bphi = dec.bphi;
   model.theta = dec.theta;
   model.btheta = dec.btheta;
-  if (model.bd != 1) return false;
-
   // app_known: the low-order MA family needs no new likelihood fit.
-  if (model.phi.empty() && model.bphi.empty() && model.theta.size() <= 1) {
+  if (model.bd == 1 && model.phi.empty() && model.bphi.empty() && model.theta.size() <= 1) {
     if (model.d == 0) {
       model.btheta.clear();
       return true;
@@ -746,10 +781,37 @@ bool approximate_model(tramo_seats_model_request& model, const tramo_seats_model
     }
   }
 
-  if (model.bphi.size() == 1) {
-    // app_seas replaces seasonal AR with seasonal MA.
+  if (model.bd == 1 && model.bphi.size() == 1) {
+    // app_seas replaces seasonal AR with seasonal MA after differencing.
     model.bphi.clear();
     model.btheta.resize(1);
+  } else if (model.bd == 0 && model.btheta.size() == 1) {
+    // For stationary seasonality a positive MA becomes an AR. A strongly
+    // persistent existing AR instead becomes a seasonal difference.
+    if (!model.bphi.empty() && model.bphi.front() < -0.7 && model.btheta.front() > 0) {
+      model.bd = 1;
+      model.bphi.clear();
+      model.mean_correction = false;
+    } else {
+      if (model.bphi.empty() && model.btheta.front() > 0) model.bphi.resize(1);
+      model.btheta.clear();
+    }
+  } else if (model.bd == 0 && model.bphi.size() == 1 && model.btheta.empty()) {
+    if (model.phi.empty() && model.d == 1 && model.theta.size() > 1) {
+      model.theta.pop_back();
+    } else {
+      if (model.bphi.front() < -0.3) {
+        auto transformed = model.series;
+        if (model.log)
+          for (auto& value : transformed) value = detail::fdlibm_log(value);
+        if (tramo_seasonality(transformed, model.period).to_int > 1) {
+          model.bd = 1;
+          model.btheta.resize(1);
+          model.mean_correction = false;
+        }
+      }
+      model.bphi.clear();
+    }
   } else if (!model.phi.empty()) {
     // app_redp can exchange a persistent real AR root for another difference.
     const auto roots = detail::p_roots(detail::p_value_of(1., model.phi), "SEATS approximation");
@@ -788,7 +850,7 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   detail::EngineFacts ef;
   try {
     ef = detail::decompose(m1, request.rmod, request.epsphi, request.smod,
-                           request.smod_pi, false);
+                           request.smod_pi, request.mode == seats_approx_mode::noisy);
   } catch (const detail::jvm_decompose_abort&) {
     ef.chain_threw = true;
   }
@@ -815,7 +877,7 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   std::optional<UcarimaModel> d;
   if (!ef.chain_threw) {
     try {
-      d = sm::um_set_variance_max(raw, -1, false);
+      d = sm::um_set_variance_max(raw, -1, request.mode == seats_approx_mode::noisy);
     } catch (const detail::jvm_decompose_abort&) {
       d = std::nullopt;
     }
@@ -832,12 +894,12 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
   UcarimaModel um3 = sm::um_compact(*d, 2, 2);
 
   AModel outer;
-  outer.ar = sm::Poly{raw.m_sar};
-  outer.delta = sm::Poly{raw.m_ur};
+  outer.ar = sm::Poly{um3.m_sar};
+  outer.delta = sm::Poly{um3.m_ur};
   outer.symmetric = false;
   outer.has_ma = true;
-  outer.ma1 = raw.m_ma;
-  outer.var = raw.m_var;  // BurmanEstimates.initModel reads ucm.getModel():
+  outer.ma1 = um3.m_ma;
+  outer.var = um3.m_var;  // BurmanEstimates.initModel reads ucm.getModel():
   // the UcarimaModel's OWN model (var 1 on the corpus path), NOT the spec
   // echo. The spec variance enters the extraction only through the builder's
   // innovationStdev = sqrt(model.getInnovationVariance()) below.
@@ -853,9 +915,13 @@ seats_extract_wk_result run_extraction(const tramo_seats_model_request& request,
       std::sqrt(dec.innovation_variance);  // Math.sqrt(getInnovationVariance)
 
   swk::WkEstimators wk(&um3, outer);
-  sb::BurmanEstimates be(data.v, wk, request.mean_correction, 0, ser, nfc,
-                         nbc);
-  Dec init = wke_decompose(be, um3, data, nbc);
+  Dec init;
+  if (request.components_method == seats_components_method::kalman_smoother) {
+    init = kalman_decompose(um3, data, request.mean_correction, dec.innovation_variance, nfc, nbc);
+  } else {
+    sb::BurmanEstimates be(data.v, wk, request.mean_correction, 0, ser, nfc, nbc);
+    init = wke_decompose(be, um3, data, nbc);
+  }
 
   BiasContext cx;
   cx.original = Ts{m0, request.series};
@@ -919,18 +985,10 @@ seats_extract_wk_result seats_extract_wk(
         " is outside the D11 monthly-first envelope");
   if (request.start_month < 1 || request.start_month > 12 || (request.start_month - 1) % (12 / dec.period) != 0)
     throw std::invalid_argument("start_month must identify the first month of a period");
-  if (request.components_method != seats_components_method::burman)
-    throw std::invalid_argument(
-        "seats_extract_wk: components_method KalmanSmoother is outside the "
-        "D1 envelope (the Kalman estimator is not ported)");
   if (request.innovation_variance == 0.0)
     throw std::invalid_argument(
         "seats_extract_wk: innovation variance 0 selects the JVM "
         "ConcentratedLikelihood variance path (outside the ported domain)");
-  if (request.mode == seats_approx_mode::noisy)
-    throw std::invalid_argument(
-        "seats_extract_wk: Noisy approximation mode is outside the D6 "
-        "envelope");
   std::optional<tramo_seats_model_request> approximation;
   if (dec.approximation_required) {
     approximation = request;

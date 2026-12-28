@@ -329,6 +329,20 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// fitted_arma_derivatives
+Rcpp::List fitted_arma_derivatives(const std::vector<double>& response, const std::vector<int>& orders, int period, int nobs, const std::vector<double>& parameters);
+RcppExport SEXP _rkalos_fitted_arma_derivatives(SEXP responseSEXP, SEXP ordersSEXP, SEXP periodSEXP, SEXP nobsSEXP, SEXP parametersSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const std::vector<double>& >::type response(responseSEXP);
+    Rcpp::traits::input_parameter< const std::vector<int>& >::type orders(ordersSEXP);
+    Rcpp::traits::input_parameter< int >::type period(periodSEXP);
+    Rcpp::traits::input_parameter< int >::type nobs(nobsSEXP);
+    Rcpp::traits::input_parameter< const std::vector<double>& >::type parameters(parametersSEXP);
+    rcpp_result_gen = Rcpp::wrap(fitted_arma_derivatives(response, orders, period, nobs, parameters));
+    return rcpp_result_gen;
+END_RCPP
+}
 // native_time_domain
 Rcpp::List native_time_domain(double year, double start_period, double frequency, double length);
 RcppExport SEXP _rkalos_native_time_domain(SEXP yearSEXP, SEXP start_periodSEXP, SEXP frequencySEXP, SEXP lengthSEXP) {
@@ -665,6 +679,36 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type frequency(frequencySEXP);
     Rcpp::traits::input_parameter< bool >::type defer(deferSEXP);
     rcpp_result_gen = Rcpp::wrap(native_tramoseats_tested_calendar(series, year, month, backcast, forecast, preset, frequency, defer));
+    return rcpp_result_gen;
+END_RCPP
+}
+// native_tramoseats_controlled
+SEXP native_tramoseats_controlled(const std::vector<double>& series, int year, int month, int backcast, int forecast, const std::string& preset, const Rcpp::List& control, int frequency, bool defer);
+RcppExport SEXP _rkalos_native_tramoseats_controlled(SEXP seriesSEXP, SEXP yearSEXP, SEXP monthSEXP, SEXP backcastSEXP, SEXP forecastSEXP, SEXP presetSEXP, SEXP controlSEXP, SEXP frequencySEXP, SEXP deferSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const std::vector<double>& >::type series(seriesSEXP);
+    Rcpp::traits::input_parameter< int >::type year(yearSEXP);
+    Rcpp::traits::input_parameter< int >::type month(monthSEXP);
+    Rcpp::traits::input_parameter< int >::type backcast(backcastSEXP);
+    Rcpp::traits::input_parameter< int >::type forecast(forecastSEXP);
+    Rcpp::traits::input_parameter< const std::string& >::type preset(presetSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type control(controlSEXP);
+    Rcpp::traits::input_parameter< int >::type frequency(frequencySEXP);
+    Rcpp::traits::input_parameter< bool >::type defer(deferSEXP);
+    rcpp_result_gen = Rcpp::wrap(native_tramoseats_controlled(series, year, month, backcast, forecast, preset, control, frequency, defer));
+    return rcpp_result_gen;
+END_RCPP
+}
+// native_seasonal_spectral_peaks
+SEXP native_seasonal_spectral_peaks(const std::vector<double>& values, int period);
+RcppExport SEXP _rkalos_native_seasonal_spectral_peaks(SEXP valuesSEXP, SEXP periodSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const std::vector<double>& >::type values(valuesSEXP);
+    Rcpp::traits::input_parameter< int >::type period(periodSEXP);
+    rcpp_result_gen = Rcpp::wrap(native_seasonal_spectral_peaks(values, period));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1218,8 +1262,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // native_x13_fit_automatic
-SEXP native_x13_fit_automatic(SEXP values, SEXP frequency, SEXP start_period, SEXP first_year, SEXP aicc_log_correction, SEXP max_d, SEXP max_bd, SEXP ub1, SEXP ub2, SEXP cancel, SEXP differencing_precision, SEXP models_count, SEXP max_p, SEXP max_q, SEXP max_bp, SEXP max_bq, SEXP balanced, SEXP mixed, SEXP accept_white_noise, SEXP arma_eps, SEXP outliers_used, SEXP otypes, SEXP span, SEXP outlier_max_round, SEXP outlier_max_outliers, SEXP tcrate, SEXP precision, SEXP mean_precision, SEXP va, SEXP reduce_va, SEXP ljung_box_limit, SEXP check_mu, SEXP accept_airline, SEXP ur_limit, SEXP mean_test_initial, SEXP mean_test_final, SEXP tsig, SEXP calendar, SEXP easter, SEXP trading_days, SEXP user_variables, SEXP td_clustering, SEXP seasonal, SEXP sigma, SEXP lower_sigma, SEXP upper_sigma, SEXP msr_policy, SEXP mode, SEXP backcast, SEXP forecast, bool defer);
-RcppExport SEXP _rkalos_native_x13_fit_automatic(SEXP valuesSEXP, SEXP frequencySEXP, SEXP start_periodSEXP, SEXP first_yearSEXP, SEXP aicc_log_correctionSEXP, SEXP max_dSEXP, SEXP max_bdSEXP, SEXP ub1SEXP, SEXP ub2SEXP, SEXP cancelSEXP, SEXP differencing_precisionSEXP, SEXP models_countSEXP, SEXP max_pSEXP, SEXP max_qSEXP, SEXP max_bpSEXP, SEXP max_bqSEXP, SEXP balancedSEXP, SEXP mixedSEXP, SEXP accept_white_noiseSEXP, SEXP arma_epsSEXP, SEXP outliers_usedSEXP, SEXP otypesSEXP, SEXP spanSEXP, SEXP outlier_max_roundSEXP, SEXP outlier_max_outliersSEXP, SEXP tcrateSEXP, SEXP precisionSEXP, SEXP mean_precisionSEXP, SEXP vaSEXP, SEXP reduce_vaSEXP, SEXP ljung_box_limitSEXP, SEXP check_muSEXP, SEXP accept_airlineSEXP, SEXP ur_limitSEXP, SEXP mean_test_initialSEXP, SEXP mean_test_finalSEXP, SEXP tsigSEXP, SEXP calendarSEXP, SEXP easterSEXP, SEXP trading_daysSEXP, SEXP user_variablesSEXP, SEXP td_clusteringSEXP, SEXP seasonalSEXP, SEXP sigmaSEXP, SEXP lower_sigmaSEXP, SEXP upper_sigmaSEXP, SEXP msr_policySEXP, SEXP modeSEXP, SEXP backcastSEXP, SEXP forecastSEXP, SEXP deferSEXP) {
+SEXP native_x13_fit_automatic(SEXP values, SEXP frequency, SEXP start_period, SEXP first_year, SEXP aicc_log_correction, SEXP max_d, SEXP max_bd, SEXP ub1, SEXP ub2, SEXP cancel, SEXP differencing_precision, SEXP models_count, SEXP max_p, SEXP max_q, SEXP max_bp, SEXP max_bq, SEXP balanced, SEXP mixed, SEXP accept_white_noise, SEXP arma_eps, SEXP outliers_used, SEXP otypes, SEXP span, SEXP outlier_max_round, SEXP outlier_max_outliers, SEXP tcrate, SEXP precision, SEXP mean_precision, SEXP va, SEXP reduce_va, SEXP ljung_box_limit, SEXP check_mu, SEXP accept_airline, SEXP ur_limit, SEXP mean_test_initial, SEXP mean_test_final, SEXP tsig, SEXP calendar, SEXP easter, SEXP trading_days, SEXP user_variables, SEXP td_clustering, SEXP seasonal, SEXP sigma, SEXP lower_sigma, SEXP upper_sigma, SEXP msr_policy, SEXP mode, SEXP backcast, SEXP forecast, bool defer, SEXP control);
+RcppExport SEXP _rkalos_native_x13_fit_automatic(SEXP valuesSEXP, SEXP frequencySEXP, SEXP start_periodSEXP, SEXP first_yearSEXP, SEXP aicc_log_correctionSEXP, SEXP max_dSEXP, SEXP max_bdSEXP, SEXP ub1SEXP, SEXP ub2SEXP, SEXP cancelSEXP, SEXP differencing_precisionSEXP, SEXP models_countSEXP, SEXP max_pSEXP, SEXP max_qSEXP, SEXP max_bpSEXP, SEXP max_bqSEXP, SEXP balancedSEXP, SEXP mixedSEXP, SEXP accept_white_noiseSEXP, SEXP arma_epsSEXP, SEXP outliers_usedSEXP, SEXP otypesSEXP, SEXP spanSEXP, SEXP outlier_max_roundSEXP, SEXP outlier_max_outliersSEXP, SEXP tcrateSEXP, SEXP precisionSEXP, SEXP mean_precisionSEXP, SEXP vaSEXP, SEXP reduce_vaSEXP, SEXP ljung_box_limitSEXP, SEXP check_muSEXP, SEXP accept_airlineSEXP, SEXP ur_limitSEXP, SEXP mean_test_initialSEXP, SEXP mean_test_finalSEXP, SEXP tsigSEXP, SEXP calendarSEXP, SEXP easterSEXP, SEXP trading_daysSEXP, SEXP user_variablesSEXP, SEXP td_clusteringSEXP, SEXP seasonalSEXP, SEXP sigmaSEXP, SEXP lower_sigmaSEXP, SEXP upper_sigmaSEXP, SEXP msr_policySEXP, SEXP modeSEXP, SEXP backcastSEXP, SEXP forecastSEXP, SEXP deferSEXP, SEXP controlSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -1274,13 +1318,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< SEXP >::type backcast(backcastSEXP);
     Rcpp::traits::input_parameter< SEXP >::type forecast(forecastSEXP);
     Rcpp::traits::input_parameter< bool >::type defer(deferSEXP);
-    rcpp_result_gen = Rcpp::wrap(native_x13_fit_automatic(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast, defer));
+    Rcpp::traits::input_parameter< SEXP >::type control(controlSEXP);
+    rcpp_result_gen = Rcpp::wrap(native_x13_fit_automatic(values, frequency, start_period, first_year, aicc_log_correction, max_d, max_bd, ub1, ub2, cancel, differencing_precision, models_count, max_p, max_q, max_bp, max_bq, balanced, mixed, accept_white_noise, arma_eps, outliers_used, otypes, span, outlier_max_round, outlier_max_outliers, tcrate, precision, mean_precision, va, reduce_va, ljung_box_limit, check_mu, accept_airline, ur_limit, mean_test_initial, mean_test_final, tsig, calendar, easter, trading_days, user_variables, td_clustering, seasonal, sigma, lower_sigma, upper_sigma, msr_policy, mode, backcast, forecast, defer, control));
     return rcpp_result_gen;
 END_RCPP
 }
 // native_x13_estimated_fit
-SEXP native_x13_estimated_fit(const std::vector<double>& observations, int year, int period, const std::string& preset, int frequency, bool defer);
-RcppExport SEXP _rkalos_native_x13_estimated_fit(SEXP observationsSEXP, SEXP yearSEXP, SEXP periodSEXP, SEXP presetSEXP, SEXP frequencySEXP, SEXP deferSEXP) {
+SEXP native_x13_estimated_fit(const std::vector<double>& observations, int year, int period, const std::string& preset, int frequency, bool defer, SEXP control);
+RcppExport SEXP _rkalos_native_x13_estimated_fit(SEXP observationsSEXP, SEXP yearSEXP, SEXP periodSEXP, SEXP presetSEXP, SEXP frequencySEXP, SEXP deferSEXP, SEXP controlSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const std::vector<double>& >::type observations(observationsSEXP);
@@ -1289,7 +1334,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const std::string& >::type preset(presetSEXP);
     Rcpp::traits::input_parameter< int >::type frequency(frequencySEXP);
     Rcpp::traits::input_parameter< bool >::type defer(deferSEXP);
-    rcpp_result_gen = Rcpp::wrap(native_x13_estimated_fit(observations, year, period, preset, frequency, defer));
+    Rcpp::traits::input_parameter< SEXP >::type control(controlSEXP);
+    rcpp_result_gen = Rcpp::wrap(native_x13_estimated_fit(observations, year, period, preset, frequency, defer, control));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1356,6 +1402,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_sarima_likelihood", (DL_FUNC) &_rkalos_native_sarima_likelihood, 10},
     {"_rkalos_external_regarima", (DL_FUNC) &_rkalos_external_regarima, 6},
     {"_rkalos_external_easter", (DL_FUNC) &_rkalos_external_easter, 5},
+    {"_rkalos_fitted_arma_derivatives", (DL_FUNC) &_rkalos_fitted_arma_derivatives, 5},
     {"_rkalos_native_time_domain", (DL_FUNC) &_rkalos_native_time_domain, 4},
     {"_rkalos_native_difference_polynomial", (DL_FUNC) &_rkalos_native_difference_polynomial, 3},
     {"_rkalos_native_convolve", (DL_FUNC) &_rkalos_native_convolve, 2},
@@ -1380,6 +1427,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_tramoseats_rsa3", (DL_FUNC) &_rkalos_native_tramoseats_rsa3, 7},
     {"_rkalos_native_tramoseats_rsafull", (DL_FUNC) &_rkalos_native_tramoseats_rsafull, 7},
     {"_rkalos_native_tramoseats_tested_calendar", (DL_FUNC) &_rkalos_native_tramoseats_tested_calendar, 8},
+    {"_rkalos_native_tramoseats_controlled", (DL_FUNC) &_rkalos_native_tramoseats_controlled, 9},
+    {"_rkalos_native_seasonal_spectral_peaks", (DL_FUNC) &_rkalos_native_seasonal_spectral_peaks, 2},
     {"_rkalos_native_stationary_likelihood", (DL_FUNC) &_rkalos_native_stationary_likelihood, 7},
     {"_rkalos_native_arma_likelihood", (DL_FUNC) &_rkalos_native_arma_likelihood, 8},
     {"_rkalos_native_tramo_differencing", (DL_FUNC) &_rkalos_native_tramo_differencing, 7},
@@ -1417,8 +1466,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rkalos_native_x11_trend_select", (DL_FUNC) &_rkalos_native_x11_trend_select, 5},
     {"_rkalos_native_x13_preadjust", (DL_FUNC) &_rkalos_native_x13_preadjust, 3},
     {"_rkalos_native_x13_restore", (DL_FUNC) &_rkalos_native_x13_restore, 7},
-    {"_rkalos_native_x13_fit_automatic", (DL_FUNC) &_rkalos_native_x13_fit_automatic, 51},
-    {"_rkalos_native_x13_estimated_fit", (DL_FUNC) &_rkalos_native_x13_estimated_fit, 6},
+    {"_rkalos_native_x13_fit_automatic", (DL_FUNC) &_rkalos_native_x13_fit_automatic, 52},
+    {"_rkalos_native_x13_estimated_fit", (DL_FUNC) &_rkalos_native_x13_estimated_fit, 7},
     {"_rkalos_native_x13_fit", (DL_FUNC) &_rkalos_native_x13_fit, 14},
     {"_rkalos_x13_refresh", (DL_FUNC) &_rkalos_x13_refresh, 11},
     {NULL, NULL, 0}

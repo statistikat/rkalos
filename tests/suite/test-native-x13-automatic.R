@@ -369,7 +369,7 @@ local({
       info='horizon_envelope states the qualified route (21-H.4)')
     expect_false(af$monthly_only);expect_identical(af$frequency,12L)
     expect_identical(af$frequencies,c(4L,12L))
-    expect_true(af$complete_finite_input_only)
+    expect_false(af$complete_finite_input_only)
     expect_true(grepl('21-I',af$deferred))
     expect_true(grepl('NEVER a fallback',af$refusals))
     expect_identical(af$entry_points,'native_x13_fit_automatic()')
@@ -464,8 +464,8 @@ local({
         info='the full-span TD request passes the gate and runs the machine (21-I stage 1)')
       expect_identical(raw0(trading_days=TRUE,outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
         span=c(2,95))$status,
-        'unsupported:x13 automatic fit spans the full series only',
-        info='a partial-span TD request answers via the span gate, not the deferred gate')
+        'available',
+        info='a partial-span TD request respects the requested detection interval')
       rea<-raw0(easter=TRUE)
       expect_identical(rea$status,'available',
         info='the full-span easter request passes the gate and runs the battery (21-I stage 2)')
@@ -484,8 +484,8 @@ local({
       }
       expect_identical(raw0(easter=TRUE,outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
         span=c(2,95))$status,
-        'unsupported:x13 automatic fit spans the full series only',
-        info='a partial-span easter request answers via the span gate, not the deferred gate')
+        'available',
+        info='a partial-span easter request respects the requested detection interval')
     }
     # 21-I stage-3 slice 2: the td_clustering pass-through (maintainer ruling
     # (c) 2026-11-28, admission-package option C). Accepted set is EXACTLY the
@@ -535,8 +535,8 @@ local({
     }
     expect_identical(raw0(outliers_used=TRUE,otypes=c('AO','LS','TC','SO'),
       span=c(2,95))$status,
-      'unsupported:x13 automatic fit spans the full series only')
-    y<-m$y;y[10]<-NA_real_
+      'available')
+    y<-m$y;y[1]<-NA_real_
     expect_identical(raw0(values=y)$status,
       'unsupported:x13 automatic fit requires a complete finite series')
     # The guard order of the matrix: frequency, finite, sigma, defer, span —
@@ -641,7 +641,7 @@ local({
     expect_identical(fit_case('quick',calendar=TRUE)$status,
       'unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)')
     expect_identical(fit_case('quick',used=TRUE,span=c(2,95))$status,
-      'unsupported:x13 automatic fit spans the full series only')
+      'available')
     expect_identical(fit_case('quick',frequency=6L)$status,
       'unsupported:x13 automatic fit monthly or quarterly series only',info='wrapper passes the refusal through')
 
