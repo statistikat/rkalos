@@ -56,6 +56,7 @@ for (i in seq_len(nrow(cases))) {
   result <- invoke()
   expected <- facts[facts$id == id, ]
   expect_identical(result$status, expected$value[expected$key == "status"], info = id)
+  expect_identical(!is.null(result$diagnostics$seats_wk), result$status == "ok", info = id)
   for (phase in c("initial", "final")) {
     table <- result[[phase]]
     key <- if (phase == "initial") "init" else "final"

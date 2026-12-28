@@ -46,14 +46,24 @@ An object of class \code{native_tramoseats_fit}. A successful
   deviations. \code{merged} contains the final component values and
   extensions on the original scale.
 
+  \code{diagnostics$seats_wk} contains the Wiener–Kolmogorov tests
+  \code{seasonal_variance}, \code{irregular_variance}, and
+  \code{cross_correlation}. They compare stationary estimates from
+  the observed initial components with the model's predictions.
+  Variances are relative to the final model's innovation variance.
+  Each test returns \code{status}, sample size \code{n}, \code{estimate},
+  \code{theory}, \code{standard_error}, and a two-sided \code{p_value}.
+  Check for \code{status = "available"} before using the p-value.
+  Missing numbers are \code{NA}. If both components are present and
+  either has zero energy, the correlation estimate is \code{NA} and
+  its p-value is zero, following JDemetra+.
+
   \code{model} and \code{likelihood} describe the fitted model.
   \code{model_changed}, when returned, indicates whether SEATS adjusted
   the model before decomposition. \code{effective_backcast} and
-  \code{effective_forecast} state, as integer observation counts, what the
-  SEATS kernel actually ran (the names and converted-month semantics
-  match the \code{native_x13_fit} fields; a negative request horizon is
-  already converted, and rows for errors and refusals report
-  \code{0}). \code{residuals} contains dated
+  \code{effective_forecast} give the number of observations backcast
+  and forecast by the SEATS kernel, with years converted to periods.
+  Failed extractions report zero for both counts. \code{residuals} contains dated
   innovations (\code{tsres}), their standard error (\code{ser}), the
   Ljung–Box test (24 monthly or 16 quarterly lags, \code{lb}), and the Doornik–Hansen normality
   test (\code{doornikhansen}). The tests report \code{value},

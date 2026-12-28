@@ -3,8 +3,34 @@
 #include "rcpp_combined_seasonality.hpp"
 #include <kalos/tramo_seats_pipeline.hpp>
 #include <kalos/calendar_generation.hpp>
+#include <cmath>
 
 namespace {
+Rcpp::List wrap_wk_test(const kalos::seats_wk_test& test) {
+    const auto number = [](double x) { return std::isfinite(x) ? x : NA_REAL; };
+    return Rcpp::List::create(Rcpp::_["status"] = test.status, Rcpp::_["n"] = test.n,
+        Rcpp::_["estimate"] = number(test.estimate), Rcpp::_["theory"] = number(test.theory),
+        Rcpp::_["standard_error"] = number(test.standard_error), Rcpp::_["p_value"] = number(test.p_value));
+}
+
+Rcpp::List wrap_wk_diagnostics(const kalos::seats_wk_diagnostics& wk) {
+    return Rcpp::List::create(Rcpp::_["seasonal_variance"] = wrap_wk_test(wk.seasonal_variance),
+        Rcpp::_["irregular_variance"] = wrap_wk_test(wk.irregular_variance),
+        Rcpp::_["cross_correlation"] = wrap_wk_test(wk.cross_correlation));
+}
+
+void attach_wk_diagnostics(Rcpp::List& output, const kalos::seats_extract_wk_result& extraction) {
+    if (extraction.fact("status") == "ok")
+        output["diagnostics"] = Rcpp::List::create(Rcpp::_["seats_wk"] = wrap_wk_diagnostics(extraction.wk_diagnostics));
+}
+
+Rcpp::List stock_seats_diagnostics(const kalos::seats_extract_wk_result& extraction, int frequency, bool log) {
+    auto diagnostics = wrap_si_diagnostics(kalos::seats_si_seasonality(extraction.final_components(), frequency, log));
+    if (extraction.fact("status") == "ok")
+        diagnostics["seats_wk"] = wrap_wk_diagnostics(extraction.wk_diagnostics);
+    return diagnostics;
+}
+
 Rcpp::DataFrame component_table(const std::vector<kalos::seats_component_series>& rows) {
     const char* components[] = {"Series", "Trend", "Seasonal", "SeasonallyAdjusted", "Irregular", "CalendarEffect"};
     const char* information[] = {"Value", "Stdev", "Forecast", "StdevForecast", "Backcast", "StdevBackcast"};
@@ -60,9 +86,11 @@ Rcpp::List native_seats_extract_wk(const Rcpp::List& spec, const Rcpp::List& cal
     r.bias = Rcpp::as<std::string>(spec["bias"]) == "legacy" ?
         kalos::seats_bias_correction::legacy : kalos::seats_bias_correction::none;
     const auto result = kalos::seats_extract_wk(r);
-    return Rcpp::List::create(Rcpp::_["status"] = result.fact("status"),
+    auto output = Rcpp::List::create(Rcpp::_["status"] = result.fact("status"),
         Rcpp::_["initial"] = component_table(result.initial_components()),
         Rcpp::_["final"] = component_table(result.final_components()));
+    attach_wk_diagnostics(output, result);
+    return output;
 }
 
 // [[Rcpp::export(name = ".native_seats_from_tramo", rng = false)]]
@@ -107,7 +135,7 @@ Rcpp::List native_seats_from_tramo(const Rcpp::List& spec, const Rcpp::List& cal
         fit.variables.push_back(variable);
     }
     const auto result = kalos::run_tramo_seats_pipeline(fit, spec["backcast"], spec["forecast"]);
-    return Rcpp::List::create(Rcpp::_["status"] = result.extraction.fact("status"),
+    auto output = Rcpp::List::create(Rcpp::_["status"] = result.extraction.fact("status"),
         // Effective-horizon echo pair, mirroring the X-13 automatic envelope
         // (src/rcpp_x13_automatic.cpp:287-288): the converted month counts the
         // SEATS kernel actually ran; fail-closed 0/0 whenever no extraction ran.
@@ -116,6 +144,8 @@ Rcpp::List native_seats_from_tramo(const Rcpp::List& spec, const Rcpp::List& cal
         Rcpp::_["initial"] = component_table(result.extraction.initial_components()),
         Rcpp::_["final"] = component_table(result.extraction.final_components()),
         Rcpp::_["merged"] = component_table(result.finals));
+    attach_wk_diagnostics(output, result.extraction);
+    return output;
 }
 
 namespace {
@@ -135,8 +165,7 @@ Rcpp::List collect_rsa0(const kalos::tramo_seats_rsa0_result& result, int foreca
         Rcpp::_["effective_backcast"] = decomposition.effective_backcast,
         Rcpp::_["effective_forecast"] = decomposition.effective_forecast,
         Rcpp::_["residuals"] = residuals,
-        Rcpp::_["diagnostics"] = wrap_si_diagnostics(kalos::seats_si_seasonality(
-            decomposition.extraction.final_components(), frequency, model.log)),
+        Rcpp::_["diagnostics"] = stock_seats_diagnostics(decomposition.extraction, frequency, model.log),
         Rcpp::_["series_forecast_stdev_status"] = errors.status,
         Rcpp::_["series_forecast_stdev"] = errors.standard_errors,
         Rcpp::_["model"] = Rcpp::List::create(
@@ -174,8 +203,8 @@ Rcpp::List wrap_automatic_seats(const kalos::tramo_seats_automatic_result& fit,
         const kalos::tramo_tr0_forecast_errors_result& errors) {
     const auto& decomposition = fit.decomposition;
     auto result = wrap_tramo_preprocessing(fit.preprocessing);
-    result["diagnostics"] = wrap_si_diagnostics(kalos::seats_si_seasonality(
-        decomposition.extraction.final_components(), fit.preprocessing.builder.annual_frequency, fit.preprocessing.log));
+    result["diagnostics"] = stock_seats_diagnostics(decomposition.extraction,
+        fit.preprocessing.builder.annual_frequency, fit.preprocessing.log);
     result["series_forecast_stdev_status"] = errors.status;
     result["series_forecast_stdev"] = errors.standard_errors;
     result["status"] = decomposition.extraction.fact("status");

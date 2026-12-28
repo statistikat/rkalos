@@ -28,7 +28,7 @@ seats_extract_wk(
 )
 }
 \arguments{
-\item{series}{Complete finite univariate monthly \code{ts} in original units.}
+\item{series}{Complete finite univariate monthly or quarterly \code{ts} in original units.}
 
 \item{innovation_variance}{Positive innovation variance on the model scale.}
 
@@ -43,7 +43,7 @@ A log model requires positive observations.}
 
 \item{mean_correction}{Whether the differenced model includes a mean.}
 
-\item{forecast, backcast}{Numbers of months to extend after and before
+\item{forecast, backcast}{Numbers of observations to extend after and before
 the data. Negative counts denote years. Zero requests no extension.}
 
 \item{approximation}{Approximation policy for a model that cannot be
@@ -65,13 +65,15 @@ A list with \code{status} and the \code{initial} and \code{final}
   component tables. Each table has one row per component and information
   type (value, forecast, backcast, or corresponding standard deviation).
   It gives a start year and month and a \code{values} list column
-  containing dated monthly series or empty vectors. Unavailable
+  containing dated series or empty vectors. Unavailable
   components are omitted. Some decomposition failures return an error
   status with empty tables. Invalid requests raise an error.
+  Successful extractions include the Wiener–Kolmogorov tests in
+  \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 }
 \description{
 Use Wiener–Kolmogorov signal extraction to estimate the trend, seasonal,
-and irregular components of a monthly series. Supply the model
+and irregular components of a monthly or quarterly series. Supply the model
 coefficients and innovation variance.
 }
 \details{

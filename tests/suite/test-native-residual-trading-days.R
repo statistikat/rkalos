@@ -119,7 +119,8 @@ local({
     list(values = rows$values[[1L]], start = c(rows$start_year[1L], rows$start_month[1L]))
   }
   check_route <- function(fit, label, scale, calendar_free = TRUE) {
-    expect_identical(names(fit$diagnostics), c('combined_seasonality', 'td.ftest.sa', 'td.ftest.i'),
+    expect_identical(names(fit$diagnostics), c('combined_seasonality',
+      if (scale == 'initial') 'seats_wk', 'td.ftest.sa', 'td.ftest.i'),
       info = paste(label, 'fields attached'))
     if (scale == 'initial') {
       sa <- initial_pick(fit, 'SeasonallyAdjusted')

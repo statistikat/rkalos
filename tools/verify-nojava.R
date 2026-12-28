@@ -58,6 +58,8 @@ if ("--native" %in% args) {
             identical(cap$restricted_fit$frequencies, c(4L, 12L)),
             !cap$restricted_fit$monthly_only,
             identical(rsa0$status, "ok"),
+            identical(names(rsa0$diagnostics$seats_wk), cap$seats_wk$tests),
+            all(is.finite(vapply(rsa0$diagnostics$seats_wk, "[[", 0, "p_value"))),
             identical(stats::tsp(rsa0$finalSA), stats::tsp(datasets::AirPassengers)),
             length(trend_forecast) == 24L)
   convolve <- getFromNamespace(".native_convolve", "rkalos")

@@ -1,10 +1,10 @@
 #' Extract SEATS components from a supplied SARIMA model
 #'
 #' Use Wiener–Kolmogorov signal extraction to estimate the trend, seasonal,
-#' and irregular components of a monthly series. Supply the model
+#' and irregular components of a monthly or quarterly series. Supply the model
 #' coefficients and innovation variance.
 #'
-#' @param series Complete finite univariate monthly \code{ts} in original units.
+#' @param series Complete finite univariate monthly or quarterly \code{ts} in original units.
 #' @param innovation_variance Positive innovation variance on the model scale.
 #' @param d,bd Regular and seasonal differencing orders.
 #' @param phi,theta,bphi,btheta Regular AR, regular MA, seasonal AR, and
@@ -13,7 +13,7 @@
 #' @param log Whether the model uses the logarithm of \code{series}.
 #'   A log model requires positive observations.
 #' @param mean_correction Whether the differenced model includes a mean.
-#' @param forecast,backcast Numbers of months to extend after and before
+#' @param forecast,backcast Numbers of observations to extend after and before
 #'   the data. Negative counts denote years. Zero requests no extension.
 #' @param approximation Approximation policy for a model that cannot be
 #'   decomposed as supplied. Use \code{"none"} or \code{"legacy"}.
@@ -33,9 +33,11 @@
 #'   component tables. Each table has one row per component and information
 #'   type (value, forecast, backcast, or corresponding standard deviation).
 #'   It gives a start year and month and a \code{values} list column
-#'   containing dated monthly series or empty vectors. Unavailable
+#'   containing dated series or empty vectors. Unavailable
 #'   components are omitted. Some decomposition failures return an error
 #'   status with empty tables. Invalid requests raise an error.
+#'   Successful extractions include the Wiener–Kolmogorov tests in
+#'   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 #' @seealso \code{\link{seats_from_tramo}}, \code{\link{native_tramoseats_fit}}
 seats_extract_wk <- function(series, innovation_variance, d = 0L, bd = 0L,
     phi = numeric(), theta = numeric(), bphi = numeric(), btheta = numeric(),

@@ -37,6 +37,7 @@
 // behaviour.
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -61,7 +62,27 @@ struct seats_component_series {
   std::vector<double> values;
 };
 
+// JD+ SEATS diagnostics on the initial, observed components. Estimates and
+// theoretical moments are in units of the final model's innovation variance
+// for the variance tests, and dimensionless for the correlation test.
+struct seats_wk_test {
+  std::string status = "unavailable";
+  int n = 0;
+  double estimate = std::numeric_limits<double>::quiet_NaN();
+  double theory = std::numeric_limits<double>::quiet_NaN();
+  double standard_error = std::numeric_limits<double>::quiet_NaN();
+  double p_value = std::numeric_limits<double>::quiet_NaN();
+};
+
+struct seats_wk_diagnostics {
+  seats_wk_test seasonal_variance;
+  seats_wk_test irregular_variance;
+  seats_wk_test cross_correlation;
+};
+
 struct seats_extract_wk_result {
+  // Independent of the extraction status and the historical fact grammar.
+  seats_wk_diagnostics wk_diagnostics;
   bool model_changed = false;  // successful SEATS model validation or approximation changed the model
   // The effective horizons the kernel actually ran, in months (2026-11-29
   // echo extension). The request counts follow the SEATS sign convention

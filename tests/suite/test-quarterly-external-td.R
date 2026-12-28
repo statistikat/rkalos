@@ -19,9 +19,13 @@ local({
   sa <- observed(raw$D11)
   expect_true(length(raw$D11) > length(series) && any(sa != x13$finalSA))
   check(x13, log(sa), log(observed(raw$D13)))
+  expect_null(x13$diagnostics$seats_wk)
 
   seats <- rkalos::native_tramoseats_fit(series, user = list(promotion = promotion), control = control)
   initial <- seats$initial[seats$initial$information == "Value", ]
   component <- function(name) initial$values[[match(name, initial$component)]]
   check(seats, component("SeasonallyAdjusted"), component("Irregular"))
+  wk <- seats$diagnostics$seats_wk
+  expect_identical(names(wk), c("seasonal_variance", "irregular_variance", "cross_correlation"))
+  expect_true(all(is.finite(vapply(wk, "[[", 0, "p_value"))))
 })
