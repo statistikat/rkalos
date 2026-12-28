@@ -84,6 +84,7 @@ for (header in names(cases)) {
 }
 expect_identical(c(rows, innovations), c(126L, 891L))
 expect_identical(rkalos::capabilities()$estimated_x13_fit$templates, c("RSA0", "RSA1", "RSA2c"))
+expect_identical(rkalos::capabilities()$estimated_x13_fit$frequencies, c(4L, 12L))
 quarterly <- rkalos::native_x13_estimated_fit(UKgas)
 expect_identical(quarterly$status, "available")
 expect_identical(tsp(quarterly$finalSA), tsp(UKgas))

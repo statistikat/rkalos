@@ -1,8 +1,18 @@
 # rkalos implementation status
 
-Updated **2026-11-29**. Persephone uses the independent rkalos package.
-The R package runs without Persephone or Java. Numerical roadmap and canonical reference evidence belong to
-[kalos](../kalos/IMPLEMENTATION_STATUS.md).
+The [README](README.md) describes the current workflows. The
+[core lock](core.lock.json) identifies the bundled Kalos revision.
+Fixed, automatic and estimated X-13 and all seven TRAMO–SEATS templates
+support monthly and quarterly data. Standalone TRAMO preprocessing
+supports monthly TR1, TR3 and TRfull.
+
+By default, rkalos uses R’s configured BLAS and LAPACK. A separate OpenBLAS
+build is available. The R package runs without Persephone or Java. See
+[Kalos](https://github.com/statistikat/kalos/blob/main/IMPLEMENTATION_STATUS.md)
+for the numerical roadmap.
+
+The entries below record earlier checkpoints. Version numbers, pending work
+and test counts describe the code at each checkpoint.
 
 ## Joint information and non-log pseudo-additive fits
 
@@ -2462,7 +2472,7 @@ large constants in the sigma generator (`1e300` and `1e298`) at their
 correctly rounded binary64 values reproduced the final two cases. The
 standard suite continues to report the host-R differences. The fixture
 bytes, native calculations and tolerances were preserved.
-[Exact fixture reader](inst/tinytest/helpers/fixtures.R) · [Sigma replay](tests/suite/test-native-x11-sigma.R) · [Replacement replay](tests/suite/test-native-x11-replacement.R)
+[Exact fixture reader](tests/suite/helpers/fixtures.R) · [Sigma replay](tests/suite/test-native-x11-sigma.R) · [Replacement replay](tests/suite/test-native-x11-replacement.R)
 
 **Generator portability update.** The installed test harness now supplies the
 capture host's trigonometry using the pinned Kalos glibc kernels. It parses
@@ -3983,17 +3993,5 @@ verification passes with `--native` on the new build; `R CMD build` clean;
 Accurate final-fit covariance and accurate residual/interpolation reporting stay
 at their existing defaults; explicit legacy modes remain Java-free. JDemetra MSR
 iteration behavior stays the default, with the published cap also available.
-Historical `persephone_native_*`/forecast result classes are retained. This
-experimental package does not implement full seasonal-adjustment fitting.
-
-## Next work
-
-1. Track integration and platform checks after the initial GitHub publication.
-2. Add R conversions/tests only as Kalos delivers each next numerical slice.
-3. Keep pinned source/fixture refreshes reviewable, regenerate Rcpp registrations
-   when signatures change, and run archive checks and serial/no-Java lanes.
-4. Expand platform qualification through the configured Linux/macOS/Windows CI.
-   Remote workflow configuration is not a claim that those runs have passed.
-
-The shipped X-13 routes use the documented legacy sigma-weight default at
-the R boundary. The next full-method capability gate is TRAMO/SEATS 24-D.
+Historical `persephone_native_*` and forecast result classes are retained.
+Use `rkalos::capabilities()` to check supported seasonal-adjustment fits.

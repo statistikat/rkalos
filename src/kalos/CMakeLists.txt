@@ -184,6 +184,17 @@ if(KALOS_SANITIZERS)
 endif()
 if(KALOS_BUILD_TESTS)
   enable_testing()
+  # Exercise the original CSV replay drivers as well as the generated-header
+  # tests. A stale refusal in a standalone driver otherwise goes undetected.
+  foreach(verifier IN ITEMS verify_seats_wk_extraction verify_tramo_arma_selection
+      verify_tramo_model_builder verify_hostlineage)
+    add_executable(${verifier} tools/${verifier}.cpp)
+    target_link_libraries(${verifier} PRIVATE kalos::kalos)
+    add_test(NAME ${verifier} COMMAND ${verifier})
+    set_tests_properties(${verifier} PROPERTIES
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      ENVIRONMENT "KALOS_NUM_THREADS=2;OMP_NUM_THREADS=2;OPENBLAS_NUM_THREADS=1")
+  endforeach()
   foreach(test_name IN ITEMS
     test_arma_diagnostics
     test_combined_seasonality

@@ -17,8 +17,8 @@ native_tramoseats_fit(
 }
 \arguments{
 \item{series}{Complete finite univariate monthly or quarterly \code{ts}. \code{RSA0}
-requires enough observations to fit the airline model. \code{RSA1},
-\code{RSA3}, and \code{RSAfull} require at least 24.}
+requires enough observations to fit the airline model. The other
+templates require at least 24 observations.}
 
 \item{template}{RSA0 through RSA5 or RSAfull. The TR prefix is also accepted. Matching is case-insensitive.}
 
@@ -61,7 +61,7 @@ An object of class \code{native_tramoseats_fit}. A successful
   \code{series_forecast_stdev_status} is \code{"available"},
   \code{series_forecast_stdev} gives dated standard errors for forecasts
   of the original series. A zero forecast horizon reports
-  \code{"no_requested_predictions"}. \code{RSAfull} also returns selected calendar
+  \code{"no_requested_predictions"}. Templates with calendar tests also return selected calendar
   terms in \code{model$calendar}, and their observed and future effects
   in \code{calendar_effect} and \code{calendar_effect_forecast}.
 }
@@ -72,10 +72,12 @@ effects to the appropriate components.
 }
 \details{
 \code{RSA0} fits the airline model to levels. \code{RSA1} also selects
-the transformation and outliers. \code{RSA3} additionally selects the
-model orders, and \code{RSAfull} also considers trading-day, leap-year,
-and Easter effects. Decomposition is additive for level fits and
-multiplicative for log fits.
+the transformation and outliers. \code{RSA2} adds working-day, leap-year,
+and Easter tests to \code{RSA1}. \code{RSA3} adds automatic model orders
+to \code{RSA1}. \code{RSA4} and \code{RSA5} extend \code{RSA3} with
+leap-year and Easter tests and a working-day or trading-day test,
+respectively. \code{RSAfull} considers both day groupings. Decomposition
+is additive for level fits and multiplicative for log fits.
 
 The combined test for seasonality in the seasonal-irregular series is
 in \code{diagnostics$combined_seasonality}. Its summary is

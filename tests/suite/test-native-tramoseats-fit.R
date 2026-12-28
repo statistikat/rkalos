@@ -90,3 +90,28 @@ expect_error(rkalos::native_tramoseats_fit(stats::ts(1:8, frequency = 12)), "deg
 expect_error(rkalos::native_tramoseats_fit(x, forecast = 1.5), "integer")
 expect_error(rkalos::native_tramoseats_fit(x, backcast = -.Machine$integer.max), "range")
 expect_identical(rkalos::capabilities()$tramo_seats_fit$templates, c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"))
+
+local({
+  cap <- rkalos::capabilities()$tramo_seats_fit
+  expect_identical(cap$frequencies, c(4L, 12L))
+  expect_identical(cap$quarterly_templates, cap$templates)
+  expect_identical(names(cap$by_template), cap$templates)
+  for (template in c("RSA2", "RSA4", "RSA5")) {
+    spec <- cap$by_template[[template]]
+    days <- if (template == "RSA5") "trading_days" else "working_days"
+    expect_identical(spec$calendar, c(days, "leap_year", "easter"))
+    expect_identical(spec$calendar_effect, c("observed", "forecast"))
+    expect_identical(spec$identification, if (template != "RSA2") "reference_retries")
+    for (series in list(UKgas, AirPassengers)) {
+      fit <- rkalos::native_tramoseats_fit(series, template)
+      expect_identical(fit$status, "ok")
+      expect_identical(fit$template, template)
+      expect_true(fit$mode %in% spec$modes)
+      expect_identical(names(fit$residuals), spec$residuals)
+      expect_identical(tsp(fit$calendar_effect), tsp(series))
+      expect_identical(fit$series_forecast_stdev_status, "available")
+      expect_identical(tsp(fit$calendar_effect_forecast), tsp(fit$series_forecast_stdev))
+      expect_identical(length(fit$calendar_effect_forecast), as.integer(2 * frequency(series)))
+    }
+  }
+})

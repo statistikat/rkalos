@@ -54,6 +54,9 @@ if ("--native" %in% args) {
   templates <- c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull")
   stopifnot(identical(cap$tramo_seats_fit$templates, templates),
             identical(cap$tramo_seats_fit$quarterly_templates, templates),
+            identical(names(cap$tramo_seats_fit$by_template), templates),
+            identical(cap$restricted_fit$frequencies, c(4L, 12L)),
+            !cap$restricted_fit$monthly_only,
             identical(rsa0$status, "ok"),
             identical(stats::tsp(rsa0$finalSA), stats::tsp(datasets::AirPassengers)),
             length(trend_forecast) == 24L)

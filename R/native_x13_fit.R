@@ -24,7 +24,7 @@
 # and the ARIMA route stay outside. The completed fit reports combined SI
 # seasonality; capabilities() reports the
 # restricted_fit scope for callers to gate on.
-#' Seasonally adjust a monthly series with a custom X-13 specification
+#' Seasonally adjust a monthly or quarterly series with a custom X-13 specification
 #'
 #' \code{native_x13_fit()} adjusts for supplied regression effects and
 #' applies X-11 decomposition with specified filters.
@@ -32,8 +32,8 @@
 #' and seasonal ARIMA model, then estimates the effects and applies X-11
 #' with automatic seasonal and Henderson filter selection.
 #'
-#' @param series Complete finite univariate monthly \code{ts} or numeric
-#'   vector in observation order.
+#' @param series Complete finite monthly or quarterly observations as a
+#'   univariate \code{ts} or numeric vector in observation order.
 #' @param variables List of fixed regression effects. Each element has
 #'   \code{class}, \code{effect}, numeric \code{coefficient}, and
 #'   \code{columns}, a list with one observed-length numeric vector per
@@ -43,10 +43,11 @@
 #'   \code{"seasonally_adjusted"}, \code{"series"}, or \code{"calendar_effect"}.
 #'   Use \code{"undefined"} to leave the assignment unspecified.
 #' @param log Whether to use logs for preadjustment. Requires positive data.
-#' @param seasonal Fixed seasonal filter names, one for each of the 12
-#'   calendar months, chosen from \code{"stable"}, \code{"s3x1"},
+#' @param seasonal Fixed seasonal filter names, one per month or quarter.
+#'   Choose from \code{"stable"}, \code{"s3x1"},
 #'   \code{"s3x3"}, \code{"s3x5"}, \code{"s3x9"}, and \code{"s3x15"}.
-#'   If named, use \code{"1"} through \code{"12"}.
+#'   If named, use \code{"1"} through \code{"4"} for quarters or
+#'   \code{"1"} through \code{"12"} for months.
 #' @param trend_length Odd Henderson filter length of at least five.
 #' @param sigma Extreme-value weighting rule, \code{"legacy"} or
 #'   \code{"accurate"}. \code{NULL} uses \code{"legacy"}.
@@ -60,9 +61,9 @@
 #'   \code{"pseudo_additive"}.
 #' @param backcast,forecast Extension counts before and after the data.
 #'   \code{native_x13_fit()} requires zero. For the automatic fit, positive
-#'   counts denote months and negative counts denote years.
-#' @param frequency,start_period,first_year Calendar frequency (12) and
-#'   first month (1–12) and year. For a numeric vector, supply
+#'   counts denote periods and negative counts denote years.
+#' @param frequency,start_period,first_year Calendar frequency (4 or 12),
+#'   first quarter (1–4) or month (1–12), and year. For a numeric vector, supply
 #'   \code{frequency} and \code{start_period}, and supply \code{first_year}
 #'   for the automatic fit. The fixed fit dates a vector from year 1.
 #'   For a \code{ts}, these can be read from the series. Explicit calendar
@@ -181,6 +182,9 @@
 #'   trend_length = 13L)
 #' fit$status
 #' head(fit$finalSA)
+#' quarterly <- native_x13_fit(UKgas, seasonal = rep("s3x9", 4),
+#'   trend_length = 5L)
+#' head(quarterly$finalSA)
 native_x13_fit <- function(series,variables=list(),log=FALSE,seasonal,trend_length,
     sigma=NULL,msr_policy="jdplus",frequency=NULL,start_period=NULL,lower_sigma=1.5,
     upper_sigma=2.5,mode="additive",backcast=0,forecast=0) {

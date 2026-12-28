@@ -19,8 +19,9 @@ in **thousands of passengers**, from January 1949 to December 1960.
 ## How a dated R series reaches Kalos
 
 Kalos implements the statistical calculations in C++17. The rkalos package
-bundles a specific revision of the core and links it to LP64 OpenBLAS for
-linear algebra. Rcpp passes the core the observations, starting year,
+bundles a specific revision of the core. By default it uses the LP64 BLAS
+and LAPACK configured by R. A separate OpenBLAS build is available for
+comparison. Rcpp passes the core the observations, starting year,
 starting period and frequency of an R `ts`.
 Those dates matter. Moving the same values forward a month changes which
 weekday and holiday regressors line up with them. rkalos returns fitted

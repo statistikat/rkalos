@@ -2854,7 +2854,7 @@ X13AutomaticFitResult fit_regular(const X13AutomaticRequest& request, bool fixed
     throw std::invalid_argument("x13 automatic fit requires a non-empty series");
   }
   if (request.frequency != 12 && request.frequency != 4) {
-    out.status = "unsupported:x13 automatic fit monthly series only";
+    out.status = "unsupported:x13 automatic fit monthly or quarterly series only";
     return out;
   }
   if (request.first_period < 1 || request.first_period > request.frequency) {

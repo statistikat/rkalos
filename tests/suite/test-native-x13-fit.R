@@ -223,14 +223,37 @@ local({
     expect_true(is.list(rf))
     expect_identical(names(rf),c('schema_version','native_x13_fit_restricted',
       'fixed_coefficients_only','fixed_seasonal_requests_only','fixed_trend_length_only',
-      'sigma_policy_default','zero_horizon_only','monthly_only','frequency','modes',
+      'sigma_policy_default','zero_horizon_only','monthly_only','frequency','frequencies','modes',
       'refusals','entry_points'))
     expect_true(rf$fixed_coefficients_only && rf$fixed_seasonal_requests_only &&
-      rf$fixed_trend_length_only && rf$zero_horizon_only && rf$monthly_only)
+      rf$fixed_trend_length_only && rf$zero_horizon_only && !rf$monthly_only)
     expect_identical(rf$sigma_policy_default,'legacy',info='maintainer 2026-11-17')
     expect_identical(rf$frequency,12L)
+    expect_identical(rf$frequencies,c(4L,12L))
     expect_identical(rf$modes,c('additive','multiplicative','log_additive','pseudo_additive'))
     expect_identical(rf$schema_version,2L)
     expect_true(grepl('restricted',c1$reason))
   })
+})
+
+local({
+  # Begin in Q2 so a monthly or January-based interpretation changes the dates.
+  series <- window(UKgas, start = c(1960, 2))
+  filters <- rep("s3x9", 4L)
+  fit <- rkalos::native_x13_fit(series, seasonal = filters, trend_length = 5L)
+  expect_identical(fit$status, "available")
+  expect_identical(c(fit$frequency, fit$start_period), c(4L, 2L))
+  expect_identical(tsp(fit$finalSA), tsp(series))
+  expect_true(all(is.finite(fit$finalSA)))
+  expect_equal(as.numeric(fit$finalSA[c(1, 49, 107)]),
+               c(120.230629672258, 240.424707351788, 681.209181993222), tolerance = 1e-10)
+  vector_fit <- rkalos::native_x13_fit(as.numeric(series), frequency = 4L, start_period = 2L,
+                                       seasonal = filters, trend_length = 5L)
+  expect_identical(tsp(vector_fit$finalSA), c(1.25, 27.75, 4))
+  expect_identical(as.numeric(vector_fit$finalSA), as.numeric(fit$finalSA))
+  expect_identical(rkalos::native_x13_fit(series, seasonal = filters, trend_length = 5L,
+                                         forecast = 1L)$status,
+                   "unsupported:x13 fit requires zero horizons")
+  expect_error(rkalos::native_x13_fit(series, seasonal = rep("s3x9", 12L), trend_length = 5L),
+               "one entry per calendar period")
 })

@@ -1,6 +1,6 @@
 # Capabilities refer to the bundled, qualified surface, not planned features.
 # The legacy fit field describes unrestricted fitting. Use restricted_fit
-# and automatic_fit for qualified X-13 routes and tramo_seats_fit for RSA0.
+# and automatic_fit for qualified X-13 routes and tramo_seats_fit for TRAMO–SEATS.
 #' Inspect available analyses and input requirements
 #'
 #' Find the seasonal-adjustment methods, templates, and diagnostics supported
@@ -10,11 +10,35 @@
 #'   \code{automatic_fit}, \code{estimated_x13_fit},
 #'   \code{tramo_preprocessing}, and \code{tramo_seats_fit} describe the
 #'   supported inputs and outputs for the corresponding fit functions.
+#'   For these seasonal-adjustment fits, \code{frequencies} lists the supported
+#'   periods per year. The legacy \code{frequency} field retains the monthly
+#'   value of 12. Standalone TRAMO preprocessing requires monthly data.
 #'   \code{primitives} lists the individual numerical operations. The
 #'   top-level \code{fit} flag refers to unrestricted fitting.
 #' @examples
 #' capabilities()$tramo_seats_fit$templates
 capabilities <- function() {
+    frequencies <- c(4L, 12L)
+    residuals <- c("tsres", "ser", "lb", "doornikhansen")
+    rsa1 <- list(modes = c("additive", "multiplicative"), residuals = residuals,
+                 outlier_types = c("AO", "LS", "TC"), tc_rate = 0.7,
+                 series_forecast_stdev = TRUE)
+    rsa3 <- list(modes = rsa1$modes, residuals = residuals,
+                 identification = "reference_retries", seasonal_restart = TRUE,
+                 fast_mean_refit = TRUE, series_forecast_stdev = TRUE)
+    calendar <- function(days) {
+        list(calendar = c(days, "leap_year", "easter"),
+             calendar_effect = c("observed", "forecast"))
+    }
+    templates <- list(
+        RSA0 = list(modes = "additive", residuals = residuals, series_forecast_stdev = TRUE),
+        RSA1 = rsa1,
+        RSA2 = c(rsa1, calendar("working_days")),
+        RSA3 = rsa3,
+        RSA4 = c(rsa3, calendar("working_days")),
+        RSA5 = c(rsa3, calendar("trading_days")),
+        RSAfull = c(rsa3, calendar(c("working_days", "trading_days"))))
+
     list(backend = "native", schema_version = 2L,
                 status = "unimplemented", fit = FALSE,
                 native_x13_fit_restricted = TRUE,
@@ -31,30 +55,20 @@ capabilities <- function() {
                                   calendar = c("working_days", "trading_days", "leap_year", "easter"))),
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   entry_point = "native_tramo_preprocess"),
-                tramo_seats_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"), aliases = c("TR0", "TR1", "TR2", "TR3", "TR4", "TR5", "TRfull"),
-                  quarterly_templates = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"),
-                  by_template = list(
-                    RSA0 = list(modes = "additive", residuals = c("tsres", "ser", "lb", "doornikhansen"),
-                                series_forecast_stdev = TRUE),
-                    RSA1 = list(modes = c("additive", "multiplicative"), residuals = c("tsres", "ser", "lb", "doornikhansen"),
-                                outlier_types = c("AO", "LS", "TC"), tc_rate = 0.7,
-                                series_forecast_stdev = TRUE),
-                    RSA3 = list(modes = c("additive", "multiplicative"), residuals = c("tsres", "ser", "lb", "doornikhansen"),
-                                identification = "reference_retries", seasonal_restart = TRUE,
-                                fast_mean_refit = TRUE, series_forecast_stdev = TRUE),
-                    RSAfull = list(modes = c("additive", "multiplicative"), residuals = c("tsres", "ser", "lb", "doornikhansen"),
-                                   calendar = c("working_days", "trading_days", "leap_year", "easter"),
-                                   calendar_effect = c("observed", "forecast"), series_forecast_stdev = TRUE)),
-                  series_forecast_stdev = TRUE, residuals = c("tsres", "ser", "lb", "doornikhansen"),
-                  frequency = 12L, complete_finite_input_only = TRUE, mode = c("additive", "multiplicative"),
+                tramo_seats_fit = list(available = TRUE, templates = names(templates),
+                  aliases = c("TR0", "TR1", "TR2", "TR3", "TR4", "TR5", "TRfull"),
+                  quarterly_templates = names(templates), by_template = templates,
+                  series_forecast_stdev = TRUE, residuals = residuals,
+                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = TRUE,
+                  mode = c("additive", "multiplicative"),
                   entry_point = "native_tramoseats_fit"),
                 estimated_x13_fit = list(available = TRUE, templates = c("RSA0", "RSA1", "RSA2c"),
                   quarterly_templates = c("RSA0", "RSA1", "RSA2c"),
-                  frequency = 12L, complete_finite_input_only = TRUE, forecast = 12L, backcast = 0L,
+                  frequency = 12L, frequencies = frequencies, complete_finite_input_only = TRUE, forecast = 12L, backcast = 0L,
                   residuals = c("tsres", "ser", "lb", "doornikhansen"),
                   series_forecast_stdev = TRUE, entry_point = "native_x13_estimated_fit"),
                 combined_seasonality = list(getter = "diagnostics.seas-si-combined",
-                  tramo_seats_fit = c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull"), restricted_x13_fit = TRUE,
+                  tramo_seats_fit = names(templates), restricted_x13_fit = TRUE,
                   automatic_x13_fit = TRUE, estimated_x13_fit = c("RSA0", "RSA1", "RSA2c"),
                   minimum_years = 3L),
                 adjusted_seasonality = list(tests = c("seas-sa-qs", "seas-sa-f"), frequency = 12L,
@@ -87,8 +101,8 @@ capabilities <- function() {
                   fixed_trend_length_only = TRUE,    # odd Henderson >= 5; the automatic 0 is refused
                   sigma_policy_default = "legacy",   # maintainer 2026-11-17: NULL/omitted sigma is "legacy" at this interface; the core keeps its explicitness contract (raw entries refuse a missing policy)
                   zero_horizon_only = TRUE,          # backcast = forecast = 0 is the only delivered domain
-                  monthly_only = TRUE,               # qualified on the frequency-12 corpus only
-                  frequency = 12L,
+                  monthly_only = FALSE,
+                  frequency = 12L, frequencies = frequencies,
                   modes = c("additive", "multiplicative", "log_additive", "pseudo_additive"),
                   refusals = "verbatim unsupported: statuses from the core; see IMPLEMENTATION_STATUS.md",
                   entry_points = "native_x13_fit(), native_x13_preadjust(), native_x13_restore()"),
@@ -125,12 +139,12 @@ capabilities <- function() {
                     sigma_policy_default = "legacy", # same maintainer 2026-11-17 decision as restricted_fit; $sigma_provenance reports "legacy (default)" vs "(explicit)"
                     horizon_tables = c("a1a", "a1b", "d11a", "d12a", "d16a", "d18a",
                                        "d11b", "d12b", "d16b", "d18b"),
-                    horizon_envelope = "backcast/forecast month counts, a negative count meaning |h| annual frequencies (the core normalizes); the 21-H.4 initialStep route extends the downstream composition only \u2014 decisions, landing and the preadjustment stay horizon-invariant",
+                    horizon_envelope = "backcast/forecast period counts, a negative count meaning |h| annual frequencies (the core normalizes); the 21-H.4 initialStep route extends the downstream composition only \u2014 decisions, landing and the preadjustment stay horizon-invariant",
                                          # replaces zero_horizon_only (schema 3L): R-qualified by the 4-case JVM horizon capture in test-native-x13-horizon.R; the RESTRICTED fit stays zero-horizon-only
                     modes = c("additive", "multiplicative", "log_additive", "pseudo_additive")
                   ),
                   monthly_only = FALSE, quarterly_templates = c("RSA3", "RSA4", "RSA5c"),
-                  frequency = 12L,
+                  frequency = 12L, frequencies = frequencies,
                   complete_finite_input_only = TRUE, # missing-value interpolation is not part of the automatic description build
                   residuals = c("tsres", "ser", "lb", "doornikhansen"), # final-model public diagnostics of an available fit (M7 cutover: the nine-case double-JVM oracle plus the R-boundary pin test-native-x13-automatic-diagnostics.R; the Doornik-Hansen arm is the bridge capture domain); additive field, schema stays 3L
                   deferred = "calendar and user-variable detection answer 'unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)'; automatic-trading-days detection runs the core's pinned ATD machine at the requested td_clustering (the day_clustering ordinal 0 = td2 ... 8 = td7, default 0 = td2; the clustering pass-through of the 21-I stage-3 envelope amendment, ruling (c) 2026-11-28) and the core's default estimation tolerance (21-I stage 1) and easter detection runs the core's pinned EasterDetectionModule battery at the decoder's default candidate durations and estimation tolerance (21-I stage 2)",

@@ -19,19 +19,29 @@ y <- ts(100 + sin(seq_len(120)/3), start=c(2000,1), frequency=12)
 prepared <- rkalos::prepare_inputs(y)
 objective <- rkalos::arma_objective_setup(y, ar=NA_real_, initial=list(ar=0.2))
 fit <- rkalos::arma_optimize(objective)
+fit$status
 rkalos::fixed_likelihood(y, ar=0.3)$likelihood
 ```
 
-`capabilities()` describes delivered numerical operations. Use the exported `native_x13_fit()` and `native_x13_fit_automatic()` for the restricted and automatic monthly X-13 routes described there. Use explicit status
-fields when deciding whether inference or prediction results are available.
-The accurate covariance policy is the default; legacy comparison modes remain
-Java-free. Existing `persephone_native_*` result class names are retained for
-serialization compatibility. Persephone consumes this package as a required
-runtime dependency; its application objects stay in Persephone.
+With this large level and small variation, the fitted AR coefficient is close
+to one. The optimizer uses the analytic AR(1) score when a finite-difference
+gradient cannot be certified near this boundary.
+
+## Monthly and quarterly fits
+
+Use `rkalos::capabilities()` to inspect fit requirements and diagnostics. The
+`frequencies` field lists supported periods per year. The legacy `frequency`
+field retains the monthly value of 12. Check the fit status before using
+predictions. The default covariance policy is accurate. The package keeps
+existing `persephone_native_*` class names so saved objects remain readable.
+
+Use `native_x13_fit()` for fixed coefficients, one filter per quarter or
+month, a fixed Henderson length and no extension. Use
+`native_x13_fit_automatic()` for automatic model and filter selection.
 
 For TRAMO preprocessing, use `tramo_critical_value()` for the outlier threshold,
 `tramo_seasonality()` for the monthly detector, and `tramo_transform_decision()`
-for the non-robust log/level decision. For a complete monthly series,
+for the non-robust log/level decision. For a complete monthly or quarterly series,
 `native_tramoseats_fit()` estimates the RSA0 airline model and returns the
 seasonally adjusted series, trend, seasonal and irregular components.
 The `final` table includes component standard deviations and forecast
@@ -39,8 +49,9 @@ uncertainty. The `merged` table contains the final product forecasts.
 For the preprocessing original-series forecast error (`y_ef`), use
 `series_forecast_stdev` and its `series_forecast_stdev_status` field.
 The fitted residuals and their standard error are available as
-`fit$residuals$tsres` and `fit$residuals$ser`. The 24-lag Ljung–Box
-test of residual independence is available as `fit$residuals$lb`. The
+`fit$residuals$tsres` and `fit$residuals$ser`. The Ljung–Box test of residual
+independence uses 24 monthly or 16 quarterly lags and is available as
+`fit$residuals$lb`. The
 Doornik–Hansen test of residual normality is available as
 `fit$residuals$doornikhansen`. Each test reports its statistic,
 upper-tail probability and degrees of freedom.
@@ -58,40 +69,33 @@ coefficients supplied by a caller. The monthly legacy SEATS retries cover
 airline seasonal MA replacement and the mean-free (2,1,0)(1,1,0) seasonal
 AR-to-MA refit, including the merged product series for fitted AO/LS effects.
 
-Use `native_tramoseats_fit(series, "RSA1")` for monthly TR1 estimation
-and SEATS extraction from the original observations. It restores detected
-additive outliers, level shifts and transitory changes (monthly decay 0.7) in the final components. Its per-template capability
-descriptor lists available residual diagnostics and forecast errors. The
-dated standard errors in `series_forecast_stdev` describe the original series.
+The seven TRAMO–SEATS templates work at both frequencies. The calendar
+column lists candidate effects. The fit reports the selected terms in
+`model$calendar` and their dated effects in `calendar_effect` and
+`calendar_effect_forecast`.
 
-`native_tramo_preprocess(series, "TR1")` fits the stock monthly TR1
-preprocessing model. Its result contains the selected transformation,
-fitted airline parameters, dated residuals and estimated outlier effects.
-The residual standard error and the Ljung–Box and Doornik–Hansen statistics
-and probabilities are available on all four monthly templates. RSA3 and RSAfull use the
-number of selected AR and MA parameters for its Ljung–Box degrees of freedom.
+| Template | Model and preprocessing | Calendar tests |
+| --- | --- | --- |
+| RSA0 | Airline model on levels | None |
+| RSA1 | Airline with transformation and outlier selection | None |
+| RSA2 | As RSA1 | Working days, leap year and Easter |
+| RSA3 | As RSA1 with automatic SARIMA orders | None |
+| RSA4 | As RSA3 | Working days, leap year and Easter |
+| RSA5 | As RSA3 | Trading days, leap year and Easter |
+| RSAfull | As RSA3 | Working or trading days, leap year and Easter |
 
-Use `native_tramo_preprocess(series, "TR3")` or
-`native_tramoseats_fit(series, "RSA3")` for monthly automatic SARIMA
-order selection. The fitted model exposes its orders, coefficients and dated
-residuals. RSA3 also exposes SEATS components and original-series forecast
-errors. Identification supports seasonal restarts, fourth-pass mean refits
-and reference-comparison retries, including reduced outlier thresholds and
-last-chance estimation.
-
-Use `native_tramo_preprocess(series, "TRfull")` or
-`native_tramoseats_fit(series, "RSAfull")` for automatic monthly stock
-calendar selection. The fitted model reports the named calendar coefficients
-separately from outliers. The complete fit also returns dated observed and
-forecast calendar effects on the original series scale.
+Standalone preprocessing with `native_tramo_preprocess()` requires monthly
+data and supports TR1, TR3 and TRfull. It returns fitted coefficients, dated
+residuals and estimated effects. TR3 and TRfull support seasonal restarts
+and model-selection retries.
 
 Use `native_x13_estimated_fit(series, template)` with `"RSA0"`,
-`"RSA1"` or `"RSA2c"` for stock monthly X-13
+`"RSA1"` or `"RSA2c"` for stock monthly or quarterly X-13
 fits with estimated airline coefficients and automatic X-11 filter
 selection. RSA0 fits on the original scale. RSA1 selects the
 transformation and outliers. RSA2c also tests working-day, leap-year
 and Easter effects. All return their final components and
-the stock twelve-month forecasts with their original-series standard errors.
+one year of forecasts with original-series standard errors.
 The residual record includes the standard error, Ljung–Box and Doornik–Hansen tests.
 
 TRAMO-SEATS and fixed, automatic and stock estimated X-13 fits return the combined SI
