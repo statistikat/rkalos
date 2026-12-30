@@ -19,8 +19,10 @@
 //
 // Envelope (fail-closed, pinned docs/contracts/seats-wk-extraction-contract
 // .md): monthly and quarterly series, Burman/WK or exact diffuse Kalman
-// smoothing, a non-zero innovation variance (var 0 takes the JVM
-// ConcentratedLikelihood variance path). Legacy approximation includes
+// smoothing, finite observations (positive for log models), finite
+// nonnegative innovation variance. Zero estimates the variance
+// from at least three years of data with the supplied SARIMA
+// parameters and positive residual degrees of freedom. Legacy approximation includes
 // the low-order MA rules, seasonal AR and MA replacements, and order
 // reductions with likelihood refits. Noisy mode adds white noise to the
 // aggregate when the sum of the component spectral minima is negative.

@@ -30,7 +30,10 @@ seats_extract_wk(
 \arguments{
 \item{series}{Complete finite univariate monthly or quarterly \code{ts} in original units.}
 
-\item{innovation_variance}{Positive innovation variance on the model scale.}
+\item{innovation_variance}{A finite variance on the model scale. A positive
+  value supplies the variance directly. Zero estimates it before model
+  approximation and requires at least three years of observations and
+  positive residual degrees of freedom after differencing.}
 
 \item{d, bd}{Regular and seasonal differencing orders.}
 
@@ -76,7 +79,8 @@ A list with \code{status} and the \code{initial} and \code{final}
 \description{
 Use Burman filters or Kalman smoothing to estimate the trend, seasonal,
 and irregular components of a monthly or quarterly series. Supply the model
-coefficients and innovation variance.
+coefficients and either specify the innovation variance or estimate it
+at those coefficients.
 }
 \details{
 With \code{approximation = "legacy"}, supported alternatives

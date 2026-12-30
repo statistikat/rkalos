@@ -2,10 +2,14 @@
 #'
 #' Use Burman filters or Kalman smoothing to estimate the trend, seasonal,
 #' and irregular components of a monthly or quarterly series. Supply the model
-#' coefficients and innovation variance.
+#' coefficients and either specify the innovation variance or estimate it
+#' at those coefficients.
 #'
 #' @param series Complete finite univariate monthly or quarterly \code{ts} in original units.
-#' @param innovation_variance Positive innovation variance on the model scale.
+#' @param innovation_variance A finite variance on the model scale. A positive
+#'   value supplies the variance directly. Zero estimates it before model
+#'   approximation and requires at least three years of observations and
+#'   positive residual degrees of freedom after differencing.
 #' @param d,bd Regular and seasonal differencing orders.
 #' @param phi,theta,bphi,btheta Regular AR, regular MA, seasonal AR, and
 #'   seasonal MA coefficients, respectively, in increasing lag order.

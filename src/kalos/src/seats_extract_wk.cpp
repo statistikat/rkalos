@@ -668,6 +668,69 @@ int extrap(int n, int period) {
   return static_cast<int>(months);
 }
 
+vd differenced_series(const tramo_seats_model_request& model) {
+  const auto filter = detail::pinned_differencing_polynomial(model.period, model.d, model.bd);
+  if (!model.log) return detail::pinned_backfilter_apply(filter, model.series);
+  auto transformed = model.series;
+  for (auto& value : transformed) value = detail::fdlibm_log(value);
+  return detail::pinned_backfilter_apply(filter, transformed);
+}
+
+// The supplied-model likelihood deducts just the AR and MA orders. A
+// refitted approximation also deducts the estimated mean and variance.
+std::optional<double> likelihood_variance(const tramo_seats_model_request& model,
+                                         const vd& y, const vd& mean, bool refitted) {
+  auto parameters = model.phi;
+  const auto append_seasonal = [&](const vd& block) {
+    // For supplied models, match Sarima::seasonal_ar/seasonal_ma in
+    // ucarima_engine.hpp. At orders above one, JD+ 3.9 uses only lags
+    // strictly below the coefficient count. The declared orders still
+    // determine the filter dimension and the residual degrees of freedom.
+    const auto active = !refitted && block.size() > 1
+        ? (block.size() - 1) / model.period : block.size();
+    parameters.insert(parameters.end(), block.begin(), block.begin() + active);
+    parameters.insert(parameters.end(), block.size() - active, 0.);
+  };
+  append_seasonal(model.bphi);
+  parameters.insert(parameters.end(), model.theta.begin(), model.theta.end());
+  append_seasonal(model.btheta);
+  const auto count = parameters.size() + (refitted ? model.mean_correction + 1 : 0);
+  if (y.size() <= count) return std::nullopt;
+  const auto likelihood = detail::pinned_deviances_evaluate(y, model.phi.size(),
+      model.bphi.size(), model.theta.size(), model.btheta.size(), model.period, mean, parameters);
+  if (!likelihood) return std::nullopt;
+  return likelihood->ssq_err / static_cast<double>(y.size() - count);
+}
+
+// Check the sample before the decomposition validator builds a potentially
+// oversized differencing polynomial. The validator handles invalid orders.
+void check_variance_sample(const tramo_seats_model_request& model) {
+  if ((model.period != 4 && model.period != 12) || model.d < 0 || model.bd < 0) return;
+  if (model.series.size() < 3u * model.period)
+    throw std::invalid_argument("seats_extract_wk: estimating variance requires three years of observations");
+  const auto lost = static_cast<std::int64_t>(model.d) +
+                    static_cast<std::int64_t>(model.period) * model.bd;
+  if (model.series.size() <= static_cast<std::size_t>(lost))
+    throw std::invalid_argument("seats_extract_wk: differencing must leave observations");
+  if (model.series.size() - lost <= model.phi.size() + model.bphi.size() +
+                                      model.theta.size() + model.btheta.size())
+    throw std::invalid_argument("seats_extract_wk: variance estimation requires positive residual degrees of freedom");
+}
+
+double supplied_model_variance(const tramo_seats_model_request& model) {
+  const auto y = differenced_series(model);
+  for (const auto x : y)
+    if (!std::isfinite(x))
+      throw std::invalid_argument("seats_extract_wk: non-finite differenced observation");
+  const vd mean(model.mean_correction ? y.size() : 0, 1.);
+  const auto variance = likelihood_variance(model, y, mean, false);
+  if (!variance || !std::isfinite(*variance) || *variance < 0)
+    throw std::invalid_argument("seats_extract_wk: variance estimation requires a valid likelihood");
+  // An exact fit may have zero residual SSQ, even though its log likelihood
+  // is infinite. Its component standard errors are then zero.
+  return *variance;
+}
+
 // DefaultModelEstimator fits the transformed series after removing the
 // preprocessing regressors. Compute variance before validation clips roots.
 bool refit_approximation(tramo_seats_model_request& model) {
@@ -675,12 +738,7 @@ bool refit_approximation(tramo_seats_model_request& model) {
   fit.period = model.period;
   fit.spec_d = model.d;
   fit.spec_bd = model.bd;
-  fit.series.values = model.series;
-  if (model.log)
-    for (auto& value : fit.series.values) value = detail::fdlibm_log(value);
-  fit.series.values = detail::pinned_backfilter_apply(
-      detail::pinned_differencing_polynomial(model.period, model.d, model.bd),
-      fit.series.values);
+  fit.series.values = differenced_series(model);
   const auto n = fit.series.values.size();
   if (n == 0) return false;
   fit.series.missing.resize(n);
@@ -708,14 +766,9 @@ bool refit_approximation(tramo_seats_model_request& model) {
   model.btheta = std::move(estimated.coefficients[3]);
   for (auto& coefficient : model.phi) coefficient = -coefficient;
   for (auto& coefficient : model.bphi) coefficient = -coefficient;
-  auto parameters = model.phi;
-  for (const auto* block : {&model.bphi, &model.theta, &model.btheta})
-    parameters.insert(parameters.end(), block->begin(), block->end());
-  const auto likelihood = detail::pinned_deviances_evaluate(fit.series.values, sizes[0],
-      sizes[2], sizes[1], sizes[3], fit.period, mean, parameters);
-  const auto estimated_parameters = parameters.size() + model.mean_correction + 1;
-  if (!likelihood || n <= estimated_parameters) return false;
-  model.innovation_variance = likelihood->ssq_err / static_cast<double>(n - estimated_parameters);
+  const auto variance = likelihood_variance(model, fit.series.values, mean, true);
+  if (!variance) return false;
+  model.innovation_variance = *variance;
   return true;
 }
 
@@ -977,6 +1030,14 @@ std::string seats_extract_wk_result::fact(const std::string& key) const {
 
 seats_extract_wk_result seats_extract_wk(
     const tramo_seats_model_request& request) {
+  if (!std::isfinite(request.innovation_variance) || request.innovation_variance < 0)
+    throw std::invalid_argument("seats_extract_wk: innovation variance must be finite and nonnegative");
+  if (request.innovation_variance == 0.0) check_variance_sample(request);
+  if (request.series.empty())
+    throw std::invalid_argument("seats_extract_wk: empty series");
+  for (double x : request.series)
+    if (!std::isfinite(x) || (request.log && x <= 0))
+      throw std::invalid_argument("seats_extract_wk: expected finite observations and positive log inputs");
   tramo_seats_model_result dec = validate_tramo_seats_model(request);
   if ((request.frequency != 12 && request.frequency != 4) || request.frequency != dec.period)
     throw std::invalid_argument(
@@ -985,13 +1046,13 @@ seats_extract_wk_result seats_extract_wk(
         " is outside the D11 monthly-first envelope");
   if (request.start_month < 1 || request.start_month > 12 || (request.start_month - 1) % (12 / dec.period) != 0)
     throw std::invalid_argument("start_month must identify the first month of a period");
+  // Use the original coefficients and orders, before any validator cutoff.
   if (request.innovation_variance == 0.0)
-    throw std::invalid_argument(
-        "seats_extract_wk: innovation variance 0 selects the JVM "
-        "ConcentratedLikelihood variance path (outside the ported domain)");
+    dec.innovation_variance = supplied_model_variance(request);
   std::optional<tramo_seats_model_request> approximation;
   if (dec.approximation_required) {
     approximation = request;
+    approximation->innovation_variance = dec.innovation_variance;
     // SeatsKernel makes at most ten decomposition attempts, including the
     // original validated model.
     for (int attempt = 1; attempt < 10 && dec.approximation_required; ++attempt) {
