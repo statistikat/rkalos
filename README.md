@@ -240,3 +240,16 @@ Numerical contracts and canonical fixtures belong to Kalos; this repository owns
 R conversion, result formatting and R test qualification.
 
 See [implementation status](IMPLEMENTATION_STATUS.md).
+
+### Reading the copied test fixtures
+
+The [source lock](core.lock.json) preserves the Kalos fixture READMEs
+byte for byte. Their relative links assume the directory layout in Kalos.
+Use these links to read the reports and test at the matching revision.
+
+| Fixture in rkalos | Source in Kalos |
+|---|---|
+| [Arithmetic performance](inst/tinytest/fixtures/native/arithmetic-contract-probe/README.md) | [Arithmetic performance report](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/arithmetic-contract-probe-2026-11-29.md) |
+| [Calendar detection](inst/tinytest/fixtures/native/calendar-detection/README.md) | [Trading-day detection report](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item21-calendar-detection-probe-2026-11-28.md) |
+| [Stationary factorization](inst/tinytest/fixtures/native/k0-routing-probe/README.md) | [Comparison of the k = 0 algorithms](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item30-k0-routing-probe-2026-11-28.md) |
+| [Structural reference data](inst/tinytest/fixtures/native/k0-structural-goldens/README.md) | [Acceptance criteria](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item30-k0-routing-probe-2026-11-28.md) and [C++ comparison test](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/tests/test_diffuse_k0_goldens.cpp) |
