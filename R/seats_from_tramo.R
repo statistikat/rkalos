@@ -19,8 +19,10 @@
 #' @param outliers Optional data frame in fitted model order with
 #'   \code{type} (\code{"AO"} for additive outliers, \code{"LS"} for
 #'   level shifts, or \code{"TC"} for temporary changes), one-based
-#'   \code{position}, and fitted \code{coefficient}. Temporary changes use
-#'   decay 0.7, which can also be supplied in \code{tc_rate}.
+#'   \code{position}, and fitted \code{coefficient}. Temporary changes retain
+#'   70 percent of their effect per observation, including forecasts. This
+#'   means a factor of 0.7 per month for monthly data or per quarter for
+#'   quarterly data. If supplied, \code{tc_rate} must be 0.7 for TC rows.
 #' @param forecast,backcast Numbers of observations to extend after and before
 #'   the data. Negative counts denote years. Zero requests no extension.
 #' @details Supply a model estimated on the full input span. The supported
@@ -66,7 +68,7 @@ seats_from_tramo <- function(series, ssq, effective, estimated, d = 0L, bd = 0L,
     rates <- outliers$tc_rate[outliers$type == "TC"]
     if (!is.numeric(outliers$tc_rate) || is.complex(outliers$tc_rate) ||
         !is.null(dim(outliers$tc_rate)) || anyNA(rates) || any(rates != 0.7))
-      stop("Monthly TC outliers require the stock tc_rate of 0.7.", call. = FALSE)
+      stop("TC outliers require a tc_rate of 0.7 per observation.", call. = FALSE)
   }
   outliers$position <- as.integer(outliers$position)
   result <- .native_seats_from_tramo(spec, domain, as.numeric(series), outliers)

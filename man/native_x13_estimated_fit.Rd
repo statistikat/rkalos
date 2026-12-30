@@ -40,7 +40,14 @@ parameters. Other settings include \code{transform} ("auto", "log",
 "none"), \code{mean}, \code{easter}, \code{robust_transform} and
 \code{critical_value}. Supply one-based inclusive limits for
 \code{estimation} or outlier \code{detection}. A data frame of
-\code{outliers} has columns \code{type} and \code{position}.
+\code{outliers} has columns \code{type} ("AO", "LS", "TC" or "SO")
+and one-based \code{position}. By default, coefficients are estimated.
+In the optional numeric \code{coefficient} column, a nonzero value fixes
+the effect on the modelling scale and zero requests estimation.
+With this column, \code{type} can also be a factor. Its labels determine
+the effects regardless of level order.
+\code{tcrate} sets monthly TC decay (default 0.7). Quarterly fixed and
+estimated effects use the cube of the monthly rate.
 Set \code{preprocessing = FALSE} to run X-11 directly. The X-11
 controls include \code{mode}, \code{seasonal}, \code{trend_length},
 \code{lower_sigma}, \code{upper_sigma}, \code{calendar_sigma}

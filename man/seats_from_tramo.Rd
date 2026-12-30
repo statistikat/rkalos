@@ -44,8 +44,10 @@ its differenced model includes a mean, respectively.}
 \item{outliers}{Optional data frame in fitted model order with
 \code{type} (\code{"AO"} for additive outliers, \code{"LS"} for
 level shifts, or \code{"TC"} for temporary changes), one-based
-\code{position}, and fitted \code{coefficient}. Temporary changes use
-decay 0.7, which can also be supplied in \code{tc_rate}.}
+\code{position}, and fitted \code{coefficient}. Temporary changes retain
+70 percent of their effect per observation, including forecasts. This
+means a factor of 0.7 per month for monthly data or per quarter for
+quarterly data. If supplied, \code{tc_rate} must be 0.7 for TC rows.}
 
 \item{forecast, backcast}{Numbers of observations to extend after and before
 the data. Negative counts denote years. Zero requests no extension.}

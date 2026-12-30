@@ -45,12 +45,17 @@
 #'   positions remain relative to the original series.
 #'   Set \code{transform} to "auto", "log" or "none". Supply \code{outliers}
 #'   as a data frame of \code{type} ("AO", "LS", "TC" or "SO") and one-based
-#'   \code{position}. Their coefficients are estimated on every fit.
+#'   \code{position}. By default, coefficients are estimated on every fit.
+#'   In the optional numeric \code{coefficient} column, a nonzero value fixes
+#'   the effect on the modelling scale and zero requests estimation.
+#'   Factor types are read by label, regardless of level order.
 #'   Set \code{detection} to the inclusive first and last positions to search
 #'   for additional outliers, or \code{integer(0)} to disable the search.
 #'   \code{outlier_types} selects the types to search for, \code{critical_value}
 #'   sets the detection threshold (zero selects it automatically), and
-#'   \code{tcrate} sets per-observation TC decay (default 0.7).
+#'   \code{tcrate} sets per-observation TC decay for both fixed and estimated
+#'   effects. The default 0.7 retains 70 percent of the effect in the next
+#'   observation, including the next quarter for quarterly data.
 #'   Use \code{robust_transform = TRUE} to scan for large AO and LS effects
 #'   before comparing levels and logs. \code{fct} sets the log preference.
 #'   \code{precision} and \code{unit_root_limit} control model estimation.

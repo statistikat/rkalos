@@ -216,7 +216,9 @@ controls in addition to \code{transform} and \code{regression}.
     omitted when detection is off. Use \code{span = NULL} or
     \code{c(1L, length(series))} for the full span.
     \code{max_round} and \code{max_outliers} limit the search.
-    \code{tcrate} is the decay rate for temporary changes.}
+    \code{tcrate} is the monthly decay rate for temporary changes.
+    Quarterly effects use its cube. An explicit \code{control$tcrate}
+    overrides the module rate.}
   \item{\code{ami}}{\code{precision} and \code{mean_precision}
     control estimation and the mean check, respectively.
     \code{va} sets the outlier critical value (zero derives it from the
