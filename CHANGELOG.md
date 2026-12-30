@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed outliers in TRAMO/SEATS and X-13 now use factor labels regardless
+  of level order. A level shift supplied as a factor could previously
+  produce an additive outlier in TRAMO/SEATS.
+- Fixed temporary changes now use the same decay as estimated changes.
+  TRAMO/SEATS applies the rate once per observation. X-13 applies a
+  monthly rate, including the rate set in the automatic outlier module.
+
 - `seats_extract_wk()` can estimate the innovation variance of a supplied
   monthly or quarterly model. Set `innovation_variance = 0` for estimation
   with Burman filters or Kalman smoothing.

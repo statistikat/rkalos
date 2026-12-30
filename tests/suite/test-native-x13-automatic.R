@@ -694,6 +694,18 @@ local({
     for (component in c("series", "finalSA", "finalTrend", "finalIrregular"))
       expect_identical(stats::tsp(t1[[component]]), stats::tsp(yts))
   })
+  # A fixed TC follows the automatic module's monthly rate, unless overridden.
+  quarterly_tc <- function(control) {
+    result <- fit_case("quick", series = UKgas, frequency = 4L, first_year = 1960L,
+      start_period = 1L, outliers = list(used = FALSE, max_round = 30L,
+        max_outliers = 30L, tcrate = .5), control = control)
+    result$model$variables$columns[[1L]][40:42]
+  }
+  tc <- list(outliers = data.frame(type = "TC", position = 40L, coefficient = .1))
+  expect_equal(quarterly_tc(tc), c(1, .5^3, .5^6))
+  tc$tcrate <- .6
+  expect_equal(quarterly_tc(tc), c(1, .6^3, .6^6))
+
   # The fitted D8 diagnostic uses the observed domain for all six original requests.
   panel <- fixture_named_rsa0_cases("fixtures/native/combined-seasonality/automatic-x13-x86_64.txt")
   expect_identical(length(panel), 6L)

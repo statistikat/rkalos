@@ -153,7 +153,7 @@ native_x13_fit_automatic_product <- function(series,transform,automodel,outliers
     if (sigma_defaulted) args$sigma <- NULL
     if (!stats::is.ts(series)) series <- stats::ts(series, start = start, frequency = f)
     template <- if (!trading_days) "rsa3" else if (td_clustering == 8L) "rsa5c" else "rsa4"
-    spec <- list(template = template, forecast = forecast, backcast = backcast, sigma_policy = sigma,
+    spec <- list(template = template, forecast = forecast, backcast = backcast, tcrate = ou$tcrate, sigma_policy = sigma,
                  lower_sigma = lower_sigma, upper_sigma = upper_sigma, msr_policy = msr_policy)
     stock <- function(y, template, external_td, options) {
       args$series <- y

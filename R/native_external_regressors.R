@@ -75,11 +75,15 @@ native_fixed_drift <- function(orders, n, f, nb, nf) {
 
 native_fixed_terms <- function(terms, n, nb, nf, frequency, rate) {
   if (!all(c("type", "position", "coefficient") %in% names(terms)) ||
+      !(is.character(terms$type) || is.factor(terms$type)) || !is.null(dim(terms$type)) ||
       !all(terms$type %in% c("AO", "LS", "TC", "SO")) ||
       !is.numeric(terms$coefficient) || any(!is.finite(terms$coefficient)) ||
       !is.numeric(terms$position) || !all(terms$position %in% seq_len(n)) ||
       anyDuplicated(terms[c("position", "type")]))
     stop("Invalid fixed outlier coefficients or positions.", call. = FALSE)
+  # Both switch() and named indexing would use the integer codes of a factor.
+  # Convert before separating the fixed and estimated rows sent to the model.
+  if (is.factor(terms$type)) terms$type <- as.character(terms$type)
   fixed <- terms[terms$coefficient != 0, , drop = FALSE]
   time <- seq_len(nb + n + nf) - nb
   columns <- lapply(seq_len(nrow(fixed)), function(j) {
@@ -111,7 +115,9 @@ native_joint_regression <- function(ts, spec, method, td, user, coefs, effects, 
     end = stats::tsp(ts)[2] + nf/f, extend = TRUE)))
   fixed <- NULL
   if (has_fixed_outliers(control)) {
-    rate <- (control$tcrate %||% 0.7) ^ (12 / f)
+    # TRAMO specifies decay per observation. X-13 specifies a monthly rate.
+    rate <- control$tcrate %||% spec$tcrate %||% 0.7
+    if (method == "x13") rate <- rate ^ (12 / f)
     fixed <- native_fixed_terms(control[["outliers"]], length(ts), nb, nf, f, rate)
     control$outliers <- if (nrow(fixed$free)) fixed$free
     if (method == "x13" && nrow(fixed$terms)) control$fixed_outliers <- fixed$terms[c("type", "position")]
