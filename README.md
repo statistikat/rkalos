@@ -95,6 +95,20 @@ coefficients supplied by a caller. The monthly legacy SEATS retries cover
 airline seasonal MA replacement and the mean-free (2,1,0)(1,1,0) seasonal
 AR-to-MA refit, including the merged product series for fitted AO/LS effects.
 
+For a supplied monthly or quarterly SARIMA model, use `seats_extract_wk()`.
+A positive `innovation_variance` supplies the model scale. With
+`innovation_variance = 0`, Kalos estimates it at the supplied coefficients.
+Estimation needs at least three years of observations and positive residual
+degrees of freedom. Both methods require complete finite inputs and
+strictly positive observations for a log model.
+
+```r
+components <- rkalos::seats_extract_wk(
+  AirPassengers, innovation_variance = 0, d = 1, bd = 1,
+  theta = -0.3, btheta = -0.4, log = TRUE, mean_correction = FALSE
+)
+```
+
 The seven TRAMO–SEATS templates work at both frequencies. The calendar
 column lists candidate effects. The fit reports the selected terms in
 `model$calendar` and their dated effects in `calendar_effect` and
@@ -249,7 +263,7 @@ Use these links to read the reports and test at the matching revision.
 
 | Fixture in rkalos | Source in Kalos |
 |---|---|
-| [Arithmetic performance](inst/tinytest/fixtures/native/arithmetic-contract-probe/README.md) | [Arithmetic performance report](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/arithmetic-contract-probe-2026-11-29.md) |
-| [Calendar detection](inst/tinytest/fixtures/native/calendar-detection/README.md) | [Trading-day detection report](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item21-calendar-detection-probe-2026-11-28.md) |
-| [Stationary factorization](inst/tinytest/fixtures/native/k0-routing-probe/README.md) | [Comparison of the k = 0 algorithms](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item30-k0-routing-probe-2026-11-28.md) |
-| [Structural reference data](inst/tinytest/fixtures/native/k0-structural-goldens/README.md) | [Acceptance criteria](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/docs/item30-k0-routing-probe-2026-11-28.md) and [C++ comparison test](https://github.com/statistikat/kalos/blob/235cb4ae877b1ba87311675ada50c1b21d5fc9a4/tests/test_diffuse_k0_goldens.cpp) |
+| [Arithmetic performance](inst/tinytest/fixtures/native/arithmetic-contract-probe/README.md) | [Arithmetic performance report](https://github.com/statistikat/kalos/blob/75d7b8b907dd3e984164c703749be64eff65ece4/docs/arithmetic-contract-probe-2026-11-29.md) |
+| [Calendar detection](inst/tinytest/fixtures/native/calendar-detection/README.md) | [Trading-day detection report](https://github.com/statistikat/kalos/blob/75d7b8b907dd3e984164c703749be64eff65ece4/docs/item21-calendar-detection-probe-2026-11-28.md) |
+| [Stationary factorization](inst/tinytest/fixtures/native/k0-routing-probe/README.md) | [Comparison of the k = 0 algorithms](https://github.com/statistikat/kalos/blob/75d7b8b907dd3e984164c703749be64eff65ece4/docs/item30-k0-routing-probe-2026-11-28.md) |
+| [Structural reference data](inst/tinytest/fixtures/native/k0-structural-goldens/README.md) | [Acceptance criteria](https://github.com/statistikat/kalos/blob/75d7b8b907dd3e984164c703749be64eff65ece4/docs/item30-k0-routing-probe-2026-11-28.md) and [C++ comparison test](https://github.com/statistikat/kalos/blob/75d7b8b907dd3e984164c703749be64eff65ece4/tests/test_diffuse_k0_goldens.cpp) |

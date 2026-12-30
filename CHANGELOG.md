@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `seats_extract_wk()` can estimate the innovation variance of a supplied
+  monthly or quarterly model. Set `innovation_variance = 0` for estimation
+  with Burman filters or Kalman smoothing.
+
 - X-13 and TRAMO/SEATS now fit user and calendar regressors jointly
   with the ARIMA parameters. Both methods accept internal gaps, fixed
   and estimated coefficients, estimation windows and outlier settings.

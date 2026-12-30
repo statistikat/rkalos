@@ -4,7 +4,6 @@ read <- function(file) utils::read.csv(file.path(dir, file), colClasses = "chara
 cases <- read("cases.csv")
 inputs <- read("inputs.csv")
 facts <- read("model-facts.csv")
-refusals <- c(x_var0 = "innovation variance 0")
 count <- points <- 0L
 for (i in seq_len(nrow(cases))) {
   ca <- cases[i, ]
@@ -30,9 +29,32 @@ for (i in seq_len(nrow(cases))) {
     smod = fixture_doubles(knobs[4]), smod_pi = fixture_doubles(knobs[5]),
     approximation = tolower(knobs[6]), forecast = as.integer(knobs[7]), backcast = as.integer(knobs[8]),
     method = if (knobs[9] == "Burman") "burman" else "kalman_smoother", bias = tolower(knobs[10]))
-  if (id %in% names(refusals)) {
-    expect_error(invoke(), refusals[[id]], info = id)
-    next
+  if (id == "x_srcE") {
+    # Compare complete extractions with the JD+ scale for these coefficients.
+    # The archived x_var0 case below separately checks the original JVM rows.
+    quarterly <- stats::ts(as.numeric(series), start = c(2000L, 2L), frequency = 4L)
+    extract <- function(x, variance, method) {
+      rkalos::seats_extract_wk(x, variance, d = 1L, bd = 1L, theta = -0.45,
+        btheta = -0.35, log = TRUE, method = method)
+    }
+    for (method in c("burman", "kalman_smoother")) {
+      for (x in list(series, quarterly)) {
+        # R can round the quarterly reference one ULP down on Apple Silicon.
+        variance <- fixture_doubles(if (stats::frequency(x) == 12)
+          "0.014082305813621347" else "0.024665442382255850")
+        estimated <- extract(x, 0, method)
+        expect_identical(estimated$status, "ok")
+        expect_identical(estimated, extract(x, variance, method))
+      }
+      for (variance in c(0, 1)) {
+        expect_error(extract(replace(series, 13L, 0), variance, method), "positive observations")
+        expect_error(extract(replace(series, 13L, Inf), variance, method), "complete and finite")
+      }
+    }
+    expect_error(extract(stats::ts(series[1:35], frequency = 12), 0, "burman"), "three years")
+    expect_error(rkalos::seats_extract_wk(stats::ts(series[1:12], frequency = 4),
+      0, d = 2L, bd = 2L, theta = -0.45, btheta = -0.35), "degrees of freedom")
+    expect_error(extract(series, -1, "burman"), "nonnegative")
   }
   if (id == "x_airline") {
     thresholds <- utils::read.csv(file.path(dirname(dir), "seats-airline-approximation", "thresholds.csv"),
@@ -87,8 +109,8 @@ for (i in seq_len(nrow(cases))) {
   }
 }
 expect_identical(nrow(cases), 36L)
-expect_identical(count, 1201L)
-expect_identical(points, 63652L)
+expect_identical(count, 1230L)
+expect_identical(points, 64948L)
 expect_identical(rkalos::capabilities()$seats_approximation$frequency, 12L)
 expect_true("seats_extract_wk" %in% rkalos::capabilities()$primitives)
 expect_false(rkalos::capabilities()$fit)
