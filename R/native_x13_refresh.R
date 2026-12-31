@@ -4,6 +4,11 @@
 #' stock trading-day and Easter specification, leap treatment and dated
 #' outlier effects. Re-estimate the free regression and stochastic parameters
 #' on the new observations and repeat X-11 with the original filter settings.
+#' The fitted model stores the effective monthly temporary-change rate in
+#' \code{model$tcrate}. Quarterly refresh uses the cube of that rate.
+#' For older fits, refresh uses a saved control override, then the outlier
+#' module rate, then 0.7. Refit an older estimated model if its non-default
+#' rate was not saved.
 #' An automatic seasonal or trend filter setting can select a new length.
 #' The fixed-design likelihood optimizer can land on slightly different
 #' coefficient estimates when replaying the initial sample.
@@ -87,11 +92,14 @@ native_x13_structure <- function(previous) {
     lower_sigma = previous$lower_sigma, upper_sigma = previous$upper_sigma,
     forecast = previous$effective_forecast, backcast = previous$effective_backcast)
   controls <- previous$request$control
+  # Keep the monthly rate. The native refresh converts it to the observation
+  # frequency once. Earlier automatic fits saved overrides in the request.
+  tcrate <- model[["tcrate"]] %||% controls[["tcrate"]] %||% previous$request$outliers$tcrate %||% 0.7
   retain <- intersect(names(controls), native_x11_refresh_options)
   if (length(retain)) x11$control <- controls[retain]
   if (previous$mode_effective %in% c("log_additive", "pseudo_additive")) x11$mode <- previous$mode_effective
   list(orders = orders, log = model$log, mean = model$mean,
     calendar = calendar[setdiff(names(calendar), "coefficients")], outliers = model$variables$name,
     types = as.integer(model$variables$type_index), positions = as.integer(model$variables$position),
-    tcrate = previous$request$outliers$tcrate %||% 0.7, x11 = x11)
+    tcrate = tcrate, x11 = x11)
 }

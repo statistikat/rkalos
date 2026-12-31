@@ -562,7 +562,8 @@ Rcpp::List wrap_estimated_x13(Rcpp::List out, const kalos::X13AutomaticFitResult
                 Rcpp::_["coefficient"]=var_coefficients,Rcpp::_["columns"]=columns),
             Rcpp::_["estimation_status"]=result.estimation_status,
             Rcpp::_["log_likelihood"]=result.log_likelihood,Rcpp::_["aicc"]=result.aicc,
-            Rcpp::_["effective_observations"]=static_cast<double>(result.effective_observations));
+            Rcpp::_["effective_observations"]=static_cast<double>(result.effective_observations),
+            Rcpp::_["tcrate"]=result.monthly_tc_rate);
         if (result.stock_likelihood) {
             const auto& likelihood = *result.stock_likelihood;
             const int dim = static_cast<int>(likelihood.coefficients.size());
