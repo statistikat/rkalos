@@ -28,6 +28,11 @@ Keep the initial transformation, SARIMA orders, mean decision, selected
 stock trading-day and Easter specification, leap treatment and dated
 outlier effects. Re-estimate the free regression and stochastic parameters
 on the new observations and repeat X-11 with the original filter settings.
+The fitted model stores the effective monthly temporary-change rate in
+\code{model$tcrate}. Quarterly refresh uses the cube of that rate.
+For older fits, refresh uses a saved control override, then the outlier
+module rate, then 0.7. Refit an older estimated model if its non-default
+rate was not saved.
 An automatic seasonal or trend filter setting can select a new length.
 The fixed-design likelihood optimizer can land on slightly different
 coefficient estimates when replaying the initial sample.

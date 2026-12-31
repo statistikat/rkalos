@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- X-13 refresh now retains the fitted monthly temporary-change rate for
+  both estimated and automatic models. Previously, a `control$tcrate`
+  override could be lost on refresh, changing the adjusted series even
+  when the observations were unchanged.
+
 - Fixed outliers in TRAMO/SEATS and X-13 now use factor labels regardless
   of level order. A level shift supplied as a factor could previously
   produce an additive outlier in TRAMO/SEATS.

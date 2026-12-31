@@ -39,3 +39,51 @@ local({
   expect_equal(locked$adjusted, full$finalSA, tolerance = 1e-6)
   expect_equal(locked$arima, full$model$coefficients, tolerance = 1e-6)
 })
+
+# An explicit monthly TC rate takes precedence over the outlier module.
+# The same structure must survive serialization and deferred batch fitting.
+local({
+  modules <- list(
+    transform = list(aicc = -2),
+    automodel = list(max_d = 2L, max_bd = 1L, ub1 = .97, ub2 = .88, cancel = .1,
+      precision = 1e-7, models_count = 5L, max_p = 2L, max_q = 2L, max_bp = 1L,
+      max_bq = 1L, balanced = FALSE, mixed = TRUE, accept_white_noise = FALSE, eps = 1e-7),
+    outliers = list(used = TRUE, types = c("AO", "LS", "TC"), max_round = 30L,
+      max_outliers = 30L, tcrate = .8),
+    ami = list(precision = 1e-7, mean_precision = 1e-5, va = 0, reduce_va = .14286,
+      ljung_box_limit = .95, check_mu = TRUE, accept_airline = FALSE, ur_limit = .95),
+    regression = list(mean_test_initial = 1.96, mean_test_final = 1, tsig = 1))
+  for (x in list(datasets::AirPassengers, datasets::UKgas)) {
+    for (rate in c(.5, .9)) {
+      control <- list(outliers = data.frame(type = "TC", position = 40L), tcrate = rate)
+      estimated <- list(series = x, template = "RSA0", control = control)
+      automatic <- c(list(series = x, control = control), modules)
+      scalar <- list(do.call(rkalos::native_x13_estimated_fit, estimated),
+                     do.call(rkalos::native_x13_fit_automatic, automatic))
+      batch <- rkalos::fit_batch(list(c(list(method = "x13_estimated"), estimated),
+                                      c(list(method = "x13_automatic"), automatic)))
+      for (i in seq_along(scalar)) {
+        fit <- unserialize(serialize(scalar[[i]], NULL))
+        expect_identical(fit$model$tcrate, rate)
+        expect_identical(rkalos::native_x13_structure(batch[[i]]$value)$tcrate, rate)
+        term <- which(fit$model$variables$type == "TC" & fit$model$variables$position == 40L)
+        expect_equal(fit$model$variables$columns[[term]][41L], rate ^ (12 / stats::frequency(x)))
+        replay <- rkalos::native_x13_refresh(x, fit)
+        expect_identical(replay$structure$tcrate, rate)
+        expect_true(is.null(replay$structure$x11$control$tcrate))
+        expect_equal(replay$adjusted, fit$finalSA, tolerance = 1e-6)
+      }
+    }
+  }
+
+  # Earlier automatic objects retained the override separately from the
+  # original outlier module. Older stock objects may have neither record.
+  old <- scalar[[2L]]
+  old$model$tcrate <- NULL
+  expect_identical(rkalos::native_x13_structure(old)$tcrate, .9)
+  old$request$control$tcrate <- NULL
+  expect_identical(rkalos::native_x13_structure(old)$tcrate, .8)
+  old <- scalar[[1L]]
+  old$model$tcrate <- NULL
+  expect_identical(rkalos::native_x13_structure(old)$tcrate, .7)
+})
