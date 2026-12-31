@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added compact `print()`, `summary()` and `plot()` methods for estimated
+  and automatic X-13 fits and TRAMO/SEATS fits. Summaries include model
+  orders and diagnostic p-values. Plots retain the original time index.
+
 - X-13 refresh now retains the fitted monthly temporary-change rate for
   both estimated and automatic models. Previously, a `control$tcrate`
   override could be lost on refresh, changing the adjusted series even
