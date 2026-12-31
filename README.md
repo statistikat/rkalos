@@ -39,6 +39,18 @@ Use `native_x13_fit()` for fixed coefficients, one filter per quarter or
 month, a fixed Henderson length and no extension. Use
 `native_x13_fit_automatic()` for automatic model and filter selection.
 
+For estimated or automatic X-13 and TRAMO/SEATS fits, `print()` shows the
+status and selected model. Use `summary()` for the diagnostic p-values
+and `plot()` to compare the input and adjusted values on their common
+time span. The full numerical output remains available in the fit.
+
+```r
+air <- rkalos::native_x13_estimated_fit(AirPassengers, "RSA2c")
+print(air)
+summary(air)$p_values
+if (air$status == "available") plot(air)
+```
+
 The model-based functions estimate internal `NA` values along with the
 regression and ARIMA coefficients. Supply finite endpoints and an
 estimation span that includes every gap. Use `td` and `user` for dated
