@@ -77,12 +77,16 @@ seats_extract_wk <- function(series, innovation_variance, d = 0L, bd = 0L,
 seats_date_components <- function(result, frequency, phases) {
   for (phase in phases) {
     table <- result[[phase]]
+    values <- table$values
+    years <- table$start_year
+    months <- table$start_month
     for (i in seq_len(nrow(table))) {
-      if (length(table$values[[i]])) {
-        table$values[[i]] <- stats::ts(table$values[[i]],
-          start = c(table$start_year[i], (table$start_month[i] - 1L) %/% (12L %/% frequency) + 1L), frequency = frequency)
+      if (length(values[[i]])) {
+        period <- (months[i] - 1L) %/% (12L %/% frequency) + 1L
+        values[[i]] <- .native_result_ts(values[[i]], c(years[i], period), frequency)
       }
     }
+    if (length(values)) table$values <- values
     result[[phase]] <- table
   }
   result

@@ -25,6 +25,13 @@ probe_rounding() {
 CXX_STD = CXX17
 PKG_CXXFLAGS = $fp_flags
 EOF
+    if test -n "$ssq_flags"; then
+        cat >> "$probe_dir/Makevars" <<EOF
+all: \$(SHLIB)
+rounding.o: rounding.cpp
+	\$(CXX) \$(ALL_CPPFLAGS) $ssq_flags -c rounding.cpp -o \$@
+EOF
+    fi
     # (1 + 2^-27) * (1 - 2^-27) rounds to 1 in binary64. Subtracting
     # 1 gives zero with separate operations and -2^-54 with a fused one.
     # --preclean removes the object, but make can leave the old library in
@@ -34,12 +41,21 @@ EOF
         "$r_command" --vanilla --slave -e 'dyn.load(paste0("rounding", .Platform$dynlib.ext)); stopifnot(.C("rkalos_rounding_probe", c(1 + 2^-27, 1 - 2^-27, -1), double(1))[[2]] == 0)') >> config.log 2>&1
 }
 fp_flags='-ffp-contract=off'
+ssq_flags=''
 if ! probe_rounding; then
     fp_flags=''
     if ! probe_rounding; then
         echo 'rkalos: this C++17 toolchain could not produce the required separately rounded multiply and add. See config.log.' >&2
         exit 1
     fi
+fi
+
+# Test the one translation unit built at a higher optimization level with
+# the same rounding probe. Leave debug and other optimization levels alone.
+ssq_flags='$(ALL_CXXFLAGS:-O2=-O3)'
+if ! probe_rounding; then
+    ssq_flags='$(ALL_CXXFLAGS)'
+    echo "rkalos: using R's default optimization for the deviance kernel."
 fi
 
 # Rcpp's demangle callable passes std::string in both directions. On macOS
@@ -70,6 +86,7 @@ write_makevars() {
     for makevars in src/Makevars src/Makevars.win; do
         sed -e "s|@OPENMP_FLAGS@|$compile_omp|g" \
             -e "s|@FP_CONTRACT_FLAGS@|$fp_flags|g" \
+            -e "s|@SSQ_CXXFLAGS@|$ssq_flags|g" \
             -e "s|@OPENMP_LINK@|$(escape_sed_replacement "$link_omp")|g" \
             -e "s|@KALOS_PROVIDER_CPPFLAGS@|$(escape_sed_replacement "$capi_cppflags")|g" \
             -e "s|@RKALOS_RCPP_FLAGS@|$rcpp_flags|g" \

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Updated Kalos to `aacaffdf` for faster sparse monthly Kalman whitening
+  and narrow QR updates. X-11, X-13 and SEATS now attach dates directly
+  to regular monthly and quarterly result vectors. SEATS updates the
+  component column once per phase. These changes preserve result values
+  and time-series attributes and do not cache fits.
+
 - X-13 refresh now fits on the saved estimation period and adjusts the
   full revised series. A full-sample period grows with the release.
   Refit older objects if the period or gap count was lost.

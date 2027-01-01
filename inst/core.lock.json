@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "repository": "https://github.com/statistikat/kalos",
-  "commit": "452cd43443fb423925d4232a5be135250f67a805",
+  "commit": "aacaffdf354d63ed62489590c8224b8c5026e0cf",
   "version": "0.1.0",
   "source_manifest_sha256": "cb3852ecf6b92b8e1b2f0d55c92c441072b1ce5f08907964408d3efeede49198",
   "generated_files": [
@@ -78,7 +78,7 @@
         "include/kalos/regression_likelihood.hpp": "e0e861cb03baead2b47fb18cd639f8e5dd79f349f5dc599f9a491505c9ebd18b",
         "include/kalos/regression_variable_tests.hpp": "a816f8ec79a8183c899703c0b61e5e1955149271be38599d63ca15a6daecf63b",
         "include/kalos/residual_trading_days_tests.hpp": "78db4b40694a119cce835bfb76b24ffd121c3bedd83bcc6d1a96d34a428cb38d",
-        "include/kalos/revision.hpp": "f959346457d9d806d334c1bc1670a2565422dca454c58a5d1dc19fd4b8614d50",
+        "include/kalos/revision.hpp": "f583c5897da8bfc82d647d8b3ae3a59744ea533d4bda75c5f83da4f382eaac79",
         "include/kalos/seats_extract_wk.hpp": "50c008b6a383601060ab20f78b218ec699588707dcd0e1f519e0226b550d5f9e",
         "include/kalos/sparse_history.hpp": "4a0a34d5f653e6d314fbf2bf72a323c3d72297c18ea39cc3c6f73c98bab13e79",
         "include/kalos/state_space.hpp": "13aa70201814f68da74e82b8b75db8102d51d61ce076b87dd8aa6c1323cd3a5a",
@@ -176,7 +176,7 @@
         "src/seats_extract_wk.cpp": "c8f5e930837250ccfe9e270e9192bcd5cea6212fd9c74f7ae3706a87539962c3",
         "src/sparse_history.cpp": "2e069ae0302941a87edb7590c8ef84aba1c7e6fa02f40f7d9a7730d18ec85bf6",
         "src/special_functions.cpp": "4e35751a1f965ae055e5953ef18c71cb5ea98447e87aad2fc941f40a94b3b540",
-        "src/ssq_deviances.cpp": "e1b65f398119166794727dbd2be1139e20eee502ea6138fd79569c49060b4f6f",
+        "src/ssq_deviances.cpp": "38581cbd7c5f4b8d48701b5852c7f81a5bd50b1b57053ba0a7ee4db82583787f",
         "src/ssq_levmar.cpp": "2478a0d77b0237f85a26ea9ca7b86be2c2240df59295501ed268e3fecd5a32cc",
         "src/state_space.cpp": "ae55bb38cbf8900a7f524a32321e18e0b7ba8bad39cc2c7b2055e9c311bff979",
         "src/tramo_airline_forecast.hpp": "0a3b2cde4ec126f885ab7316f4160134f1c95b801199b307dfa9fd223a497783",

@@ -217,6 +217,11 @@ are available from `core_version()`. Configure probes OpenMP with the
 batch scheduler’s dynamic loop and selects serial execution if the probe
 fails. `KALOS_NUM_THREADS` takes precedence over `PERSEPHONE_NUM_THREADS`.
 
+The build replaces `-O2` with `-O3` for `ssq_deviances.cpp` alone when
+the compiler passes a separate multiply and add rounding check at that
+level. Other optimization levels, including debug settings, are unchanged.
+If the probe fails, this file uses the usual R flags.
+
 ### macOS runtime checks
 
 When R ships `libomp.dylib`, configure tests the selected compiler against

@@ -15,7 +15,7 @@
   crop<-.native_time_domain(floor(crop_ordinal/f),crop_ordinal%%f+1L,f,length(cropped))
   crop$start_ordinal<-crop_ordinal
   for(name in names(pass$tables))
-    pass$tables[[name]]<-stats::ts(pass$tables[[name]],
+    pass$tables[[name]]<-.native_result_ts(pass$tables[[name]],
       start=if(name %in% center) crop$start else domain$start,frequency=f)
   pass$row_basis<-lapply(names(pass$tables),function(name)
     if(name %in% center) cropped else seq_len(n))
@@ -26,14 +26,14 @@
   pass$input_domain<-domain
   pass$cropped_domain<-crop
   if(!is.null(pass[["rounds"]])) { # the B first round detects on the cropped span
-    pass$rounds[[1]]$detection<-stats::ts(pass$rounds[[1]]$detection,start=crop$start,frequency=f)
+    pass$rounds[[1]]$detection<-.native_result_ts(pass$rounds[[1]]$detection,start=crop$start,frequency=f)
     for(i in c(2L,3L))
-      pass$rounds[[i]]$detection<-stats::ts(pass$rounds[[i]]$detection,start=domain$start,frequency=f)
+      pass$rounds[[i]]$detection<-.native_result_ts(pass$rounds[[i]]$detection,start=domain$start,frequency=f)
     for(i in seq_along(pass$rounds))
       pass$rounds[[i]]$analysis_period<-as.integer((ordinal+pass$rounds[[i]]$analysis_position-1L)%%f)+1L
   }
   if(!is.null(pass[["round"]])) { # the C round detects on the full span
-    pass$round$detection<-stats::ts(pass$round$detection,start=domain$start,frequency=f)
+    pass$round$detection<-.native_result_ts(pass$round$detection,start=domain$start,frequency=f)
     pass$round$analysis_period<-as.integer((ordinal+pass$round$analysis_position-1L)%%f)+1L
   }
   if(!is.null(pass[["msr_table"]])) {
