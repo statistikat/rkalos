@@ -15,19 +15,25 @@ calendar from the same start. Historical observations may have changed.}
 
 \item{previous}{Successful native stock X-13 fit from
 \code{native_x13_estimated_fit()} or \code{native_x13_fit_automatic()}.
-Automatic fits need the selected calendar record supplied by this version.}
+Automatic fits need the selected calendar record supplied by this version.
+Reuse this fit at each update until the next full model selection.}
 }
 \value{
 A list with observed adjusted levels, fitted ARIMA and regression
   coefficients, and a description of the retained model structure.
-  \code{native_x13_structure()} extracts the same coefficient-free description
-  directly from the initial selection or any subsequent full reselection.
+  \code{native_x13_structure()} extracts that description from the selected
+  fit. When restrictions apply, \code{fixed_coefficients} lists regular AR,
+  regular MA, seasonal AR and seasonal MA terms with \code{NA} for free
+  entries. The refresh result and structure cannot serve as \code{previous}.
 }
 \description{
 Keep the initial transformation, SARIMA orders, mean decision, selected
 stock trading-day and Easter specification, leap treatment and dated
-outlier effects. Re-estimate the free regression and stochastic parameters
-on the new observations and repeat X-11 with the original filter settings.
+outlier effects. Retain the SARIMA restrictions in
+\code{control$fixed_coefficients}, estimate the free parameters on the
+new observations and repeat X-11 with the original filter settings.
+Refit older constrained models that did not save their restrictions.
+External regressors and fixed regression effects are unsupported.
 The fitted model stores the effective monthly temporary-change rate in
 \code{model$tcrate}. Quarterly refresh uses the cube of that rate.
 For older fits, refresh uses a saved control override, then the outlier
@@ -39,7 +45,10 @@ coefficient estimates when replaying the initial sample.
 }
 \examples{
 old <- window(AirPassengers, end = c(1959, 12))
-fit <- native_x13_estimated_fit(old, "rsa1")
+fit <- native_x13_estimated_fit(old, "rsa0",
+  control = list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = c(-0.5, NA)))
+mid <- native_x13_refresh(window(AirPassengers, end = c(1960, 6)), fit)
 revised <- native_x13_refresh(AirPassengers, fit)
+c(mid$arima$ma, revised$arima$ma)
 tail(revised$adjusted)
 }

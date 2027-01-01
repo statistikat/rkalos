@@ -1,4 +1,4 @@
-#include <Rcpp.h>
+#include "rcpp_external_regarima.hpp"
 #include "kalos/arima_forecasts.hpp"
 #include "kalos/calendar_generation.hpp"
 #include "kalos/detail/ssq_deviances.hpp"
@@ -6,10 +6,9 @@
 
 // Profile all dated columns together with the same stationary likelihood
 // and QR decomposition used for the stock X-13 and TRAMO calendar effects.
-// [[Rcpp::export(name = ".native_external_regarima")]]
-Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
-    Rcpp::IntegerVector orders, int period,
-    int backcast, int forecast) {
+Rcpp::List fit_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
+    Rcpp::IntegerVector orders, int period, int backcast, int forecast,
+    const Rcpp::NumericVector& fixed) {
     using namespace kalos;
     if (orders.size() != 6 || (period != 4 && period != 12) ||
         design.nrow() != static_cast<int>(y.size()) || backcast < 0 || forecast < 0)
@@ -23,7 +22,16 @@ Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
     const auto filter = detail::pinned_differencing_polynomial(period, d, bd);
     const auto yd = detail::pinned_backfilter_apply(filter, y);
     const int n = static_cast<int>(yd.size()), k = design.ncol();
-    const int df = n - k - p - bp - q - bq;
+    const int terms = p + q + bp + bq;
+    if (fixed.size() && fixed.size() != terms)
+        Rcpp::stop("Fixed coefficients must match the SARIMA orders.");
+    int held = 0;
+    for (double value : fixed) {
+        if (R_IsNA(value)) continue;
+        if (!std::isfinite(value)) Rcpp::stop("Invalid fixed SARIMA coefficient.");
+        ++held;
+    }
+    const int df = n - k - (terms - held);
     if (df <= 1) Rcpp::stop("Insufficient degrees of freedom for external regression.");
     std::vector<std::vector<double>> xd;
     for (int j = 0; j < k; ++j) {
@@ -32,7 +40,7 @@ Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
     }
     const std::array<int, 4> sizes{p, q, bp, bq};
     std::array<std::vector<double>, 4> blocks;
-    if (p + bp + q + bq > 0) {
+    if (terms > 0) {
         SarimaEstimationRequest request{};
         request.period = period;
         request.spec_d = d;
@@ -44,14 +52,26 @@ Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
         request.design.coefficients.resize(k);
         for (const auto& column : xd)
             request.design.values.insert(request.design.values.end(), column.begin(), column.end());
+        int offset = 0;
         for (int i = 0; i < 4; ++i) {
-            request.blocks[i].initial.resize(sizes[i]);
-            request.blocks[i].fixed.resize(sizes[i]);
+            auto& block = request.blocks[i];
+            block.initial.resize(sizes[i]);
+            block.fixed.resize(sizes[i]);
+            // The public order is AR, MA, SAR, SMA. Only the two AR
+            // blocks change sign on entry to the estimation kernel.
+            for (int j = 0; j < sizes[i]; ++j, ++offset) {
+                if (!held || R_IsNA(fixed[offset])) continue;
+                block.initial[j] = (i == 0 || i == 2) ? -fixed[offset] : fixed[offset];
+                block.fixed[j] = 1;
+            }
         }
         request.control = {1e-7, 1e-4, true, false, true, true,
-            EstimationStartingPoint::Multiple, EstimationSolver::PinnedLevenbergMarquardt};
+            held ? EstimationStartingPoint::Default : EstimationStartingPoint::Multiple,
+            EstimationSolver::PinnedLevenbergMarquardt};
         auto fit = estimate_sarima_fixed(request);
-        if (!fit.converged || !std::isfinite(fit.log_likelihood)) Rcpp::stop("RegARIMA estimation failed: " + fit.status);
+        // A fully fixed model evaluates the likelihood without optimization.
+        if ((!fit.converged && fit.status != "likelihood_only") || !std::isfinite(fit.log_likelihood))
+            Rcpp::stop("RegARIMA estimation failed: " + fit.status);
         blocks = std::move(fit.coefficients);
         // The fit uses 1 - phi(B). The likelihood and forecast kernels below
         // take the JD+ polynomial convention, 1 + phi(B).
@@ -82,6 +102,12 @@ Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
         Rcpp::_["loglik"] = point->log_likelihood, Rcpp::_["ssq"] = point->ssq_err,
         Rcpp::_["nobs"] = n, Rcpp::_["df"] = df, Rcpp::_["residuals"] = innovations->e,
         Rcpp::_["forecast"] = extensions.forecasts, Rcpp::_["backcast"] = extensions.backcasts);
+}
+
+// [[Rcpp::export(name = ".native_external_regarima")]]
+Rcpp::List external_regarima(std::vector<double> y, Rcpp::NumericMatrix design,
+    Rcpp::IntegerVector orders, int period, int backcast, int forecast) {
+    return fit_regarima(std::move(y), design, orders, period, backcast, forecast, Rcpp::NumericVector());
 }
 
 // [[Rcpp::export(name = ".native_external_easter")]]

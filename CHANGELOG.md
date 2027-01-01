@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `native_x13_refresh()` now preserves fully and partially fixed SARIMA
+  coefficients. Earlier versions estimated all coefficients again, even
+  with identical input. Refit older constrained models that lack the
+  restriction record. Refresh also preserves selected trading-day groupings
+  and rejects unsupported fixed regression effects and non-stock calendars.
+
 - Added compact `print()`, `summary()` and `plot()` methods for estimated
   and automatic X-13 fits and TRAMO/SEATS fits. Summaries include model
   orders and diagnostic p-values. Plots retain the original time index.

@@ -1,4 +1,5 @@
 #include "rcpp_x11_selection_records.hpp"
+#include "rcpp_external_regarima.hpp"
 #include "kalos/outlier_scoring.hpp"
 #include "kalos/x13_allocation.hpp"
 #include "kalos/x13_automatic.hpp"
@@ -6,10 +7,6 @@
 #include <algorithm>
 #include <cmath>
 
-// The same concentrated Kalos likelihood used for external designs. Refit all
-// free SARIMA and regression coefficients at exactly the selected orders.
-Rcpp::List external_regarima(std::vector<double>, Rcpp::NumericMatrix,
-                            Rcpp::IntegerVector, int, int, int);
 kalos::X11Options rkalos_x11_refresh_options(int frequency, SEXP controls);
 
 // [[Rcpp::export(name = ".native_x13_refresh")]]
@@ -76,7 +73,9 @@ Rcpp::List x13_refresh(std::vector<double> y, int frequency, int year, int perio
             Rcpp::stop("The release has invalid observations for the locked transformation.");
         if (pre.log) value = std::log(value);
     }
-    Rcpp::List estimate = external_regarima(y, design, orders, frequency, 0, 0);
+    auto fixed = spec.containsElementNamed("fixed_coefficients")
+        ? Rcpp::as<Rcpp::NumericVector>(spec["fixed_coefficients"]) : Rcpp::NumericVector();
+    Rcpp::List estimate = fit_regarima(std::move(y), design, orders, frequency, 0, 0, fixed);
     Rcpp::NumericVector beta = estimate["beta"];
     for (size_t j = 0; j < pre.variables.size(); ++j)
         pre.variables[j].coefficient = {beta[j+mean]};

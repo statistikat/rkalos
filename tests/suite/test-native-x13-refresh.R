@@ -40,6 +40,97 @@ local({
   expect_equal(locked$arima, full$model$coefficients, tolerance = 1e-6)
 })
 
+# A replay used to silently estimate both MA terms. A reference fitted
+# directly with the requested constraints catches changes to the adjusted
+# series even when the reported coefficients appear correct.
+local({
+  x <- datasets::AirPassengers
+  old <- stats::window(x, end = c(1959, 12))
+  path <- tempfile(fileext = ".rds")
+  on.exit(unlink(path))
+  for (fixed in list(c(-.5, -.5), c(-.5, NA), c(NA, 0))) {
+    control <- list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = fixed)
+    fit <- rkalos::native_x13_estimated_fit(old, "RSA0", control = control)
+    batch <- rkalos::fit_batch(list(list(method = "x13_estimated", series = old,
+                                         template = "RSA0", control = control)))
+    expect_identical(batch[[1L]]$value, fit)
+    saveRDS(fit, path)
+    saved <- readRDS(path)
+    full <- rkalos::native_x13_estimated_fit(x, "RSA0", control = control)
+    held <- !is.na(fixed)
+    for (reference in list(fit, full)) {
+      update <- rkalos::native_x13_refresh(reference$series, saved)
+      expect_identical(update$structure$fixed_coefficients, fixed)
+      expect_identical(unname(unlist(update$arima))[held], fixed[held])
+      expect_equal(update$arima, reference$model$coefficients, tolerance = 1e-7)
+      expect_equal(update$adjusted, reference$finalSA, tolerance = 1e-7)
+    }
+    if (any(!held))
+      expect_true(any(abs(unlist(update$arima) - unlist(fit$model$coefficients)) > 1e-4))
+    expect_equal(rkalos::native_x13_refresh(x, full)$adjusted, full$finalSA, tolerance = 1e-7)
+  }
+
+  # Older estimated fits omitted the restrictions. Never infer them from
+  # the fitted values or silently turn them into free coefficients.
+  legacy <- fit
+  legacy$request <- NULL
+  expect_error(rkalos::native_x13_refresh(old, legacy), "Refit.*fixed_coefficients")
+  incomplete <- legacy
+  incomplete$regression_covariance <- NULL
+  expect_error(rkalos::native_x13_structure(incomplete), "Refit.*fixed_coefficients")
+  incomplete <- fit
+  incomplete$likelihood$estimated <- 3
+  expect_error(rkalos::native_x13_structure(incomplete), "Refit.*fixed_coefficients")
+  for (bad in list(.1, c(NA, .5), c(NA, NaN), c(NA, Inf), c(NA, NA_real_))) {
+    legacy$request$control$fixed_coefficients <- bad
+    expect_error(rkalos::native_x13_structure(legacy), "fixed_coefficients")
+  }
+  control$fixed_coefficients <- c(NA_real_, NA_real_)
+  free <- rkalos::native_x13_estimated_fit(old, "RSA0", control = control)
+  expect_identical(rkalos::native_x13_structure(free)$fixed_coefficients, NULL)
+  expect_equal(rkalos::native_x13_refresh(old, free)$adjusted, free$finalSA, tolerance = 1e-7)
+  free <- rkalos::native_x13_estimated_fit(x, "RSA0", control = list(fixed_coefficients = c(NA, NA)))
+  expect_identical(rkalos::native_x13_structure(free)$fixed_coefficients, NULL)
+  expect_equal(rkalos::native_x13_refresh(x, free)$adjusted, free$finalSA, tolerance = 1e-7)
+  free$request <- NULL
+  expect_equal(rkalos::native_x13_refresh(x, free)$adjusted, free$finalSA, tolerance = 1e-7)
+
+  # Groups 1 and 2 have one contrast each, but different weekday weights.
+  # Group 3 has two. Both the actual grouping and the mask must survive.
+  fixed <- list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = c(-.5, -.5))
+  for (group in 1:3) {
+    args <- c(fixed, list(retain_trading_days = TRUE, td_clustering = group))
+    fit <- rkalos::native_x13_estimated_fit(x, "RSA0", control = args)
+    replay <- rkalos::native_x13_refresh(x, unserialize(serialize(fit, NULL)))
+    expect_identical(replay$structure$calendar$clustering, group)
+    expect_identical(replay$structure$fixed_coefficients, fixed$fixed_coefficients)
+    expect_equal(replay$adjusted, fit$finalSA, tolerance = 1e-7)
+  }
+  fit$request$control$td_clustering <- NULL
+  expect_error(rkalos::native_x13_structure(fit), "consistent stock calendar")
+  selected <- rkalos::native_x13_estimated_fit(x, "RSA0",
+    control = c(fixed, list(calendar_test = "Aic", td_clustering = 3L)))
+  replay <- rkalos::native_x13_refresh(x, selected)
+  expect_identical(replay$structure$calendar$clustering, 4L)
+  expect_equal(replay$adjusted, selected$finalSA, tolerance = 1e-7)
+
+  # Exercise the AR signs, block order and joint regression estimation.
+  control <- list(orders = rep(1, 6), fixed_coefficients = c(-.2, -.4, -.25, -.6),
+                  mean = TRUE, outliers = data.frame(type = "AO", position = 40L))
+  fit <- rkalos::native_x13_estimated_fit(datasets::UKgas, "RSA0", control = control)
+  replay <- rkalos::native_x13_refresh(datasets::UKgas, fit)
+  expect_identical(unname(unlist(replay$arima)), control$fixed_coefficients)
+  expect_equal(unname(replay$regression),
+               c(fit$model$mean_coefficient, fit$model$variables$coefficient), tolerance = 1e-6)
+  expect_equal(replay$adjusted, fit$finalSA, tolerance = 1e-6)
+
+  # Fixed calendar regressors cannot be treated as free stock terms.
+  fixed_days <- rkalos::native_x13_estimated_fit(x, "RSA1", control = list(
+    transform = "log", td_clustering = 3, retain_trading_days = TRUE,
+    fixed_td = c(.01, NA), fixed_lp = .25, fixed_easter = -.04, easter_duration = 8))
+  expect_error(rkalos::native_x13_refresh(x, fixed_days), "stock")
+})
+
 # An explicit monthly TC rate takes precedence over the outlier module.
 # The same structure must survive serialization and deferred batch fitting.
 local({
@@ -86,4 +177,31 @@ local({
   old <- scalar[[1L]]
   old$model$tcrate <- NULL
   expect_identical(rkalos::native_x13_structure(old)$tcrate, .7)
+
+  # The automatic route also stores controls on the deferred batch path.
+  x <- datasets::AirPassengers
+  first <- stats::window(x, end = c(1959, 12))
+  for (fixed in list(c(-.5, -.5), c(-.5, NA))) {
+    control <- list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = fixed)
+    args <- c(list(series = first, control = control), modules)
+    fit <- do.call(rkalos::native_x13_fit_automatic, args)
+    batch <- rkalos::fit_batch(list(c(list(method = "x13_automatic"), args)))
+    expect_identical(rkalos::native_x13_structure(batch[[1L]]$value)$fixed_coefficients, fixed)
+    replay <- rkalos::native_x13_refresh(first, fit)
+    expect_equal(replay$adjusted, fit$finalSA, tolerance = 1e-6)
+    update <- rkalos::native_x13_refresh(x, fit)
+    expect_identical(unname(unlist(update$arima))[!is.na(fixed)], fixed[!is.na(fixed)])
+    if (anyNA(fixed)) expect_true(abs(update$arima$sma - replay$arima$sma) > 1e-4)
+  }
+
+  # These effects cannot be reproduced by the stock refresh design.
+  for (override in list(list(julian_easter = TRUE, easter_duration = 8L),
+                        list(retain_trading_days = TRUE, stock_day = 31L),
+                        list(retain_trading_days = TRUE, td_length_of_period = TRUE))) {
+    args <- c(list(series = x, control = override), modules)
+    estimated <- rkalos::native_x13_estimated_fit(x, "RSA0", control = override)
+    automatic <- do.call(rkalos::native_x13_fit_automatic, args)
+    for (fit in list(estimated, automatic))
+      expect_error(rkalos::native_x13_refresh(x, fit), "stock trading-day")
+  }
 })
