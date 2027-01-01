@@ -5,6 +5,10 @@
 #' outlier effects. Retain the SARIMA restrictions in
 #' \code{control$fixed_coefficients}, estimate the free parameters on the
 #' new observations and repeat X-11 with the original filter settings.
+#' A restricted \code{control$estimation} retains both endpoints, including
+#' on extension. An omitted or full-sample window grows with the release.
+#' X-11 always uses the entire revised series. Refit older objects missing
+#' the estimation period or the number of originally missing observations.
 #' Refit older constrained models that did not save their restrictions.
 #' External regressors and fixed regression effects are unsupported.
 #' The fitted model stores the effective monthly temporary-change rate in
@@ -27,7 +31,9 @@
 #'   \code{native_x13_structure()} extracts that description from the selected
 #'   fit. When restrictions apply, \code{fixed_coefficients} lists regular AR,
 #'   regular MA, seasonal AR and seasonal MA terms with \code{NA} for free
-#'   entries. The refresh result and structure cannot serve as \code{previous}.
+#'   entries. For a restricted window, \code{estimation} gives the one-based,
+#'   inclusive positions. Neither the refresh result nor the structure can
+#'   serve as \code{previous}.
 #' @examples
 #' old <- window(AirPassengers, end = c(1959, 12))
 #' fit <- native_x13_estimated_fit(old, "rsa0",
@@ -67,6 +73,24 @@ native_x13_refresh <- function(series, previous) {
 }
 
 native_x11_refresh_options <- c("seasonal_component", "calendar_sigma", "sigma_groups", "exclude_forecasts", "bias")
+
+native_x13_refresh_span <- function(previous, orders) {
+  n <- length(previous$series)
+  limits <- previous$request$control[["estimation"]] %||% c(1L, n)
+  if (!is.numeric(limits) || !is.null(dim(limits)) || length(limits) != 2L ||
+      any(!is.finite(limits)) || any(trunc(limits) != limits) || limits[1] < 1 ||
+      limits[2] > n || limits[2] - limits[1] < 13)
+    stop("Invalid saved X-13 estimation period.", call. = FALSE)
+  # Older estimated fits omitted the window. Their effective sample size
+  # reveals the lost observations, but cannot identify which end to trim.
+  gaps <- previous[["n_missing"]] %||% 0L
+  lost <- orders["d"] + stats::frequency(previous$series) * orders["bd"]
+  if (!is.numeric(gaps) || length(gaps) != 1L || !is.finite(gaps) ||
+      gaps < 0 || trunc(gaps) != gaps ||
+      !isTRUE(previous$likelihood$effective == diff(limits) + 1 - lost - gaps))
+    stop("Refit the original release to verify the X-13 estimation period and gaps.", call. = FALSE)
+  if (limits[1] != 1 || limits[2] != n) as.integer(limits)
+}
 
 native_x13_refresh_constraints <- function(previous, orders) {
   fixed <- previous$request$control[["fixed_coefficients"]]
@@ -167,5 +191,6 @@ native_x13_structure <- function(previous) {
     types = as.integer(model$variables$type_index), positions = as.integer(model$variables$position),
     tcrate = tcrate, x11 = x11)
   result$fixed_coefficients <- native_x13_refresh_constraints(previous, orders)
+  result$estimation <- native_x13_refresh_span(previous, orders)
   result
 }

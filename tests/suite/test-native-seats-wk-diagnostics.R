@@ -31,6 +31,11 @@ local({
     d = m$d, bd = m$bd, theta = m$theta, btheta = m$btheta, mean_correction = m$mean_correction)
   expect_identical(direct$diagnostics$seats_wk, wk)
   expect_identical(bridge$diagnostics$seats_wk, wk)
+  expect_identical(direct$effective_model, fit$effective_model)
+  expect_identical(bridge$effective_model, fit$effective_model)
+  expect_identical(fit$effective_model$innovation_variance, m$innovation_variance)
+  expect_identical(fit$effective_model$mean_correction, m$mean_correction)
+  expect_identical(fit$effective_model$log, m$log)
 
   # Use a batch to exercise the deferred result collectors for every template.
   templates <- c("RSA0", "RSA1", "RSA2", "RSA3", "RSA4", "RSA5", "RSAfull")
@@ -40,7 +45,10 @@ local({
   batch <- rkalos::fit_batch(jobs)
   expect_identical(unserialize(serialize(batch, NULL)), batch)
   for (j in seq_along(templates)) {
-    wk <- batch[[j]]$value$diagnostics$seats_wk
+    result <- batch[[j]]$value
+    wk <- result$diagnostics$seats_wk
+    expect_identical(result$effective_model$period, 4L)
+    expect_identical(result$model_changed, result$model_approximated || result$noisy_model_used)
     expected <- if (j == 1L) c(0.447178592129434, 0.865355261065795, 0.847920936944524)
       else if (j <= 3L) c(0.930762076506017, 0.572556582039337, 0.934596268248044)
       else c(0.855568097493039, 0.682969288351439, 0.747128551506655)
@@ -48,6 +56,14 @@ local({
     expect_identical(unname(vapply(wk, "[[", 0L, "n")), c(105L, 108L, 105L))
     expect_true(all(abs(vapply(wk, "[[", 0, "p_value") - expected) < 1e-6), info = templates[j])
   }
+  # Validation clips the regular MA. The preprocessing estimate and the
+  # legacy approximation flag keep their original interpretation.
+  quarterly <- batch[[1L]]$value
+  expect_true(quarterly$model$theta < -.95)
+  expect_identical(quarterly$effective_model$theta, -.95)
+  expect_identical(quarterly$effective_model$btheta, quarterly$model$btheta)
+  expect_true(quarterly$parameters_cut_off)
+  expect_false(quarterly$model_changed)
 
   # A missing seasonal component leaves the irregular variance test usable.
   absent <- rkalos::seats_extract_wk(AirPassengers, 1, d = 1L, theta = -0.3,

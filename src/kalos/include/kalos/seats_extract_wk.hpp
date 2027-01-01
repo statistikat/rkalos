@@ -38,8 +38,10 @@
 // inputs; an unexpected C++ exception is a mirror divergence, not a JVM
 // behaviour.
 
+#include <array>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -82,10 +84,31 @@ struct seats_wk_diagnostics {
   seats_wk_test cross_correlation;
 };
 
+// Final validated SARIMA parameters in the same polynomial convention as
+// tramo_seats_model_request. In Noisy mode the aggregate can be this model
+// plus independent white noise, expressed here per unit innovation variance.
+struct seats_effective_model {
+  int period = 0, d = 0, bd = 0;
+  std::vector<double> phi, bphi, theta, btheta;
+  bool mean_correction = false, log = false;
+  double innovation_variance = 0.0, noise_variance = 0.0;
+
+  std::array<int, 6> orders() const noexcept {
+    return {static_cast<int>(phi.size()), d, static_cast<int>(theta.size()),
+            static_cast<int>(bphi.size()), bd, static_cast<int>(btheta.size())};
+  }
+};
+
 struct seats_extract_wk_result {
   // Independent of the extraction status and the historical fact grammar.
   seats_wk_diagnostics wk_diagnostics;
-  bool model_changed = false;  // successful SEATS model validation or approximation changed the model
+  // Only successful extractions publish a model. A validator cutoff can
+  // occur with or without a subsequent replacement.
+  std::optional<seats_effective_model> effective_model;
+  bool parameters_cut_off = false;  // any validation, including retries
+  bool model_approximated = false;  // a replacement from the retry loop
+  bool noisy_model_used = false;    // white noise added to the aggregate
+  bool model_changed = false;       // model_approximated || noisy_model_used
   // The effective horizons the kernel actually ran, in months (2026-11-29
   // echo extension). The request counts follow the SEATS sign convention
   // (a negative count is |h| annual frequencies); the kernel's extrap()

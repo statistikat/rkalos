@@ -19,7 +19,30 @@ Rcpp::List wrap_wk_diagnostics(const kalos::seats_wk_diagnostics& wk) {
         Rcpp::_["cross_correlation"] = wrap_wk_test(wk.cross_correlation));
 }
 
+void attach_extraction_model(Rcpp::List& output, const kalos::seats_extract_wk_result& extraction) {
+    output["parameters_cut_off"] = extraction.parameters_cut_off;
+    output["model_approximated"] = extraction.model_approximated;
+    output["noisy_model_used"] = extraction.noisy_model_used;
+    output["model_changed"] = extraction.model_changed;
+    if (!extraction.effective_model) {
+        output["effective_model"] = R_NilValue;
+        return;
+    }
+    const auto& model = *extraction.effective_model;
+    const auto orders = model.orders();
+    output["effective_model"] = Rcpp::List::create(
+        Rcpp::_["period"] = model.period,
+        Rcpp::_["p"] = orders[0], Rcpp::_["d"] = orders[1], Rcpp::_["q"] = orders[2],
+        Rcpp::_["bp"] = orders[3], Rcpp::_["bd"] = orders[4], Rcpp::_["bq"] = orders[5],
+        Rcpp::_["phi"] = model.phi, Rcpp::_["bphi"] = model.bphi,
+        Rcpp::_["theta"] = model.theta, Rcpp::_["btheta"] = model.btheta,
+        Rcpp::_["mean_correction"] = model.mean_correction, Rcpp::_["log"] = model.log,
+        Rcpp::_["innovation_variance"] = model.innovation_variance,
+        Rcpp::_["noise_variance"] = model.noise_variance);
+}
+
 void attach_wk_diagnostics(Rcpp::List& output, const kalos::seats_extract_wk_result& extraction) {
+    attach_extraction_model(output, extraction);
     if (extraction.fact("status") == "ok")
         output["diagnostics"] = Rcpp::List::create(Rcpp::_["seats_wk"] = wrap_wk_diagnostics(extraction.wk_diagnostics));
 }
@@ -167,7 +190,7 @@ Rcpp::List collect_rsa0(const kalos::tramo_seats_rsa0_result& result, int foreca
         static_cast<double>(fitted.residuals.start_year), fitted.residuals.start_month);
     Rcpp::NumericMatrix covariance(1, 1);
     covariance(0, 0) = fitted.mean_variance;
-    return Rcpp::List::create(
+    auto output = Rcpp::List::create(
         Rcpp::_["regression_covariance"] = covariance,
         Rcpp::_["status"] = decomposition.extraction.fact("status"),
         // Effective-horizon echo pair (see .native_seats_from_tramo): the
@@ -197,6 +220,8 @@ Rcpp::List collect_rsa0(const kalos::tramo_seats_rsa0_result& result, int foreca
         Rcpp::_["initial"] = component_table(decomposition.extraction.initial_components()),
         Rcpp::_["final"] = component_table(decomposition.extraction.final_components()),
         Rcpp::_["merged"] = component_table(decomposition.finals));
+    attach_extraction_model(output, decomposition.extraction);
+    return output;
 }
 } // namespace
 
@@ -225,7 +250,7 @@ Rcpp::List wrap_automatic_seats(const kalos::tramo_seats_automatic_result& fit,
     // the RSA1/RSA3/RSAfull envelopes from this shared wrapper.
     result["effective_backcast"] = decomposition.effective_backcast;
     result["effective_forecast"] = decomposition.effective_forecast;
-    result["model_changed"] = decomposition.extraction.model_changed;
+    attach_extraction_model(result, decomposition.extraction);
     result["initial"] = component_table(decomposition.extraction.initial_components());
     result["final"] = component_table(decomposition.extraction.final_components());
     result["merged"] = component_table(decomposition.finals);

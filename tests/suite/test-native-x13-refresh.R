@@ -194,6 +194,70 @@ local({
     if (anyNA(fixed)) expect_true(abs(update$arima$sma - replay$arima$sma) > 1e-4)
   }
 
+  # A non-full estimation window fixes both endpoints, even when it
+  # originally ended on the last observation. X-11 still uses every release.
+  for (series in list(datasets::AirPassengers, datasets::UKgas)) {
+    old <- head(series, -12L)
+    for (limits in list(c(13L, length(old)), c(7L, length(old) - 1L))) {
+      control <- list(orders = c(0, 1, 1, 0, 1, 1), estimation = limits,
+                      fixed_coefficients = c(-.5, NA))
+      if (limits[1L] == 7L) {
+        control$fixed_coefficients <- c(-.5, -.5)
+        control$mean <- control$retain_trading_days <- TRUE
+        control$outliers <- data.frame(type = "TC", position = 40L)
+      }
+      jobs <- list(list(method = "x13_estimated", series = old, template = "RSA0", control = control),
+                   c(list(method = "x13_automatic", series = old, control = control), modules))
+      batch <- rkalos::fit_batch(jobs)
+      for (i in seq_along(jobs)) {
+        fit <- unserialize(serialize(batch[[i]]$value, NULL))
+        expect_identical(rkalos::native_x13_structure(fit)$estimation, limits)
+        replay <- rkalos::native_x13_refresh(old, fit)
+        expect_equal(replay$adjusted, fit$finalSA, tolerance = 1e-6)
+        update <- rkalos::native_x13_refresh(series, fit)
+        expect_identical(update$structure$estimation, limits)
+        expect_identical(update$arima, replay$arima)
+        expect_identical(update$regression, replay$regression)
+        reference <- if (i == 1L) rkalos::native_x13_estimated_fit(series, "RSA0", control = control)
+          else do.call(rkalos::native_x13_fit_automatic, c(list(series = series, control = control), modules))
+        expect_identical(rkalos::native_x13_structure(reference)$estimation, limits)
+        expect_equal(update$arima, reference$model$coefficients, tolerance = 1e-6)
+        expect_equal(update$adjusted, reference$finalSA, tolerance = 1e-6)
+      }
+    }
+  }
+  # With both MA terms free, a revision outside the window changes the
+  # adjustment but cannot affect estimation. One inside should affect both.
+  fit <- rkalos::native_x13_estimated_fit(first, "RSA0", control = list(estimation = c(1L, 120L)))
+  baseline <- rkalos::native_x13_refresh(x, fit)
+  revised <- x
+  revised[121L] <- revised[121L] + 10
+  outside <- rkalos::native_x13_refresh(revised, fit)
+  expect_identical(outside$arima, baseline$arima)
+  expect_true(any(abs(outside$adjusted - baseline$adjusted) > 1e-4))
+  revised[120L] <- revised[120L] + 10
+  inside <- rkalos::native_x13_refresh(revised, fit)
+  expect_true(any(abs(unlist(inside$arima) - unlist(outside$arima)) > 1e-4))
+  expect_true(any(abs(inside$adjusted - outside$adjusted) > 1e-4))
+
+  # Effective observation counts expose older estimated fits with a lost
+  # window or a lost gap count.
+  fit$request$control$estimation <- NULL
+  expect_error(rkalos::native_x13_structure(fit), "estimation period and gaps")
+  fit$request$control$estimation <- c(0L, 95L)
+  expect_error(rkalos::native_x13_structure(fit), "Invalid saved X-13 estimation period")
+  gapped <- first
+  gapped[55] <- NA
+  fit <- rkalos::native_x13_estimated_fit(gapped, "RSA0", control = list(estimation = c(13L, 120L)))
+  expect_identical(fit$n_missing, 1L)
+  expect_identical(rkalos::native_x13_refresh(x, fit)$structure$estimation, c(13L, 120L))
+  fit$n_missing <- NULL
+  expect_error(rkalos::native_x13_structure(fit), "estimation period and gaps")
+  fit <- rkalos::native_x13_estimated_fit(first, "RSA0", control = list(estimation = c(1L, length(first))))
+  expect_true(is.null(rkalos::native_x13_structure(fit)$estimation))
+  expect_equal(rkalos::native_x13_refresh(x, fit)$adjusted,
+               rkalos::native_x13_estimated_fit(x, "RSA0")$finalSA, tolerance = 1e-6)
+
   # These effects cannot be reproduced by the stock refresh design.
   for (override in list(list(julian_easter = TRUE, easter_duration = 8L),
                         list(retain_trading_days = TRUE, stock_day = 31L),

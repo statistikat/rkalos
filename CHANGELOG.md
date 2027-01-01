@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- X-13 refresh now fits on the saved estimation period and adjusts the
+  full revised series. A full-sample period grows with the release.
+  Refit older objects if the period or gap count was lost.
+- SEATS now reports the effective extraction model and separate flags for
+  parameter clipping, Legacy approximation and noisy decomposition.
+  The original TRAMO estimates remain available in `model`.
 - `native_x13_refresh()` now preserves fully and partially fixed SARIMA
   coefficients. Earlier versions estimated all coefficients again, even
   with identical input. Refit older constrained models that lack the

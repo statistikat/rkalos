@@ -106,7 +106,7 @@ native_x13_estimated_fit_product <- function(series, template = "RSA0",
   fit <- .native_x13_estimated_fit(as.numeric(series), domain$start[1L], domain$start[2L], templates[[toupper(template)]], domain$frequency, defer = defer, control = control)
   finish <- function(fit) {
     fit$sigma_provenance <- "stock_template"
-    retain <- intersect(names(control), c(native_x11_refresh_options, "fixed_coefficients",
+    retain <- intersect(names(control), c(native_x11_refresh_options, "fixed_coefficients", "estimation",
       "td_clustering", "td_auto_adjust", "td_leap_year", "period_adjustment",
       "stock_day", "julian_easter", "td_length_of_period"))
     if (length(retain)) fit$request <- list(control = control[retain])

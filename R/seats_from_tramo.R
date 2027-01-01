@@ -38,7 +38,8 @@
 #'   \code{final} include conditional standard deviations. \code{merged}
 #'   contains values, forecasts, and backcasts after restoring the fitted
 #'   outlier effects.
-#'   Successful extractions include the Wiener–Kolmogorov tests in
+#'   Successful extractions include \code{effective_model}, indicators of
+#'   clipping and model replacement, and the Wiener–Kolmogorov tests in
 #'   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 #' @seealso \code{\link{seats_extract_wk}}, \code{\link{native_tramoseats_fit}}
 seats_from_tramo <- function(series, ssq, effective, estimated, d = 0L, bd = 0L,

@@ -24,7 +24,9 @@ A list with observed adjusted levels, fitted ARIMA and regression
   \code{native_x13_structure()} extracts that description from the selected
   fit. When restrictions apply, \code{fixed_coefficients} lists regular AR,
   regular MA, seasonal AR and seasonal MA terms with \code{NA} for free
-  entries. The refresh result and structure cannot serve as \code{previous}.
+  entries. For a restricted window, \code{estimation} gives the one-based,
+  inclusive positions. Neither the refresh result nor the structure can
+  serve as \code{previous}.
 }
 \description{
 Keep the initial transformation, SARIMA orders, mean decision, selected
@@ -32,6 +34,10 @@ stock trading-day and Easter specification, leap treatment and dated
 outlier effects. Retain the SARIMA restrictions in
 \code{control$fixed_coefficients}, estimate the free parameters on the
 new observations and repeat X-11 with the original filter settings.
+A restricted \code{control$estimation} retains both endpoints, including
+on extension. An omitted or full-sample window grows with the release.
+X-11 always uses the entire revised series. Refit older objects missing
+the estimation period or the number of originally missing observations.
 Refit older constrained models that did not save their restrictions.
 External regressors and fixed regression effects are unsupported.
 The fitted model stores the effective monthly temporary-change rate in

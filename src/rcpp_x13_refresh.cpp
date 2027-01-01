@@ -62,16 +62,30 @@ Rcpp::List x13_refresh(std::vector<double> y, int frequency, int year, int perio
     }
     const bool mean = Rcpp::as<bool>(spec["mean"]);
     if (mean && drift.size() != n) Rcpp::stop("The mean regressor must span the fitted series.");
-    Rcpp::NumericMatrix design(n, pre.variables.size() + mean);
-    if (mean) design(Rcpp::_, 0) = drift;
+    // Keep dates, deterministic effects and the decomposition on the full
+    // domain. Restrict both sides of the regression before differencing.
+    int begin = 0, end = n;
+    if (spec.containsElementNamed("estimation")) {
+        const Rcpp::IntegerVector window = spec["estimation"];
+        if (window.size() != 2 || window[0] < 1 || window[1] < window[0] || window[1] > n)
+            Rcpp::stop("Invalid locked estimation period.");
+        begin = window[0] - 1;
+        end = window[1];
+    }
+    Rcpp::NumericMatrix design(end - begin, pre.variables.size() + mean);
+    if (mean) std::copy(drift.begin() + begin, drift.begin() + end, design.begin());
     for (size_t j = 0; j < pre.variables.size(); ++j) {
         const auto& v = pre.variables[j].columns[0];
-        for (int i = 0; i < n; ++i) design(i, j + mean) = v[i+nb];
+        for (int i = begin; i < end; ++i) design(i - begin, j + mean) = v[i+nb];
     }
     for (auto& value : y) {
         if (!std::isfinite(value) || (pre.log && value <= 0))
             Rcpp::stop("The release has invalid observations for the locked transformation.");
         if (pre.log) value = std::log(value);
+    }
+    if (begin != 0 || end != n) {
+        y.resize(end);
+        y.erase(y.begin(), y.begin() + begin);
     }
     auto fixed = spec.containsElementNamed("fixed_coefficients")
         ? Rcpp::as<Rcpp::NumericVector>(spec["fixed_coefficients"]) : Rcpp::NumericVector();

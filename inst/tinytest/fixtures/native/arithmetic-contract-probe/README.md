@@ -1,7 +1,7 @@
 # Arithmetic-contract performance probe corpus (item-29/30 performance line, probe slice)
 
 Frozen probe measurements supporting
-[`docs/arithmetic-contract-probe-2026-11-29.md`](../../../../docs/arithmetic-contract-probe-2026-11-29.md).
+[`docs/arithmetic-contract-probe-2026-11-29.md`](https://github.com/statistikat/kalos/blob/e831ac3b20a506571ec739df50d0d64661f133c7/docs/arithmetic-contract-probe-2026-11-29.md).
 This is a probe corpus, not a replay golden: no production entry point
 consumes it. Its role is to freeze (a) the live JVM-ratio floor
 re-establishment on the certified tip `27db83f` with per-round load brackets,

@@ -3,12 +3,12 @@
 Frozen byte-identity oracle supporting the adoption of option (ii) — the
 structure-aware dense k = 0 steps shipped in `src/diffuse_state_space.cpp`.
 Design and acceptance budget:
-[`docs/item30-k0-routing-probe-2026-11-28.md`](../../../../docs/item30-k0-routing-probe-2026-11-28.md)
+[`docs/item30-k0-routing-probe-2026-11-28.md`](https://github.com/statistikat/kalos/blob/e831ac3b20a506571ec739df50d0d64661f133c7/docs/item30-k0-routing-probe-2026-11-28.md)
 §7; maintainer adoption ruling of 2026-11-28. This is the acceptance object of
 that budget made replayable: every named `DiffuseLikelihood` quantity, decision
 and status, captured at `64c5804` (before the change) and replayed
 line-for-line at byte level through the shipped library by
-[`tests/test_diffuse_k0_goldens.cpp`](../../../../tests/test_diffuse_k0_goldens.cpp)
+[`tests/test_diffuse_k0_goldens.cpp`](https://github.com/statistikat/kalos/blob/e831ac3b20a506571ec739df50d0d64661f133c7/tests/test_diffuse_k0_goldens.cpp)
 (ctest, 24 arms, 46 857 compared lines).
 
 Provenance

@@ -1,7 +1,7 @@
 # k = 0 stationary-factorization routing probe corpus (roadmap item 30, probe slice)
 
 Frozen probe measurements supporting
-[`docs/item30-k0-routing-probe-2026-11-28.md`](../../../../docs/item30-k0-routing-probe-2026-11-28.md).
+[`docs/item30-k0-routing-probe-2026-11-28.md`](https://github.com/statistikat/kalos/blob/e831ac3b20a506571ec739df50d0d64661f133c7/docs/item30-k0-routing-probe-2026-11-28.md).
 This is a probe corpus, not a replay golden: no production entry point
 consumes it. Its role is to freeze (a) the current-state per-evaluation
 ratios of the k = 0 shapes at `1e2e3c8` against the pinned item-29 JVM

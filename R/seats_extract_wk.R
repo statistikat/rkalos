@@ -46,7 +46,8 @@
 #'   containing dated series or empty vectors. Unavailable
 #'   components are omitted. Some decomposition failures return an error
 #'   status with empty tables. Invalid requests raise an error.
-#'   Successful extractions include the Wiener–Kolmogorov tests in
+#'   Successful extractions include \code{effective_model}, indicators of
+#'   clipping and model replacement, and the Wiener–Kolmogorov tests in
 #'   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 #' @seealso \code{\link{seats_from_tramo}}, \code{\link{native_tramoseats_fit}}
 seats_extract_wk <- function(series, innovation_variance, d = 0L, bd = 0L,
