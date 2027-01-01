@@ -50,14 +50,6 @@ if ! probe_rounding; then
     fi
 fi
 
-# Test the one translation unit built at a higher optimization level with
-# the same rounding probe. Leave debug and other optimization levels alone.
-ssq_flags='$(ALL_CXXFLAGS:-O2=-O3)'
-if ! probe_rounding; then
-    ssq_flags='$(ALL_CXXFLAGS)'
-    echo "rkalos: using R's default optimization for the deviance kernel."
-fi
-
 # Rcpp's demangle callable passes std::string in both directions. On macOS
 # a GCC package and a binary Rcpp can use incompatible string layouts.
 # Keep Rcpp's normal error handling, but omit C++ type names and stack
@@ -77,6 +69,15 @@ if test "$platform" = Darwin; then
             echo "rkalos: disabling Rcpp exception demangling (package: ${package_runtime:-unknown}, Rcpp: ${rcpp_runtime:-unknown})."
             ;;
     esac
+fi
+
+# A failed retry removes the probe library, so inspect its runtime first.
+# Test the one translation unit built at a higher optimization level with
+# the same rounding probe. Leave debug and other optimization levels alone.
+ssq_flags='$(ALL_CXXFLAGS:-O2=-O3)'
+if ! probe_rounding; then
+    ssq_flags='$(ALL_CXXFLAGS)'
+    echo "rkalos: using R's default optimization for the deviance kernel."
 fi
 
 escape_sed_replacement() {
