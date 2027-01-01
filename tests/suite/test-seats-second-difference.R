@@ -17,5 +17,13 @@ for (i in seq_len(nrow(cases))) {
   retried <- extract(case$theta, 0.8, "legacy")
   explicit <- extract(case$replacement_theta, case$replacement_btheta, "none")
   expect_identical(retried$status, "ok")
+  # Only the retry has a substitution. It must give the same effective
+  # model, components and diagnostics as fitting the replacement directly.
+  flags <- c("model_approximated", "model_changed")
+  expect_identical(unname(unlist(retried[flags])), c(TRUE, TRUE))
+  expect_identical(unname(unlist(explicit[flags])), c(FALSE, FALSE))
+  expect_identical(retried$effective_model$theta, case$replacement_theta)
+  expect_identical(retried$effective_model$btheta, case$replacement_btheta)
+  retried[flags] <- explicit[flags]
   expect_identical(retried, explicit, info = paste(case$period, case$theta))
 }
