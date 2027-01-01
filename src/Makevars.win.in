@@ -147,3 +147,6 @@ all: $(SHLIB)
 $(OBJECTS): kalos/include/kalos/revision.hpp Makevars.win
 rcpp_parallel.o rcpp_seats.o rcpp_x13_automatic.o: batch_job.hpp
 rcpp_parallel.o rcpp_residual_trading_days_tests.o rcpp_x13_automatic.o: blas_threads.hpp
+
+kalos/src/ssq_deviances.o: kalos/src/ssq_deviances.cpp
+	$(CXX) $(ALL_CPPFLAGS) @SSQ_CXXFLAGS@ -c kalos/src/ssq_deviances.cpp -o $@

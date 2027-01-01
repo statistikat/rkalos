@@ -720,6 +720,10 @@ struct kalman {
     void mfilter_four(const std::vector<double>* in, std::vector<double>* out) const {
         // Common monthly models use fixed-size state panels. The generic
         // kernel handles the remaining shapes without padding the input.
+        // A monthly product AR(1) x SAR(1) has only three active lags.
+        if (dim == 15 && phi.size() == 14 &&
+            std::all_of(phi.begin() + 2, phi.begin() + 12, [](double x) { return x == 0.; }))
+            return filter_panel<15, 13>(in, out);
         if (dim == 15 && phi.size() == 2) return filter_panel<15, 1>(in, out);
         if (dim == 14 && phi.size() == 4) return filter_panel<14, 3>(in, out);
         if (dim == 14 && phi.size() == 1) return filter_panel<14, 0>(in, out);
@@ -753,9 +757,15 @@ struct kalman {
                 out[a][i] = r[a];
                 k[a] = r[a] / si;
             }
-            for (std::size_t j = 1; j < terms; ++j) {
-                for (std::size_t a = 0; a < 4; ++a)
-                    last[a] -= phi[j] * state[rows - j][a];
+            if constexpr (Rows == 15 && Order == 13) {
+                for (std::size_t j : {1u, 12u, 13u})
+                    for (std::size_t a = 0; a < 4; ++a)
+                        last[a] -= phi[j] * state[rows - j][a];
+            } else {
+                for (std::size_t j = 1; j < terms; ++j) {
+                    for (std::size_t a = 0; a < 4; ++a)
+                        last[a] -= phi[j] * state[rows - j][a];
+                }
             }
             state[rows] = last;
             if (r[0] != 0.0 && r[1] != 0.0 && r[2] != 0.0 && r[3] != 0.0) {
@@ -771,6 +781,15 @@ struct kalman {
                 }
             }
             if (i < steady_pos) crow += rows;
+        }
+        if constexpr (Rows == 15 && Order == 13) {
+            // Skipping zero coefficients is exact for finite states under
+            // round-to-nearest. A nonfinite value shifts to lag zero and
+            // then propagates through the innovation. Replay the full dot
+            // products in that case, since zero times infinity gives NaN.
+            for (std::size_t j = 0; j < rows; ++j)
+                for (double value : state[j])
+                    if (!std::isfinite(value)) return filter_panel<0, 0>(in, out);
         }
     }
 
@@ -931,8 +950,8 @@ double data_fast_norm2(const double* p, std::size_t n) {
 
 #ifdef KALOS_SSQ_VECTOR2
 // A regressor and the response may share a tile, but only design columns
-// participate in the norm estimates. Reserve a response and three zeros
-// so the final tile can round its width up to a multiple of four.
+// participate in the norm estimates. Keep the existing row stride with
+// space for the response and padding. Only one padding lane is now read.
 constexpr std::size_t kMaxPackedColumns = 64;
 constexpr std::size_t kPanelExtra = 4;
 
@@ -1025,15 +1044,20 @@ struct PackedUpdate {
             std::size_t j = 0;
             for (; width - j > 20; j += 12)
                 update_and_project<12>(rows + j, stride, len, previous, factor + j, v, beta, sums + j);
-            // The final 1 to 20 columns consume at most three padding slots.
+            // Round the final 1 to 20 columns up to the next even width.
             double* tail = rows + j;
             const double* c = factor + j;
             double* out = sums + j;
-            switch ((width - j + 3) / 4) {
-            case 1: update_and_project<4>(tail, stride, len, previous, c, v, beta, out); break;
-            case 2: update_and_project<8>(tail, stride, len, previous, c, v, beta, out); break;
-            case 3: update_and_project<12>(tail, stride, len, previous, c, v, beta, out); break;
-            case 4: update_and_project<16>(tail, stride, len, previous, c, v, beta, out); break;
+            switch ((width - j + 1) / 2) {
+            case 1: update_and_project<2>(tail, stride, len, previous, c, v, beta, out); break;
+            case 2: update_and_project<4>(tail, stride, len, previous, c, v, beta, out); break;
+            case 3: update_and_project<6>(tail, stride, len, previous, c, v, beta, out); break;
+            case 4: update_and_project<8>(tail, stride, len, previous, c, v, beta, out); break;
+            case 5: update_and_project<10>(tail, stride, len, previous, c, v, beta, out); break;
+            case 6: update_and_project<12>(tail, stride, len, previous, c, v, beta, out); break;
+            case 7: update_and_project<14>(tail, stride, len, previous, c, v, beta, out); break;
+            case 8: update_and_project<16>(tail, stride, len, previous, c, v, beta, out); break;
+            case 9: update_and_project<18>(tail, stride, len, previous, c, v, beta, out); break;
             default: update_and_project<20>(tail, stride, len, previous, c, v, beta, out); break;
             }
         } else {

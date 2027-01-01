@@ -218,14 +218,14 @@ date_estimated_x13_result <- function(result, series, start, f) {
   ext_start <- if (result$effective_backcast > 0L)
     c(floor(extended_ordinal / f), extended_ordinal %% f + 1L) else start
   observed_ts <- function(x) {
-    out <- stats::ts(x, start = start, frequency = f)
+    out <- .native_result_ts(x, start = start, frequency = f)
     if (stats::is.ts(series)) attr(out, "tsp") <- stats::tsp(series)
     out
   }
   forecast_ordinal <- ordinal + length(y)
   forecast_start <- c(floor(forecast_ordinal / f), forecast_ordinal %% f + 1)
   if (length(result$series_forecast_stdev))
-    result$series_forecast_stdev <- stats::ts(result$series_forecast_stdev, start = forecast_start, frequency = f)
+    result$series_forecast_stdev <- .native_result_ts(result$series_forecast_stdev, start = forecast_start, frequency = f)
   if(!is.null(result[["preadjustment"]])) { # past the fail-closed guards
     basis<-list();avail<-list()
     for(name in names(result$preadjustment$tables)) {
@@ -233,7 +233,7 @@ date_estimated_x13_result <- function(result, series, start, f) {
       table_start <- switch(name, a1a = forecast_start, a1b = ext_start,
                             if (length(tab) == length(y)) start else ext_start)
       result$preadjustment$tables[[name]] <- if (!name %in% c("a1a", "a1b") && length(tab) == length(y))
-        observed_ts(tab) else stats::ts(tab, start = table_start, frequency = f)
+        observed_ts(tab) else .native_result_ts(tab, start = table_start, frequency = f)
       basis[[name]]<-seq_along(tab)
       avail[[name]]<-seq_along(tab)[!is.na(tab)]
     }
@@ -246,12 +246,12 @@ date_estimated_x13_result <- function(result, series, start, f) {
   if(identical(result$status,"available")) {
     for(name in c("d10","d11","d12","d13","c17"))
       result$results[[name]] <- if (length(result$results[[name]]) == length(y))
-        observed_ts(result$results[[name]]) else stats::ts(result$results[[name]], start = ext_start, frequency = f)
+        observed_ts(result$results[[name]]) else .native_result_ts(result$results[[name]], start = ext_start, frequency = f)
     for (name in names(result$finals$tables)) {
       table_start <- if (endsWith(name, "a")) forecast_start else if (endsWith(name, "b")) ext_start else start
       tab <- result$finals$tables[[name]]
       result$finals$tables[[name]] <- if (endsWith(name, "a") || endsWith(name, "b"))
-        stats::ts(tab, start = table_start, frequency = f) else observed_ts(tab)
+        .native_result_ts(tab, start = table_start, frequency = f) else observed_ts(tab)
     }
     for(name in c("finalSA","finalTrend","finalIrregular"))
       result[[name]] <- observed_ts(result[[name]])
