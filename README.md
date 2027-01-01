@@ -68,6 +68,26 @@ fit <- native_x13_estimated_fit(AirPassengers, "RSA0",
 tail(fit$finalSA)
 ```
 
+For later releases, save the original stock fit and pass it to
+`native_x13_refresh()` until the next model selection. Refresh retains
+the requested SARIMA restrictions and re-estimates each `NA` entry.
+
+```r
+initial <- native_x13_estimated_fit(window(AirPassengers, end = c(1959, 12)), "RSA0",
+  control = list(orders = c(0, 1, 1, 0, 1, 1), fixed_coefficients = c(-0.4, NA)))
+updated <- native_x13_refresh(AirPassengers, initial)
+updated$structure$fixed_coefficients
+updated$arima
+tail(updated$adjusted)
+```
+
+Refit older constrained models if the saved object lacks its restrictions.
+Refit older estimated models that used a nondefault trading-day grouping
+or leap adjustment if that choice was not saved. Different groupings can
+have the same number of columns. Refresh supports stock models with free
+regression terms. External regressors, fixed regression effects and
+non-stock calendars require a new fit.
+
 For TRAMO preprocessing, use `tramo_critical_value()` for the outlier threshold,
 `tramo_seasonality()` for the monthly detector, and `tramo_transform_decision()`
 for the non-robust log/level decision. For a complete monthly or quarterly series,
