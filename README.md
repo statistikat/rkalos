@@ -71,6 +71,10 @@ tail(fit$finalSA)
 For later releases, save the original stock fit and pass it to
 `native_x13_refresh()` until the next model selection. Refresh retains
 the requested SARIMA restrictions and re-estimates each `NA` entry.
+When `control$estimation` restricts the initial fit, refresh keeps both
+one-based inclusive endpoints. An omitted or full-sample window grows with
+the release. X-11 always decomposes the full series. Refit older objects
+that lost a restricted estimation period or the number of missing observations.
 
 ```r
 initial <- native_x13_estimated_fit(window(AirPassengers, end = c(1959, 12)), "RSA0",
@@ -105,10 +109,16 @@ Doornik–Hansen test of residual normality is available as
 `fit$residuals$doornikhansen`. Each test reports its statistic,
 upper-tail probability and degrees of freedom.
 
+For TRAMO/SEATS, `fit$model` describes the preprocessing fit and
+`fit$effective_model` describes the model used for extraction. Check
+`parameters_cut_off` for coefficient clipping, `model_approximated` for a
+Legacy replacement and `noisy_model_used` for a noisy decomposition.
+`model_changed` records either replacement. Clipping alone leaves it false.
+
 For each successful SEATS extraction, `fit$diagnostics$seats_wk` reports
 Wiener–Kolmogorov tests of the seasonal variance, irregular variance and
 their cross-correlation. The tests compare the observed component estimates
-with the fitted model's predictions. Each result includes a sample size,
+with the extraction model's predictions. Each result includes a sample size,
 estimate, theoretical value, standard error, and two-sided p-value.
 Check the test's `status` before using its p-value. For example, an absent
 seasonal component makes the seasonal and correlation tests unavailable.

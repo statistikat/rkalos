@@ -140,6 +140,12 @@ close_to(adjusted$finalSA * adjusted$finalSeasonal, as.numeric(UKgas))
 stock <- native_tramoseats_fit(ldeaths, "RSA3", control = list(calendar = list(stock_day = 3L)))
 expect_identical(stock$status, "ok")
 expect_true(stock$model_changed)
+expect_true(stock$model_approximated)
+expect_false(stock$noisy_model_used)
+expect_identical(unname(stock$model$orders[c("bp", "bq")]), c(0L, 1L))
+expect_identical(c(stock$effective_model$bp, stock$effective_model$bq), c(1L, 0L))
+expect_identical(length(stock$effective_model$bphi), 1L)
+expect_identical(stock$effective_model$btheta, numeric())
 close_to(stock$finalSA[c(1, 43, 51, 72)],
          c(2284.93236194343, 1951.06928377492, 2036.88337807201, 1909.06629047038))
 

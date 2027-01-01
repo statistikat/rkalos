@@ -278,6 +278,7 @@ date_estimated_x13_result <- function(result, series, start, f) {
     td <- .x13_td_components(result)
     result$diagnostics <- .attach_td_tests(result$diagnostics, td$sa, td$irregular, start,
                                            isTRUE(result$preadjustment$log), frequency = f)
+    if (anyNA(y)) result$n_missing <- sum(is.na(y))
     result$series <- if (anyNA(y)) result$preadjustment$tables$a1 else observed_ts(y)
   } else {
     result$records_only<-if(grepl("^failed:",result$status))

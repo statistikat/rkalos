@@ -1,7 +1,7 @@
 # calendar-detection corpus (roadmap 21-I stage 1: CEDM ATD step)
 
 Frozen evidence supporting stage 1 of item 21-I
-([`docs/item21-calendar-detection-probe-2026-11-28.md`](../../../../docs/item21-calendar-detection-probe-2026-11-28.md)):
+([`docs/item21-calendar-detection-probe-2026-11-28.md`](https://github.com/statistikat/kalos/blob/e831ac3b20a506571ec739df50d0d64661f133c7/docs/item21-calendar-detection-probe-2026-11-28.md)):
 the CEDM automatic-trading-days (ATD) firing, the LoP preadjust-vs-column
 fork and the per-round re-fires, replayed bit-for-bit against the JVM. This
 is a replay-golden corpus: `tests/test_x13_automatic_td.cpp` consumes the

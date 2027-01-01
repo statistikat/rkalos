@@ -31,9 +31,9 @@ seats_extract_wk(
 \item{series}{Complete finite univariate monthly or quarterly \code{ts} in original units.}
 
 \item{innovation_variance}{A finite variance on the model scale. A positive
-  value supplies the variance directly. Zero estimates it before model
-  approximation and requires at least three years of observations and
-  positive residual degrees of freedom after differencing.}
+value supplies the variance directly. Zero estimates it before model
+approximation and requires at least three years of observations and
+positive residual degrees of freedom after differencing.}
 
 \item{d, bd}{Regular and seasonal differencing orders.}
 
@@ -73,7 +73,8 @@ A list with \code{status} and the \code{initial} and \code{final}
   containing dated series or empty vectors. Unavailable
   components are omitted. Some decomposition failures return an error
   status with empty tables. Invalid requests raise an error.
-  Successful extractions include the Wiener–Kolmogorov tests in
+  Successful extractions include \code{effective_model}, indicators of
+  clipping and model replacement, and the Wiener–Kolmogorov tests in
   \code{diagnostics$seats_wk}, as described in \code{\link{native_tramoseats_fit}}.
 }
 \description{

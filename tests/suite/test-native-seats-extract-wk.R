@@ -67,7 +67,11 @@ for (i in seq_len(nrow(cases))) {
       replacement <- rkalos::seats_extract_wk(series, 0.5, d = 1, bd = 1, theta = theta,
         btheta = threshold$replacement_btheta, approximation = "none")
       expect_identical(actual$status, "ok")
-      expect_identical(actual, replacement)
+      expect_true(actual$model_changed && actual$model_approximated)
+      expect_false(replacement$model_changed || replacement$model_approximated)
+      expect_identical(actual$effective_model$btheta, threshold$replacement_btheta)
+      stable <- setdiff(names(actual), c("model_changed", "model_approximated"))
+      expect_identical(actual[stable], replacement[stable])
       adjusted <- actual$final$values[[which(actual$final$component == "SeasonallyAdjusted" &
                                              actual$final$information == "Value")]]
       expect_identical(writeBin(as.numeric(adjusted[c(1L, length(adjusted))]), raw()),
@@ -77,6 +81,15 @@ for (i in seq_len(nrow(cases))) {
   result <- invoke()
   expected <- facts[facts$id == id, ]
   expect_identical(result$status, expected$value[expected$key == "status"], info = id)
+  expect_identical(!is.null(result$effective_model), result$status == "ok", info = id)
+  expect_identical(result$model_changed, result$model_approximated || result$noisy_model_used, info = id)
+  if (result$status == "ok") {
+    model <- result$effective_model
+    expect_identical(model$period, as.integer(ca$freq), info = id)
+    expect_identical(c(model$p, model$q, model$bp, model$bq),
+                     lengths(list(model$phi, model$theta, model$bphi, model$btheta)), info = id)
+    expect_identical(model$noise_variance > 0, result$noisy_model_used, info = id)
+  }
   expect_identical(!is.null(result$diagnostics$seats_wk), result$status == "ok", info = id)
   for (phase in c("initial", "final")) {
     table <- result[[phase]]
@@ -120,6 +133,14 @@ expect_error(rkalos::seats_extract_wk(AirPassengers, 1, forecast = -.Machine$int
 noisy <- rkalos::seats_extract_wk(AirPassengers, 1, d = 1L, bd = 1L, phi = -0.4,
                                  theta = -0.9, btheta = 0.8, approximation = "noisy")
 expect_identical(noisy$status, "ok")
+expect_true(noisy$model_changed && noisy$noisy_model_used)
+expect_false(noisy$model_approximated)
+expect_true(abs(noisy$effective_model$noise_variance - 1.60302) < 1e-5)
+both <- rkalos::seats_extract_wk(AirPassengers, 1, d = 1L, bd = 1L, theta = -.99, btheta = .8)
+expect_true(both$parameters_cut_off && both$model_approximated && both$model_changed)
+expect_false(both$noisy_model_used)
+expect_identical(both$effective_model$theta, -.95)
+expect_identical(both$effective_model$btheta, -.1)
 index <- which(noisy$final$component == "SeasonallyAdjusted" & noisy$final$information == "Value")
 expect_true(max(abs(noisy$final$values[[index]][c(1, 43, 51, 144)] -
   c(114.04529176932, 223.325135158932, 232.978535333326, 444.701573936444))) < 1e-8)

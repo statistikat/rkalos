@@ -128,8 +128,21 @@ An object of class \code{native_tramoseats_fit}. A successful
   \code{model} and \code{likelihood} describe the fitted model. With
   TRAMO overrides, \code{model$outliers$autoout} distinguishes detected
   outliers (TRUE) from prespecified ones (FALSE).
-  \code{model_changed}, when returned, indicates whether SEATS adjusted
-  the model before decomposition. \code{effective_backcast} and
+
+  \code{effective_model} describes the model used for SEATS extraction,
+  or is \code{NULL} on failure. It gives the period, SARIMA orders
+  (\code{p}, \code{d}, \code{q}, \code{bp}, \code{bd}, \code{bq}),
+  coefficients (\code{phi}, \code{theta}, \code{bphi}, \code{btheta})
+  in the convention of \code{\link{seats_extract_wk}}, the
+  \code{mean_correction} and \code{log} settings, and
+  \code{innovation_variance}. The \code{noise_variance} field gives
+  added white-noise variance per unit innovation variance, otherwise zero.
+  \code{parameters_cut_off} records clipping during validation.
+  \code{model_approximated} identifies a Legacy replacement and
+  \code{noisy_model_used} a noisy decomposition. Either replacement
+  sets \code{model_changed}. Clipping alone leaves it false.
+
+  \code{effective_backcast} and
   \code{effective_forecast} give the number of observations backcast
   and forecast by the SEATS kernel, with years converted to periods.
   Failed extractions report zero for both counts. \code{residuals} contains dated

@@ -1049,6 +1049,7 @@ seats_extract_wk_result seats_extract_wk(
   // Use the original coefficients and orders, before any validator cutoff.
   if (request.innovation_variance == 0.0)
     dec.innovation_variance = supplied_model_variance(request);
+  bool cut_off = dec.parameters_cut_off;
   std::optional<tramo_seats_model_request> approximation;
   if (dec.approximation_required) {
     approximation = request;
@@ -1058,6 +1059,7 @@ seats_extract_wk_result seats_extract_wk(
     for (int attempt = 1; attempt < 10 && dec.approximation_required; ++attempt) {
       if (!approximate_model(*approximation, dec)) break;
       dec = validate_tramo_seats_model(*approximation);
+      cut_off = cut_off || dec.parameters_cut_off;
     }
   }
 
@@ -1068,8 +1070,20 @@ seats_extract_wk_result seats_extract_wk(
     return seats_extract_wk_result(std::move(facts));
   }
   try {
-    auto result = run_extraction(approximation ? *approximation : request, dec);
-    result.model_changed = result.fact("status") == "ok" && (dec.model_changed || approximation.has_value());
+    const auto& input = approximation ? *approximation : request;
+    auto result = run_extraction(input, dec);
+    if (result.fact("status") != "ok") return result;
+    // Keep the model used by run_extraction. The last validator may have
+    // cut off a coefficient or dropped a lag even after a likelihood refit.
+    result.parameters_cut_off = cut_off;
+    result.model_approximated = approximation.has_value();
+    result.noisy_model_used = dec.noisy_model_used;
+    result.model_changed = result.model_approximated || result.noisy_model_used;
+    result.effective_model = seats_effective_model{
+        dec.period, dec.orders_d, dec.orders_bd,
+        std::move(dec.phi), std::move(dec.bphi), std::move(dec.theta), std::move(dec.btheta),
+        input.mean_correction, input.log, dec.innovation_variance,
+        dec.noisy_model_used ? -dec.variance_floor : 0.0};
     return result;
   } catch (const std::invalid_argument&) {
     throw;  // envelope violation, never swallowed
